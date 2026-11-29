@@ -20,7 +20,11 @@
     "noUnusedLocals": true,
     "noUnusedParameters": true,
     "noFallthroughCasesInSwitch": true,
-    "noUncheckedSideEffectImports": true
+    "noUncheckedSideEffectImports": true,
+
+    /* Alias e tipos (o TypeScript 6 não inclui @types/* sozinho) */
+    "types": ["node"],
+    "paths": { "@/*": ["./src/*"] }
   },
   "include": ["src"]
 }

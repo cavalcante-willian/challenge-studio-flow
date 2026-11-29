@@ -18,7 +18,10 @@
     "noUnusedLocals": true,
     "noUnusedParameters": true,
     "noFallthroughCasesInSwitch": true,
-    "noUncheckedSideEffectImports": true
+    "noUncheckedSideEffectImports": true,
+
+    /* O TypeScript 6 não inclui @types/* sozinho */
+    "types": ["node"]
   },
   "include": ["vite.config.ts"]
 }
