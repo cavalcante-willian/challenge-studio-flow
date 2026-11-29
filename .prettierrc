@@ -1,33 +1,32 @@
 {
-  "tabWidth": 2,
-  "useTabs": false,
-  "semi": false,
-  "singleQuote": false,
-  "trailingComma": "none",
-  "bracketSpacing": false,
-  "arrowParens": "avoid",
-  "printWidth": 100,
-  "quoteProps": "as-needed",
+  "semi": true,
+  "singleQuote": true,
   "jsxSingleQuote": true,
+  "quoteProps": "as-needed",
+  "trailingComma": "all",
+  "bracketSpacing": true,
   "bracketSameLine": false,
-  "endOfLine": "lf",
-  "plugins": ["@trivago/prettier-plugin-sort-imports"],
-  "importOrder": ["^(^react$|@react|react)", "<THIRD_PARTY_MODULES>", "^@/(.*)$", "^[./]"],
+  "arrowParens": "always",
+  "objectWrap": "preserve",
+  "singleAttributePerLine": false,
+  "proseWrap": "preserve",
+  "htmlWhitespaceSensitivity": "css",
+  "embeddedLanguageFormatting": "auto",
+  "experimentalTernaries": false,
+  "experimentalOperatorPosition": "end",
+  "plugins": [
+    "@trivago/prettier-plugin-sort-imports"
+  ],
+  "importOrder": [
+    "^(^react$|@react|react)",
+    "<THIRD_PARTY_MODULES>",
+    "^@/(.*)$",
+    "^[./]"
+  ],
   "importOrderSeparation": true,
   "importOrderSortSpecifiers": true,
-  "overrides": [
-    {
-      "files": ["**/package.json"],
-      "options": {
-        "useTabs": false
-      }
-    },
-    {
-      "files": ["**/.mdx"],
-      "options": {
-        "proseWrap": "preserve",
-        "htmlWhitespaceSensitivity": "ignore"
-      }
-    }
+  "importOrderParserPlugins": [
+    "typescript",
+    "jsx"
   ]
 }

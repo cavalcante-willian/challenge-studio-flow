@@ -1,0 +1,17 @@
+{
+  "Disable": {
+    "Indentation": true
+  },
+  "Exclude": [
+    "(^|/)node_modules/",
+    "(^|/)dist/",
+    "(^|/)coverage/",
+    "(^|/)playwright-report/",
+    "(^|/)test-results/",
+    "^tools/",
+    "^logs/",
+    "^public/",
+    "pnpm-lock\\.yaml$",
+    "\\.tsbuildinfo$"
+  ]
+}

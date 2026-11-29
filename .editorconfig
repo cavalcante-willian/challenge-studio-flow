@@ -1,9 +1,87 @@
+# EditorConfig — o layout de todo arquivo do repositório.
+#
+# Duas ferramentas leem este arquivo e o tornam obrigatório:
+#   - o Prettier (indentação, largura e fim de linha dos arquivos que ele formata);
+#   - o editorconfig-checker (`.ecrc`), no hook de commit e na trilha `editorconfig` do CI,
+#     que cobre também o que o Prettier não formata (Markdown, YAML, shell, Rust).
+# O estilo de código (aspas, ponto e vírgula, vírgula final) fica no `.prettierrc`: aqui só
+# há layout. Regra nova entra aqui, nunca como convenção de revisão.
+
 root = true
 
+# ── Padrão para qualquer arquivo ─────────────────────────────────────────────
 [*]
 charset = utf-8
 end_of_line = lf
-indent_size = 2
 indent_style = space
+indent_size = 2
 insert_final_newline = true
 trim_trailing_whitespace = true
+
+# ── Código: largura máxima de 100 colunas ────────────────────────────────────
+# Mantém o diff legível lado a lado e é o `printWidth` do Prettier.
+[*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}]
+max_line_length = 100
+
+[*.css]
+max_line_length = 100
+
+# ── Dados e configuração ─────────────────────────────────────────────────────
+[*.{json,jsonc,yml,yaml}]
+indent_size = 2
+
+[*.html]
+indent_size = 2
+
+# Arquivos de ambiente: uma variável por linha, sempre com quebra final.
+[{.env,.env.*,env/.env*}]
+indent_style = unset
+indent_size = unset
+
+# ── Documentação ─────────────────────────────────────────────────────────────
+# Tabelas, URLs e parágrafos têm linhas longas por legibilidade (MD013 desligada), e dois
+# espaços no fim da linha são quebra forçada de Markdown (MD009 desligada).
+[*.md]
+max_line_length = off
+trim_trailing_whitespace = false
+
+# ── Shell e Dockerfile (ferramentaria do runner e dos hooks) ─────────────────
+[*.sh]
+indent_size = 2
+end_of_line = lf
+
+[{Dockerfile,Dockerfile.*,*.dockerfile}]
+indent_size = 2
+
+# ── Rust (ferramenta local `tools/hooks`, não versionada) ────────────────────
+[*.rs]
+indent_size = 4
+max_line_length = 100
+
+[{Cargo.toml,Cargo.lock,rustfmt.toml}]
+indent_size = 4
+
+# ── Makefile exige tabulação ─────────────────────────────────────────────────
+[{Makefile,*.mk}]
+indent_style = tab
+indent_size = unset
+
+# ── Arquivos que o repositório não formata ───────────────────────────────────
+# Lock file e binários seguem o formato de quem os gera.
+[{pnpm-lock.yaml,*.lock}]
+indent_style = unset
+indent_size = unset
+trim_trailing_whitespace = unset
+insert_final_newline = unset
+
+[*.{png,jpg,jpeg,gif,webp,avif,ico,woff,woff2,ttf,eot,pdf}]
+charset = unset
+end_of_line = unset
+indent_style = unset
+indent_size = unset
+trim_trailing_whitespace = unset
+insert_final_newline = unset
+
+# ── Scripts do Windows exigem CRLF ───────────────────────────────────────────
+[*.{bat,cmd,ps1}]
+end_of_line = crlf
