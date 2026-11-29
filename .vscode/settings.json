@@ -1,0 +1,67 @@
+{
+  // Layout (indentação, quebra de linha, espaço no fim) vem do .editorconfig; o editor só
+  // precisa respeitá-lo. Estilo de código vem do .prettierrc, aplicado ao salvar.
+  "editor.rulers": [
+    100
+  ],
+  "editor.formatOnSave": true,
+  "editor.defaultFormatter": "esbenp.prettier-vscode",
+  "prettier.requireConfig": true,
+  "editor.codeActionsOnSave": {
+    "source.fixAll.eslint": "explicit"
+  },
+  // Markdown e arquivos de mensagem seguem o markdownlint, não o Prettier; o espaço no fim da
+  // linha em Markdown pode ser uma quebra forçada.
+  "[markdown]": {
+    "editor.formatOnSave": false,
+    "editor.rulers": []
+  },
+  // ESLint com a configuração plana e a raiz do projeto como diretório de trabalho.
+  "eslint.useFlatConfig": true,
+  "eslint.workingDirectories": [
+    {
+      "mode": "auto"
+    }
+  ],
+  "eslint.validate": [
+    "javascript",
+    "javascriptreact",
+    "typescript",
+    "typescriptreact"
+  ],
+  // O TypeScript do projeto, e não o do editor: a versão fixada importa para as regras com tipos.
+  "js/ts.tsdk.path": "node_modules/typescript/lib",
+  "js/ts.tsdk.promptToUseWorkspaceVersion": true,
+  // Imports automáticos pelo alias @/, sem caminho relativo.
+  "js/ts.preferences.importModuleSpecifier": "non-relative",
+  "js/ts.preferences.quoteStyle": "single",
+  "js/ts.updateImportsOnFileMove.enabled": "always",
+  // Classes do Tailwind dentro de cva() e cn().
+  "tailwindCSS.experimental.classRegex": [
+    [
+      "cva\\(([^)]*)\\)",
+      "[\"'`]([^\"'`]*).*?[\"'`]"
+    ],
+    [
+      "cn\\(([^)]*)\\)",
+      "[\"'`]([^\"'`]*).*?[\"'`]"
+    ]
+  ],
+  "vitest.enable": true,
+  // Saída de build fora da busca e da árvore de arquivos.
+  "search.exclude": {
+    "**/node_modules": true,
+    "**/dist": true,
+    "**/coverage": true,
+    "**/playwright-report": true,
+    "**/test-results": true,
+    "pnpm-lock.yaml": true
+  },
+  "files.watcherExclude": {
+    "**/node_modules/**": true,
+    "**/dist/**": true
+  },
+  "[jsonc]": {
+    "editor.defaultFormatter": "vscode.json-language-features"
+  }
+}
