@@ -212,7 +212,7 @@ pacote. Isso é o comportamento esperado, e é exatamente por isso que a regra �
   exfiltra. A forma mais segura é um cookie `HttpOnly` definido pelo servidor.
 - **O `.gitignore` e o ignore global cobrem** `.env.local`, `*.local` e `.env`; o hook de commit recusa `*.pem` e `*.key` —
   arquivos onde um segredo tende a nascer. O arquivo versionado
-  (`env/.env.dev`) contém **só** a URL da API.
+  (`env/.env.development`, mais o `env/.env.example`) contém **só** a URL da API.
 - **Segredo nunca é logado** nem aparece em mensagem de erro
   ([seção 5](#5-logs-sem-dados-sensíveis)).
 - **Mapas de fonte publicados expõem o código original.** Verificado: com

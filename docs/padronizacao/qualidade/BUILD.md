@@ -58,6 +58,7 @@ as dependências vêm do registro, na versão travada pelo lock file.
 | Verificar tipos (código **e** testes) | `pnpm typecheck` |
 | Lint | `pnpm lint` |
 | Formatação | `pnpm format:check` (confere) · `pnpm format` (aplica) |
+| Conferir os links da documentação | `pnpm check:docs` |
 | Testar | `pnpm test` |
 | Testar em navegador real | `pnpm test:browser` (Playwright; no CI, Chromium da imagem do *runner*) |
 | Gerar o artefato | `pnpm build` |
@@ -146,7 +147,8 @@ runtime além do navegador.
    (**verificado**, no Vite 6 e no Vite 8: o mapa é gerado e o JavaScript **não**
    traz a referência `sourceMappingURL`). Os mapas ficam **fora** do que é servido: o
    passo de publicação os move para um local privado, por versão, e
-   `pnpm check:build` **falha** se um `.map` estiver no que será servido
+   `pnpm check:build` **falha** se o JavaScript referenciar um mapa
+   (`//# sourceMappingURL`); o arquivo `.map` em `dist/` só não pode ser servido
    ([`SEGURANCA.md`](SEGURANCA.md#4-segredos--regra-curta)). Eles servem para
    desminificar a pilha dos eventos `critical`
    ([`OBSERVABILIDADE.md`](../runtime/OBSERVABILIDADE.md#4-dados-sensíveis-fora-do-log)).
@@ -519,20 +521,21 @@ Existe **uma** sequência de build, a mesma no notebook e em qualquer pipeline f
 | 2 | Tipos (código e testes) | `pnpm typecheck` → `tsc -b` | não |
 | 3 | Lint | `pnpm lint` → `eslint . --max-warnings 0` | não |
 | 4 | Formatação | `pnpm format:check` → `prettier --check .` | não |
-| 5 | Testar | `pnpm test` → `vitest run` | não |
-| 6 | Gerar o artefato | `pnpm build` → `tsc -b && vite build` | não |
-| 7 | Conferir o artefato | `pnpm check:build` | não |
-| 8 | Auditar dependências | `pnpm security` → `pnpm audit --prod --audit-level high` | **sim** |
+| 5 | Links da documentação | `pnpm check:docs` | não |
+| 6 | Testar | `pnpm test` → `vitest run` | não |
+| 7 | Gerar o artefato | `pnpm build` → `tsc -b && vite build` | não |
+| 8 | Conferir o artefato | `pnpm check:build` | não |
+| 9 | Auditar dependências | `pnpm security` → `pnpm audit --prod --audit-level high` | **sim** |
 
-`pnpm check` executa as etapas 2 a 7 e **é o comando que vale antes do push**. A
-etapa 8 consulta o registro de pacotes e, por isso, **não** entra em `pnpm test`
+`pnpm check` executa as etapas 2 a 8 e **é o comando que vale antes do push**. A
+etapa 9 consulta o registro de pacotes e, por isso, **não** entra em `pnpm test`
 (que é autocontido — [`TESTES.md`](TESTES.md#9-execução-local)): roda no gate
 ([`CICD.md`](CICD.md#2-gate-de-merge)).
 
 `pnpm check:build` é o roteiro que lê `dist/` e **falha** se: a URL da API não está
 no pacote (ou é `undefined`); há `<script>` ou `<style>` em linha no HTML; há
-variável `VITE_*` fora da lista permitida; há `.map` no que será servido; ou a
-versão não é `X.Y.Z`
+variável `VITE_*` fora da lista permitida; o JavaScript referencia um mapa de
+fonte; ou a versão não é `X.Y.Z`
 ([`SEGURANCA.md`](SEGURANCA.md#11-as-verificações-de-segurança)).
 
 ```jsonc
@@ -549,8 +552,9 @@ versão não é `X.Y.Z`
   "test:baseline": "vitest run tests/challenge/baseline",
   "test:contract": "vitest run tests/challenge/contract",
   "check:build": "node scripts/checkBuild.mjs",
+  "check:docs": "node scripts/checkDocs.mjs",
   "security": "pnpm audit --prod --audit-level high",
-  "check": "pnpm typecheck && pnpm lint && pnpm format:check && pnpm test && pnpm build && pnpm check:build"
+  "check": "pnpm typecheck && pnpm lint && pnpm format:check && pnpm check:docs && pnpm test && VITE_API_URL=http://localhost:3001 pnpm build && pnpm check:build"
 }
 ```
 
@@ -849,7 +853,7 @@ Antes de abrir um PR que mexe em build, toolchain ou dependências:
 - [ ] O lint passa com `--max-warnings 0`, e nenhum `eslint-disable` é de arquivo inteiro nem sem motivo?
 - [ ] A formatação vem só do `.prettierrc`, e `pnpm format:check` passa?
 - [ ] Nenhum ciclo de importação (`noImportCycles`) e nenhuma violação dos testes de arquitetura?
-- [ ] `pnpm check:build` passa: a URL da API está no pacote, sem script em linha, sem `.map` servido, com versão `X.Y.Z`?
+- [ ] `pnpm check:build` passa: a URL da API está no pacote, sem script em linha, sem referência a mapa de fonte, com versão `X.Y.Z`?
 - [ ] O pacote de produção cresceu menos que o orçamento, **medido no conjunto atual** de ferramentas?
 - [ ] Se subi uma ferramenta: instalei o conjunto, rodei o código atual nele e registrei o resultado?
 - [ ] Se acrescentei dependência: critérios, alternativa descartada e `DECISOES.md` no PR, no lugar certo (`dependencies` × `devDependencies`)?
