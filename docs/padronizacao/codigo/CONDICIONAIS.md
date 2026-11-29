@@ -722,17 +722,18 @@ export const saveWrong = (scene: SceneForm) => {
 
 ```ts
 // CORRETO — o ÚNICO condicional da função é um guard no topo; depois, linha reta
-// domain/scene/advanceScene.ts
-export const advanceScene = (scene: Scene, to: StepId): Result<Scene, MoveSceneError> => {
-  if (!canMove(scene.step, to)) return failure(invalidTransition(scene.step, to));
+// domain/scene/placeScene.ts
+export const placeScene = (scene: Scene, placement: Placement): Result<Scene, InvalidTransition> => {
+  const move = { from: scene.step, to: placement.step };
+  if (!isAllowedMove(move)) return failure(invalidTransitionError(move.from, move.to));
 
   // fluxo principal: sem aninhamento, sem distração
-  return success({ ...scene, step: to });
+  return success({ ...scene, ...placement });
 };
 
 // ERRADO — lógica principal aninhada dentro de ifs; o leitor precisa segurar
 // 4 caminhos na cabeça antes de entender a linha que realmente importa
-export const advanceSceneWrong = (scene: Scene | undefined, to: number | undefined): Scene | Error => {
+export const placeSceneWrong = (scene: Scene | undefined, to: number | undefined): Scene | Error => {
   if (scene) {
     if (to !== undefined) {
       if (to === scene.step + 1) {
@@ -988,14 +989,15 @@ dentro é proibido: `.map` projeta, não executa.
 
 Índice explícito em código de aplicação é sinal de que um método de coleção
 resolveria melhor. A exceção é quando o **índice participa da estrutura do
-cálculo** — por exemplo, a reordenação por posição dentro de uma coluna:
+cálculo** — por exemplo, o vão em que uma cena é solta dentro de uma coluna:
 
 ```ts
-// CORRETO — a posição é o dado do problema; não é substituível por filter/map
-// domain/placement/moveToIndex.ts
-export const moveToIndex = <T>(items: readonly T[], from: number, to: number): readonly T[] => {
-  const withoutMoved = items.filter((_item, index) => index !== from);
-  return [...withoutMoved.slice(0, to), ...items.slice(from, from + 1), ...withoutMoved.slice(to)];
+// CORRETO — o encaixe é o dado do problema; não é substituível por filter/map
+// domain/scene/position/gapAtSlot.ts
+export const gapAtSlot = (positions: readonly number[], slot: number): PositionGap => {
+  const lower = Math.max(0, ...positions.slice(0, slot));
+  const upper = Math.min(lower + 2 * POSITION_STEP, ...positions.slice(slot));
+  return { lower, upper };
 };
 ```
 
@@ -1109,7 +1111,7 @@ passos de interpretação para o leitor.
 
 ```ts
 // CORRETO — cada `if` é o único condicional da sua função (duas funções distintas)
-if (title.trim() === '') return failure(titleRequired());
+if (title.trim() === '') return failure(titleRequiredError());
 if (!isAuthenticated) return failure(notAuthenticated());
 
 // ERRADO — negação dupla

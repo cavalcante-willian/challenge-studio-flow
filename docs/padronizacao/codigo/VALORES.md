@@ -168,7 +168,7 @@ informação "qual dia" passa a depender de em que fuso alguém olha. Um
 | **Instante** | UTC | `Instant` | §1 |
 | **Data civil** | dia do calendário | `CalendarDate` | §1, §6 |
 | **Duração** entre eventos | milissegundos, monotônico | `number` medido por `performance.now()` | §5; o nome leva a unidade (`elapsedMs`) |
-| **Posição** na coluna | inteiro ≥ 0 (índice) | `Position` | ordem é **inteira**: uma chave fracionária (`1.5`, `1.25`…) esgota a precisão do ponto flutuante após algumas dezenas de divisões ao meio |
+| **Posição** na coluna | inteiro ≥ 0 (chave de ordem, com espaçamento) | `Position` | ordem é **inteira**: uma chave fracionária (`1.5`, `1.25`…) esgota a precisão do ponto flutuante após algumas dezenas de divisões ao meio; o espaçamento deixa o inteiro do meio livre |
 | **Id** de cena, de produção | texto | `SceneId`, `ProductionId` | §3 |
 | **Episódio** | inteiro positivo | `EpisodeNumber` | a API guarda texto (`"10"`); **ordenar o texto coloca `"10"` antes de `"2"`**, então a leitura converte uma vez, na borda |
 | Contagem (cenas, página) | inteiro | `number` | sem unidade, mas nome explícito (`pageSize`, `sceneCount`) |
@@ -206,8 +206,8 @@ export type Brand<T, B extends string> = T & { readonly [brand]: B };
 export const makeBrand = <T, B extends string>(value: T): Brand<T, B> => value as Brand<T, B>;
 
 // CORRETO — com invariante: a função de criação valida e só então marca
-// domain/scene/id/sceneId.ts
-export const sceneId = (text: string): Result<SceneId, InvalidSceneId> => { /* valida e marca */ };
+// domain/scene/id/parseSceneId.ts
+export const parseSceneId = (text: string): Result<SceneId, InvalidSceneId> => { /* valida e marca */ };
 
 // o compilador agora diferencia: isto NÃO compila
 //   const production: ProductionId = someSceneId;
@@ -216,7 +216,7 @@ export const sceneId = (text: string): Result<SceneId, InvalidSceneId> => { /* v
 
 > **A marca não valida nada sozinha.** `makeBrand` é só a "assinatura" do tipo.
 > A invariante (formato, faixa) é verificada **antes**, na função de criação do
-> tipo (`parseCalendarDate`, `sceneId`), e o resultado dessa função é um
+> tipo (`parseCalendarDate`, `parseSceneId`), e o resultado dessa função é um
 > `Result`. Quem chama `makeBrand` direto, fora dessas funções, burla o contrato:
 > o teste de arquitetura recusa o import de `makeBrand` fora de
 > `domain/**/parse*` e `domain/**/*Id.ts`.
