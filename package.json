@@ -19,8 +19,9 @@
     "test:baseline": "vitest run src/__tests__/baseline",
     "test:contract": "vitest run src/__tests__/contract",
     "check:build": "node scripts/checkBuild.mjs",
+    "check:docs": "node scripts/checkDocs.mjs",
     "security": "pnpm audit --prod --audit-level high",
-    "check": "pnpm typecheck && pnpm lint && pnpm format:check && pnpm test && VITE_API_URL=http://localhost:3001 pnpm build && pnpm check:build"
+    "check": "pnpm typecheck && pnpm lint && pnpm format:check && pnpm check:docs && pnpm test && VITE_API_URL=http://localhost:3001 pnpm build && pnpm check:build"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",
