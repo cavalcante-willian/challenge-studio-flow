@@ -9,7 +9,12 @@ import pkg from './package.json' with { type: 'json' };
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [react(), tailwindcss()],
-  resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
+  resolve: {
+    alias: {
+      '@tests': fileURLToPath(new URL('./tests', import.meta.url)),
+      '@': fileURLToPath(new URL('./src', import.meta.url)),
+    },
+  },
   define: { __APP_VERSION__: JSON.stringify(pkg.version) },
   server: {
     port: 3000,

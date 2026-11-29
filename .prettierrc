@@ -19,6 +19,7 @@
     "^(^react$|@react|react)",
     "<THIRD_PARTY_MODULES>",
     "^@/(.*)$",
+    "^@tests/(.*)$",
     "^[./]"
   ],
   "importOrderSeparation": true,
