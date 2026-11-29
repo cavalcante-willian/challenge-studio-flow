@@ -1,0 +1,1105 @@
+[← Índice](../../PADRONIZACAO_INDEX.md) · [← DOCUMENTACAO.md](../codigo/DOCUMENTACAO.md)
+
+# Organização Estrutural — TypeScript / React
+
+> **Escopo**: a regra de dependência, os princípios de organização de arquivo
+> e a tabela "cada tipo em seu lugar" para o código **TypeScript e React**
+> deste projeto. A unidade de separação é a **pasta de camada dentro de uma
+> única aplicação**, a regra é imposta por **teste de arquitetura**, e os
+> exemplos usam o domínio do **Studio Flow** (cenas que avançam por etapas num
+> kanban). Ver [Decisões de Estrutura](#decisões-de-estrutura).
+>
+> **Nota sobre exemplos**: os trechos de código e as árvores de diretório
+> abaixo são **ilustrativos** — a regra normativa é o texto conceitual, não os
+> nomes exatos de arquivo exibidos. Além disso, o documento foi escrito quando o
+> código ainda era o **código inicial do desafio** (páginas, componentes e
+> reducers agrupados por tipo técnico): as árvores descrevem a **estrutura
+> pretendida** e são ajustadas ao que se constrói. Ver
+> [Este Documento É Vivo](#este-documento-é-vivo).
+
+---
+
+## Sobre Este Documento
+
+Define a **organização de pastas por camada**, a **regra de dependência** entre
+camadas e os **princípios de organização de arquivo** do projeto. Nenhuma pasta
+aqui é "a forma como aconteceu" — cada uma existe para impor, de forma
+verificável, a direção de dependência, e para que várias pessoas trabalhem ao
+mesmo tempo sem disputar o mesmo arquivo.
+
+**Quando consultar:**
+
+- Ao criar um arquivo novo e não saber em qual pasta ele deveria morar
+- Ao revisar um PR que adiciona um `import` novo entre camadas
+- Ao propor mover uma peça de um lugar para outro
+- Ao criar uma pasta nova
+- Ao decidir onde um fake ou uma fábrica de teste deve viver
+- Ao mudar a árvore de pastas do repositório — para saber onde registrar a mudança
+
+---
+
+## Este Documento É Vivo
+
+**Estado do repositório ao tempo desta escrita:** uma aplicação React com uma
+única página (`pages/Studio`), componentes, hooks, reducers e contexto em pastas
+**por tipo técnico** (`components/`, `hooks/`, `reducers/`, `contexts/`,
+`utils/`) e a pasta `docs/`. Tudo que segue é desenho de uma estrutura que a
+refatoração ainda vai criar.
+
+| | Documento de um projeto já refatorado | Este documento, hoje |
+|---|---|---|
+| Árvore de pastas | espelho — registrada a partir do que existe | desenho — o código ainda vai alcançá-la |
+| Exemplos de arquivo | fiéis ao repositório (evoluíram com ele) | candidatos — podem mudar quando o domínio real for escrito |
+| Quando muda | no mesmo PR que muda a estrutura real | a cada PR que ajusta o desenho — e, depois, no mesmo PR que muda a estrutura real |
+
+O mesmo critério que torna os READMEs de cada camada documentos vivos (ver
+[`DOCUMENTACAO.md`](../codigo/DOCUMENTACAO.md#o-readme-evolui-com-o-projeto--regra-vinculante))
+vale aqui, em dois tempos:
+
+1. **Antes da refatoração (agora):** a árvore é **contrato**. Quem vai escrever
+   código está obrigado a alcançá-la; quem quer desviar dela justifica no PR —
+   e, se for escolha arquitetural, a mudança entra em
+   [`DECISOES.md`](DECISOES.md), nunca acontece por deriva silenciosa.
+2. **Depois do PR que cria a estrutura:** a árvore passa a ser **espelho**.
+   Mudou a estrutura real, este documento mudou no mesmo PR.
+
+**Regras vinculantes deste documento:**
+
+- **Nasce junto.** O PR que cria o primeiro arquivo de uma camada atualiza a
+  árvore deste documento no mesmo PR — mesmo ciclo do README que nasce com a
+  camada.
+- **Exemplo que contradiz código é bug de documentação** — tem a prioridade de
+  correção de um bug, não a de "melhoria de docs".
+- **Sem histórico narrativo.** O que mudou, e por quê, fica no commit/PR; o que
+  *é* fica aqui. Este documento é regerado para descrever o estado atual — ele
+  não acumula narrativa de evolução.
+- **Vinculante mesmo antes do código:** a regra de dependência entre camadas, a
+  camada de cada tipo (tabela [Cada Tipo em Seu Lugar](#11-cada-tipo-em-seu-lugar)),
+  um export por arquivo, testes espelhando produção, raiz de composição única.
+- **Ilustrativo até o primeiro PR que nascer:** nomes de entidades e de casos de
+  uso, subpastas dentro de cada camada e a forma exata dos identificadores nos
+  exemplos.
+- **Divergência entre desenho e código se resolve na hora:** ou o código volta
+  para o desenho, ou o desenho muda com motivo registrado — nunca "o documento
+  já estava velho".
+
+### Mapa temporário: do código inicial para a estrutura-alvo
+
+> **Esta tabela é descartável.** Ela existe só para guiar a migração e **é
+> removida** quando o último arquivo antigo sair da árvore (regra "sem histórico
+> narrativo").
+
+| Hoje | Destino |
+|---|---|
+| `reducers/scenes.ts` | regras em `domain/board` e `domain/scene`; o reducer em `presentation/board/state` |
+| `pages/Studio/index.tsx` | `presentation/board/*` (quadro, colunas, arrastar) e `application/scene/*` (carregar, mover) |
+| `components/column` | `presentation/board/BoardColumn.tsx` — sem estado interno de "desabilitado" |
+| `components/scene` | `presentation/scene/card` — um cartão, **sem** modal embutido |
+| `components/modal` | `presentation/scene/detail/*` e `application/scene/updateScene` |
+| `contexts/production.tsx`, `hooks/useProduction.ts` | `domain/production`, `application/production`, `presentation/production` |
+| `components/button`, `input`, `card`, `title` | `presentation/ui/*` |
+| `components/header`, `layout`, `sidebar` | `presentation/layout/*` |
+| `routes/index.tsx` | `presentation/app/appRoutes.tsx` |
+| `utils/cn.ts` | `presentation/ui/cn.ts` |
+| `styles/*` | `presentation/styles/*` |
+
+---
+
+## Visão Geral da Solução
+
+O projeto organiza o código em **cinco camadas**, cada uma numa pasta de
+primeiro nível de `src/`, dentro de **uma única aplicação**. Como o compilador
+não impede uma pasta de importar outra (ao contrário de pacotes separados, onde
+a dependência ausente não resolve), a separação é imposta por **revisão + teste
+de arquitetura** — ver
+[A Regra é Verificável, Não de Boa Vontade](#a-regra-é-verificável-não-de-boa-vontade).
+
+O alias de importação é `@/`, apontando para `src/` (ver
+[Princípio 3](#3-imports-absolutos-pelo-alias)).
+
+### Camadas da Solução
+
+| Pasta | Camada | Pode importar |
+|---|---|---|
+| `src/domain` | Domínio | **nada**: só o que a linguagem oferece. Sem React, sem `fetch`, sem `Date`, sem `console` |
+| `src/application` | Aplicação | `domain` |
+| `src/infrastructure` | Infraestrutura | `domain`, `application`; APIs do navegador (`fetch`, `Date`, `console`, `localStorage`, `performance`); **sem React** |
+| `src/presentation` | Apresentação | `domain`, `application`; React, `@dnd-kit`, `@headlessui/react`, `lucide-react`, `react-router-dom` e os pacotes de estilo; **nunca `infrastructure`** |
+| `src/composition` | Raiz de composição | `domain`, `application`, `infrastructure`, `presentation` — **o único lugar que importa `infrastructure`** |
+| `src/main.tsx` | Inicialização | só `composition` |
+| `tests/…` | Testes | todas as camadas acima |
+
+A `presentation` não chama a API: ela recebe os **casos de uso já montados**
+(funções) por contexto, e o contexto é preenchido pela `composition`. É assim
+que a interface fica sem conhecer o `fetch`, e o teste fica sem precisar de
+servidor.
+
+---
+
+## Estrutura Pretendida por Camada
+
+Árvore **pretendida** da refatoração. Cada comentário indica a razão de existir
+da pasta, não um conteúdo já escrito. Quando o código real nascer, o PR
+substitui este desenho; qualquer diferença se resolve pelas regras de
+[Este Documento É Vivo](#este-documento-é-vivo). **Cada arquivo exporta
+exatamente uma peça com o mesmo nome do arquivo** (ver
+[Princípio 1](#1-um-export-por-arquivo)).
+
+### `src/domain`
+
+```text
+domain/                                    # TypeScript puro: sem React, sem DOM, sem fetch, sem Date, sem console
+├── README.md                              # nasce com a camada — ver codigo/DOCUMENTACAO.md
+├── value/
+│   ├── Brand.ts                           # tipo de marca (a única declaração não exportada permitida: o símbolo `unique`)
+│   └── makeBrand.ts                       # o ÚNICO ponto de asserção que cria um valor de domínio — codigo/VALORES.md §2
+├── result/                                # Result<T, E> — codigo/CONDICIONAIS.md §4
+│   ├── Result.ts                          # contrato: uma única operação-base, `resolve`
+│   ├── success.ts
+│   ├── failure.ts
+│   ├── mapResult.ts
+│   ├── chainResult.ts
+│   └── fromAbsence.ts                     # o ponto único em que `undefined` é inspecionado
+├── match/
+│   ├── Handlers.ts                        # uma entrada obrigatória por `kind` da união
+│   └── matchKind.ts                       # despacho exaustivo — codigo/CONDICIONAIS.md §3
+├── rule/                                  # Specification/Policy — codigo/CONDICIONAIS.md §5
+│   ├── Rule.ts
+│   ├── allOf.ts
+│   ├── anyOf.ts
+│   └── requireThat.ts                     # o ponto único de guard para "regra atendida ou erro tipado"
+├── pipeline/
+│   ├── PipelineStep.ts
+│   └── runPipeline.ts
+├── remote/                                # o estado de um carregamento: união fechada, nunca três booleanos
+│   ├── RemoteData.ts
+│   ├── RemoteIdle.ts                      # uma variante por arquivo (idem RemoteLoading, RemoteFailure, RemoteSuccess)
+│   └── …
+├── time/
+│   ├── Instant.ts                         # texto ISO-8601 em UTC — codigo/VALORES.md §1
+│   ├── calendarDate/
+│   │   ├── CalendarDate.ts                # "AAAA-MM-DD" num tipo de marca
+│   │   ├── parseCalendarDate.ts           # o único ponto de criação
+│   │   ├── compareCalendarDates.ts
+│   │   ├── InvalidCalendarDate.ts
+│   │   └── rule/                          # hasCalendarFormat, isExistingCalendarDay, isLeapYear, divisibleBy…
+│   └── ports/
+│       ├── InstantSource.ts               # now(): Instant
+│       ├── TodaySource.ts                 # today(): CalendarDate
+│       └── Clock.ts                       # só compõe as duas operações
+├── step/                                  # as etapas do fluxo
+│   ├── StepId.ts                          # união literal 1 | 2 | 3 | 4 | 5
+│   ├── stepIds.ts
+│   ├── nextStepsOf.ts                     # Record<StepId, readonly StepId[]> — a última etapa tem lista vazia
+│   ├── stepLabels.ts                      # Record<StepId, string>
+│   ├── canMove.ts                         # "só avança uma etapa" — a regra mora num lugar só
+│   └── FINAL_STEP.ts
+├── scene/
+│   ├── Scene.ts                           # a cena, imutável
+│   ├── advanceScene.ts                    # a única forma de mudar a etapa de uma cena
+│   ├── id/                                # SceneId, sceneId, InvalidSceneId
+│   ├── title/                             # SceneTitle, parseSceneTitle, InvalidSceneTitle
+│   ├── episode/                           # EpisodeNumber, parseEpisodeNumber: texto da API → inteiro positivo
+│   ├── recordDate/
+│   │   ├── RecordDate.ts                  # interface com comportamento — codigo/CONDICIONAIS.md §8
+│   │   ├── scheduledRecordDate.ts
+│   │   └── unscheduledRecordDate.ts       # Null Object: a cena sem data
+│   ├── location/                          # RecordLocation e o Null Object da cena sem local
+│   ├── position/                          # Position (índice ≥ 0), parsePosition
+│   ├── draft/
+│   │   └── NewScene.ts                    # a cena ainda não gravada: sem id e sem posição
+│   └── rule/                              # isImmediateNextStep, isNotInThePast, isNotFinished, canMoveScene, MoveRequest, DateCheck
+├── board/
+│   ├── Board.ts
+│   ├── groupScenesByStep.ts               # uma passada, não uma por coluna — qualidade/PERFORMANCE.md
+│   ├── scenesOfStep.ts
+│   └── placement/                         # soltar uma cena: sobre a coluna ou sobre outra cena
+│       ├── DropTarget.ts                  # interface — cada alvo sabe calcular onde a cena fica
+│       ├── columnDropTarget.ts
+│       ├── sceneDropTarget.ts
+│       ├── Placement.ts
+│       └── moveToIndex.ts                 # a posição é o dado do problema (acesso indexado, exceção estrita)
+├── production/
+│   ├── Production.ts
+│   ├── id/                                # ProductionId, productionId
+│   └── selection/                         # Selection (none | selected) — a ausência da seleção é um estado
+├── errors/                                # hierarquia por categoria de falha — ver qualidade/ERROS.md
+│   ├── DomainError.ts                     # união base
+│   ├── ErrorCategory.ts                   # categoria → comportamento da interface (dado no tipo)
+│   ├── notFound/                          # SceneNotFound, ProductionNotFound
+│   ├── ruleViolation/                     # InvalidTransition, SceneAlreadyFinished, RejectedByServer
+│   ├── conflict/                          # Conflict (versão divergente)
+│   ├── validation/                        # ValidationError, RecordDateInPast, TitleRequired… (carregam `fieldErrors`)
+│   └── integration/                       # NetworkFailure, UnexpectedStatus, MalformedResponse
+├── log/                                   # o vocabulário de log: sem `console` e sem biblioteca — runtime/OBSERVABILIDADE.md
+│   ├── LogRecorder.ts                     # a ÚNICA operação que um adaptador ou um fake implementa: record(level, event, fields)
+│   ├── LogLevel.ts                        # debug | info | warn | error | critical
+│   ├── LogField.ts
+│   ├── logField.ts
+│   ├── logDebug.ts                        # um arquivo por nível (idem logInfo, logWarn, logError, logCritical)
+│   └── …
+└── ports/                                 # contratos — pasta única enquanto forem poucas
+    ├── SceneFetcher.ts                    # papel: buscar as cenas
+    ├── SceneSaver.ts                      # papel: gravar a edição de uma cena
+    ├── SceneCreator.ts                    # papel: criar uma cena
+    ├── SceneReorderer.ts                  # papel: gravar a ordem de uma coluna
+    ├── SceneGateway.ts                    # só compõe os papéis acima
+    ├── ProductionFetcher.ts
+    ├── ProductionGateway.ts
+    ├── IdSource.ts                        # gerar identificadores (correlação, ids de cena criada na interface)
+    └── DiagnosticsSource.ts               # as últimas linhas do buffer, para o diagnóstico exportável
+```
+
+### `src/application`
+
+```text
+application/                               # depende só de `domain`
+├── README.md
+├── UseCases.ts                            # o tipo do conjunto de casos de uso que a apresentação consome
+├── async/                                 # peças de ordem: runtime/ASSINCRONIA.md
+│   ├── Outcome.ts                         # completed | superseded
+│   ├── latestOnly.ts                      # o último pedido vence; o estado mutável fica confinado na fábrica
+│   └── serialByKey.ts                     # uma escrita por vez para a mesma chave (a cena)
+├── action/
+│   ├── ActionId.ts                        # o identificador de uma ação do usuário — runtime/OBSERVABILIDADE.md
+│   └── newActionId.ts
+├── scene/                                 # uma pasta por operação: tudo de um caso de uso junto
+│   ├── loadScenes/
+│   │   ├── LoadScenes.ts                  # o tipo da função do caso de uso
+│   │   ├── LoadScenesDeps.ts              # as portas de que ele precisa
+│   │   ├── createLoadScenes.ts            # a fábrica: recebe as portas, devolve a função pronta
+│   │   ├── scenesLoaded.ts                # o evento de log `scenes.loaded`
+│   │   └── scenesLoadFailed.ts
+│   ├── moveScene/
+│   │   ├── MoveScene.ts
+│   │   ├── MoveSceneDeps.ts
+│   │   ├── MoveSceneCommand.ts            # a cena e a etapa de destino pedidas
+│   │   ├── MoveSceneError.ts              # a união das falhas possíveis
+│   │   ├── moveSceneSteps.ts              # os passos do pipeline, na ordem
+│   │   ├── createMoveScene.ts
+│   │   ├── sceneMoved.ts                  # evento `scene.moved`
+│   │   └── sceneMoveRejected.ts           # evento `scene.move_rejected`
+│   ├── updateScene/                       # editar título, descrição, data…
+│   ├── createScene/                       # criar uma cena no quadro
+│   └── reorderScene/                      # reordenar dentro da coluna
+└── production/
+    └── loadProductions/
+```
+
+### `src/infrastructure`
+
+```text
+infrastructure/                            # implementa as portas de `domain`; conhece o navegador e o `fetch`
+├── README.md
+├── http/
+│   ├── HttpClient.ts                      # o contrato do cliente interno
+│   ├── httpClient.ts                      # `fetch` → Result; NUNCA lança, nem em falha de rede, nem em 4xx/5xx
+│   ├── failureByStatus.ts                 # Map status → tipo de falha — codigo/CONDICIONAIS.md §7
+│   ├── failureKindOf.ts
+│   └── toNetworkFailure.ts                # a exceção do `fetch` → erro de domínio
+├── scene/
+│   ├── httpSceneFetcher.ts                # um adaptador por papel da porta
+│   ├── httpSceneSaver.ts                  # PATCH em /scenes/:id
+│   ├── httpSceneCreator.ts
+│   ├── httpSceneReorderer.ts
+│   ├── httpSceneGateway.ts                # só compõe os adaptadores acima
+│   ├── sceneFromJson.ts                   # unknown → Scene validada (a borda de entrada)
+│   ├── sceneToJson.ts                     # Scene → corpo da requisição (a borda de saída)
+│   └── ScenePayload.ts
+├── production/                            # httpProductionFetcher, productionFromJson, httpProductionGateway
+├── log/
+│   ├── LogSink.ts                         # para onde o log vai (interno a esta camada)
+│   ├── consoleLogSink.ts                  # ÚNICO arquivo do projeto que usa `console`
+│   ├── memoryBufferSink.ts                # buffer circular das últimas linhas
+│   ├── maskSensitiveFields.ts             # máscara por nome de campo — runtime/OBSERVABILIDADE.md
+│   ├── sensitiveFieldNames.ts
+│   ├── maskSecretPatterns.ts              # rede de segurança por padrão: Bearer, JWT, ?token= — só formas lineares (sem ReDoS)
+│   ├── singleLine.ts                      # quebra de linha e controle viram `_` (injeção de log)
+│   ├── formatLogLine.ts                   # `instante NÍVEL [actionId] evento chave=valor…`
+│   ├── exportDiagnostics.ts               # o arquivo do "Baixar diagnóstico": cabeçalho + linhas já mascaradas
+│   └── sinkLogRecorder.ts                 # implementa LogRecorder: acrescenta instante e sessionId, mascara e entrega a TODOS os sinks
+├── time/
+│   ├── systemClock.ts                     # ÚNICO uso de `Date` do projeto
+│   ├── todayFromLocalParts.ts             # o "hoje" pelas partes locais — codigo/VALORES.md §6
+│   └── instantFromDate.ts
+├── id/
+│   └── randomIdSource.ts                  # `crypto.randomUUID`
+└── browser/
+    └── captureGlobalErrors.ts             # `window.onerror` e `unhandledrejection` → evento crítico
+```
+
+> **Aqui não há "público" e "privado" por arquivo**: toda peça é exportada, porque
+> cada uma tem teste. A barreira é outra e é um teste: **nada fora de
+> `infrastructure` importa seus arquivos, exceto `composition`**. O que sai da
+> camada para o resto do sistema são as portas de `domain`, nunca um tipo de
+> `infrastructure`.
+
+### `src/presentation`
+
+```text
+presentation/                              # React, estilos e eventos do navegador; decide COMO mostrar, nunca O QUE é permitido
+├── README.md
+├── app/
+│   ├── App.tsx                            # o componente raiz da aplicação
+│   └── appRoutes.tsx                      # a configuração de rotas
+├── layout/                                # Layout, Header, Sidebar, navigationItems
+├── ui/                                    # primitivos de interface, sem regra de negócio
+│   ├── cn.ts                              # une classes de estilo
+│   ├── button/                            # Button.tsx, ButtonProps.ts, buttonVariants.ts
+│   ├── input/
+│   ├── card/
+│   └── dialog/                            # o diálogo (Headless UI) sem conteúdo do projeto
+├── common/                                # peças de tela reaproveitadas por mais de um conceito
+│   ├── ErrorMessages.tsx                  # lista de zero ou um alerta — codigo/CONDICIONAIS.md (JSX)
+│   └── … (BoardSkeleton, Spinner, NoErrorMessage)
+├── context/
+│   ├── UseCasesContext.ts                 # o contexto dos casos de uso
+│   ├── UseCasesProvider.tsx               # recebe os casos de uso já montados — NÃO os constrói
+│   └── useUseCases.ts
+├── board/                                 # o quadro (kanban)
+│   ├── Board.tsx
+│   ├── BoardProps.ts
+│   ├── BoardColumn.tsx                    # a coluna: sem estado próprio; "desabilitada" vem da regra do domínio
+│   ├── BoardColumnProps.ts
+│   ├── ScenesBoardContent.tsx             # a tabela por `kind` do carregamento — codigo/CONDICIONAIS.md §3
+│   ├── useBoard.ts                        # junta carregar + estado + mover
+│   ├── state/
+│   │   ├── BoardState.ts                  # `confirmed` (o que o servidor confirmou) + `pending` (o que ainda não foi)
+│   │   ├── PendingOperation.ts
+│   │   ├── displayedBoard.ts              # o confirmado com os pendentes por cima
+│   │   ├── BoardAction.ts                 # união por `kind`
+│   │   ├── boardReducer.ts                # só despacha por tabela; cada ação é uma função do domínio
+│   │   └── applySceneMoved.ts             # uma função por ação
+│   └── dnd/
+│       ├── DRAG_ACTIVATION_DELAY_MS.ts
+│       ├── DRAG_TOLERANCE_PX.ts
+│       ├── pointerSensorOptions.ts
+│       └── toDropTarget.ts                # o que o `dnd-kit` devolve → DropTarget do domínio
+├── scene/
+│   ├── card/                              # SceneCard.tsx, SceneCardProps.ts
+│   ├── detail/                            # o modal de detalhes: UM por tela, não um por cena
+│   ├── form/                              # um campo por arquivo: SceneTitleField, RecordDateField…
+│   └── create/                            # a criação de cena
+├── production/                            # ProductionPicker, useProductions, useSelection
+├── format/                                # formatCalendarDate, formatInstant — apresentação, sem `Date` — codigo/VALORES.md §6.5
+└── styles/                                # global.css, theme.css — arquivos de estilo, fora da regra de export
+```
+
+### `src/composition`
+
+```text
+composition/                               # ÚNICO lugar que instancia adaptadores e lê o ambiente
+├── README.md
+├── environment/
+│   ├── EnvironmentName.ts                 # 'development' | 'production' | 'test'
+│   ├── Environment.ts
+│   └── readEnvironment.ts                 # ÚNICO lugar com `import.meta.env`
+├── buildLogSinks.ts                       # os sinks por ambiente, por tabela — codigo/CONDICIONAIS.md
+├── buildAdapters.ts                       # httpSceneGateway, systemClock, randomIdSource…
+├── buildUseCases.ts                       # adaptadores + fábricas dos casos de uso → UseCases
+├── bootstrap.ts                           # instala a captura global de erros e monta tudo
+└── AppRoot.tsx                            # providers + App; o que `main.tsx` renderiza
+```
+
+`src/main.tsx` **só inicializa**: cria a raiz do React e renderiza `AppRoot`. Não
+tem regra, não instancia adaptador, não lê o ambiente.
+
+### Testes (`tests/`)
+
+```text
+tests/                                     # espelha `src/`, pasta a pasta, fora de `src/`
+├── domain/
+│   ├── step/canMove.test.ts
+│   ├── time/calendarDate/parseCalendarDate.test.ts
+│   └── …                                  # um arquivo de teste por arquivo de produção
+├── application/
+│   └── scene/moveScene/createMoveScene.test.ts
+├── infrastructure/
+│   ├── http/httpClient.test.ts            # contra o contrato HTTP (servidor simulado)
+│   └── time/todayFromLocalParts.test.ts   # rodado em mais de um fuso
+├── presentation/
+│   ├── board/BoardColumn.test.tsx
+│   └── scene/detail/…
+├── fakes/                                 # fakes de porta — vivem aqui, nunca em src/
+│   ├── sceneGatewayFake.ts                # só guarda a memória e declara os papéis
+│   ├── logRecorderFake.ts                 # captura eventos e campos: prova "o log NÃO contém X"
+│   ├── clockFake.ts                       # relógio fixo
+│   └── idSourceFake.ts
+├── factories/                             # fábricas programáticas — valores válidos por padrão, `with*` para variar
+│   ├── aScene.ts
+│   └── aBoard.ts
+├── support/
+│   └── setup.ts                           # setup do Vitest: jest-dom, limpeza, falha em `console.error` inesperado
+├── architecture/                          # os testes que impõem esta página
+│   ├── dependencyRule.test.ts             # camadas e pacotes permitidos
+│   ├── oneExportPerFile.test.ts           # um export, mesmo nome do arquivo, sem `default`, sem declaração solta
+│   ├── noBarrels.test.ts                  # nenhum `index.ts`, nenhum re-export
+│   ├── absoluteImports.test.ts            # sem `../` entre pastas
+│   ├── sideEffectsOnlyInInfrastructure.test.ts   # `console`, `Date`, `fetch` e `import.meta.env` só em seu lugar
+│   ├── makeBrandUsage.test.ts             # `makeBrand` só nas funções de criação do próprio tipo
+│   ├── noModuleLevelMutableState.test.ts  # nenhum `let`/`var`/`new Map`/`new Set` em escopo de módulo — runtime/ASSINCRONIA.md
+│   └── exportsAreDocumented.test.ts       # ver codigo/DOCUMENTACAO.md
+└── challenge/                             # os registros do desafio (ver docs/DESAFIO.md): baseline e contrato
+    ├── baseline/
+    └── contract/
+```
+
+---
+
+## Regra de Dependência
+
+**Dependências só fluem para dentro:**
+
+```text
+presentation → application → domain
+infrastructure → application → domain
+composition → todas
+```
+
+Ou seja:
+
+- **Domínio** não importa nada do projeto nem de framework — nem React, nem
+  navegador, nem biblioteca. Só o que a linguagem oferece.
+- **Aplicação** importa apenas **Domínio**.
+- **Infraestrutura** importa **Domínio** (e, se precisar, **Aplicação**) e
+  implementa as portas definidas no domínio. Não importa React.
+- **Apresentação** importa **Domínio** e **Aplicação** (os *tipos* dos casos de
+  uso, não sua construção). **Nunca importa `infrastructure`**: ela recebe os casos
+  de uso prontos pelo contexto.
+- **Composição** importa tudo. É a única que instancia adaptadores e a única
+  que importa `infrastructure`.
+
+Qualquer dependência que viole essa regra é rejeitada em code review **ou
+derruba o teste de arquitetura**.
+
+### A Regra é Verificável, Não de Boa Vontade
+
+Num projeto com pacotes separados, o grafo de dependências impede a violação em
+compilação. Numa aplicação única, `import … from '@/infrastructure/…'` a partir
+de `domain` **compila** — então a direção de dependência não pode viver só na
+cabeça de ninguém. Três mecanismos, do mais forte ao mais fraco:
+
+1. **Teste de arquitetura** (`tests/architecture/`) — lê o código de `src/` com a
+   API do próprio compilador do TypeScript, que já é uma dependência de
+   desenvolvimento, e falha quando encontra uma violação. **Sem biblioteca
+   nova.** Um teste por regra, cada um com mensagem "arquivo: o que está
+   errado". Foi construído um protótipo contra uma árvore com violações plantadas,
+   e ele acusou **todas**: pacote proibido (`react` em `domain`), camada
+   proibida (`infrastructure` importada por `domain` e por `presentation`),
+   barrel, re-export, `export default`, mais de um export por arquivo, nome do
+   export diferente do arquivo, declaração solta no topo, import relativo para
+   fora da pasta, e `console`, `Date` e `fetch` fora de seu lugar — sem acusar os
+   arquivos corretos.
+
+   | Teste | O que acusa |
+   |---|---|
+   | `dependencyRule` | `import` de uma camada que a tabela proíbe; pacote proibido na camada |
+   | `oneExportPerFile` | arquivo com 0 ou 2+ exports; nome do export ≠ nome do arquivo; `export default`; declaração não exportada no topo |
+   | `noBarrels` | arquivo `index.*`; `export … from`; `export *` |
+   | `absoluteImports` | `../` apontando para fora da pasta do arquivo |
+   | `sideEffectsOnlyInInfrastructure` | `console`, `new Date`, `fetch`, `localStorage`, `import.meta.env` fora da pasta autorizada |
+   | `makeBrandUsage` | `makeBrand` importado fora de uma função de criação do próprio tipo |
+
+2. **Fronteira de `infrastructure`.** Dentro da camada tudo é exportado (cada
+   peça tem teste), e nada fora dela — exceto `composition` — importa seus
+   arquivos. É a mesma regra do item 1, listada à parte porque é a que protege a
+   apresentação de conhecer o `fetch`.
+3. **Revisão.** O revisor confronta cada `import` novo com a tabela de camadas.
+
+> **Exceções declaradas, e só estas, ao `oneExportPerFile`:**
+> a declaração `declare const brand: unique symbol` em `Brand.ts` (o símbolo
+> existe só no sistema de tipos); os arquivos de declaração ambiente (`*.d.ts`);
+> `src/main.tsx`, que não exporta nada; e os arquivos de estilo (`*.css`).
+>
+> **Se o projeto crescer**, o caminho natural é separar as camadas em **pacotes
+> de um monorepo** (`domain`, `application`…): aí a regra volta a ser falha de
+> resolução. Foi descartado agora para não complicar o `pnpm dev` de quem avalia
+> o desafio — decisão registrada em [`DECISOES.md`](DECISOES.md).
+
+---
+
+## Onde Vivem Fakes e Fábricas de Teste
+
+Toda implementação de uma porta usada **apenas** em teste (nunca em código de
+produção) vive em `tests/`, espelhando a camada que a porta serve:
+
+```text
+tests/fakes/
+├── sceneGatewayFake.ts            # implementa SceneGateway com memória
+├── logRecorderFake.ts
+└── …                              # um papel por arquivo, como em produção
+```
+
+Regras:
+
+1. **Um fake não entra em `src/`.** Nenhum código de produção referencia um tipo
+   de teste — se o adaptador só existe para teste, ele mora em `tests/`, e a
+   raiz de composição de produção jamais o injeta.
+2. **Fábricas são construídas no teste**, programaticamente — nunca carregadas
+   de arquivos externos. O `api.json` do desafio é dado de **execução**, não
+   fixture de teste.
+3. **Fake de porta ≠ mock de detalhe.** Fake substitui uma porta inteira
+   (fronteira real, sem I/O); mock de função interna é teste de detalhe de
+   implementação, proibido. `vi.mock` de módulo do projeto não é usado — ver
+   [`TESTES.md`](../qualidade/TESTES.md).
+
+---
+
+## Princípios de Organização
+
+A árvore das seções acima define *onde* cada camada mora. Esta seção define,
+dentro de cada pasta, *como* um arquivo deve ser organizado — regras que
+costumam ficar implícitas e que aqui ficam explícitas, porque a disciplina de
+"um export por arquivo" só tem valor se for seguida sem exceção silenciosa.
+
+### 1. Um Export por Arquivo
+
+Cada arquivo exporta **uma única peça**, e o nome do arquivo é o nome da peça.
+Isso vale para função, componente, hook, tipo, interface, constante e tabela:
+
+```text
+// CORRETO
+domain/step/canMove.ts                  → export const canMove
+domain/step/StepId.ts                   → export type StepId
+domain/step/FINAL_STEP.ts               → export const FINAL_STEP
+presentation/scene/card/SceneCard.tsx   → export const SceneCard
+presentation/scene/card/SceneCardProps.ts → export interface SceneCardProps
+
+// ERRADO — várias peças empilhadas no mesmo arquivo
+domain/step/steps.ts                    → export const nextStepsOf …
+                                          export const stepLabels …
+                                          export const canMove …
+```
+
+**"É auxiliar, fica no mesmo arquivo" está proibido como justificativa de
+coabitação.** Um helper não exportado, um tipo local, um componente interno —
+cada um é uma razão de mudança distinta, mesmo pequeno, mesmo sem reuso
+aparente:
+
+```ts
+// ERRADO — função auxiliar escondida na implementação (segunda razão de mudar, disfarçada)
+const toDays = (ms: number): number => ms / 86_400_000;
+export const daysBetween = (a: Instant, b: Instant): number => toDays(diffMs(a, b));
+
+// CORRETO — extraída para arquivo próprio
+// domain/time/toDays.ts
+export const toDays = (ms: number): number => ms / 86_400_000;
+```
+
+Isto inclui as **variantes de uma união discriminada**: cada membro de
+`RemoteData` ou de `MoveSceneError` é um arquivo próprio (`RemoteIdle.ts`,
+`InvalidTransition.ts`), e o arquivo da união apenas as reúne.
+
+**As props de um componente ficam em arquivo próprio**
+(`SceneCardProps.ts`), porque a interface das props é uma peça distinta do
+componente: outra pessoa pode precisar mudar o contrato de entrada sem tocar na
+renderização, e o teste do componente importa só o tipo. Um **hook** é um
+arquivo (`useBoard.ts`); um **reducer** é um arquivo, e **cada ação** que ele
+trata é uma função em arquivo próprio, despachada por tabela
+([`CONDICIONAIS.md`](../codigo/CONDICIONAIS.md), nível 3).
+
+**A razão de mudar é cirúrgica: uma peça por arquivo, e isso vale também para as
+operações de um tipo.** Não basta que as funções de um arquivo "tenham o mesmo
+propósito". A pergunta é "o que faria este arquivo mudar?", e cada operação
+distinta é uma resposta distinta.
+
+O motivo é de equipe, não de estética. Com várias pessoas mexendo ao mesmo
+tempo, duas operações no mesmo arquivo fazem duas pessoas competirem pelo mesmo
+estado: conflito de *merge*, e alteração de uma que invalida o trabalho da outra.
+Com cada peça em seu arquivo, **a dependência entre pessoas se inverte**: ninguém
+espera ninguém terminar de editar um arquivo que ambos precisam; o que uma pessoa
+espera é a peça *pronta* de que o seu componente depende — e essa espera é
+explícita, está no `import`, e pode ser combinada de antemão pelo contrato (a
+assinatura e o TSDoc), sem precisar do corpo.
+
+```text
+// ERRADO — um arquivo, várias razões de mudar
+domain/scene/scene.ts            → o tipo, criar, validar, avançar, ordenar e exibir
+
+// CORRETO — cada operação no seu arquivo; o tipo só descreve o dado
+domain/scene/Scene.ts            → o formato da cena (e nada mais)
+domain/scene/advanceScene.ts     → avançar de etapa
+domain/scene/sortScenes.ts       → ordenar
+domain/scene/title/parseSceneTitle.ts → ler o título de fora
+```
+
+**Em `src/`, nenhuma declaração fica sem exportar: tudo é alcançável por
+teste.** Marcar uma função como "não exportada" não dá direito de coabitação: o
+que seria "um detalhe do componente" é uma segunda razão de mudar escondida no
+mesmo arquivo, e, por não ser exportada, só se testa pelo caminho de fora, com
+testes mais limitados do que seriam se a peça fosse pública. Quando uma função
+auxiliar parece necessária, ela é uma peça: ganha arquivo próprio, exportada, com
+teste. A regra vale para `src/`, e não para `tests/`: o código de teste não tem
+teste, e exigir um seria um laço sem fim. Ainda assim, fakes e fábricas de teste
+seguem a mesma estrutura, porque evoluem como o código de produção.
+
+**Sem `export default`.** Todo export é nomeado: o nome é o mesmo no arquivo, no
+`import` e na busca por texto. O que o React exige como `default` (`React.lazy`,
+carregamento por rota) é tratado na composição por uma função própria, e não pelo
+`export default` da peça.
+
+**Como se faz sem perder a legibilidade de uso:** a operação é uma **função**
+que recebe o dado como argumento (`advanceScene(scene, to)`), e funções que
+precisam de colaboradores recebem-nos numa **fábrica** (`createMoveScene(deps)`),
+que devolve a função pronta. Criar uma variante é uma função de criação em
+arquivo próprio, e não um método estático dentro do arquivo que define o
+contrato.
+
+**Viés padrão: extrair, mesmo sem segundo consumidor visível.** Na dúvida entre
+manter algo no mesmo arquivo só para justificá-lo junto de outro, o caminho
+correto na maioria dos casos é arquivo próprio — um teste contra esse nome de
+arquivo cobre exatamente aquela unidade, e o erro relatado aponta direto para o
+arquivo certo.
+
+As únicas exceções genuínas são a **função anônima sem identidade própria**,
+usada inline e descartada imediatamente (um `(scene) => scene.step === step`
+passado a `filter`), e os casos declarados em
+[A Regra é Verificável](#a-regra-é-verificável-não-de-boa-vontade).
+
+**Por quê:** localizar "onde está definido X" nunca deveria exigir busca — o
+nome do arquivo já responde.
+
+---
+
+### 2. Pastas por Conceito, Não por Tipo Técnico
+
+Dentro de cada camada, a organização é por **conceito de domínio**, não por tipo
+técnico.
+
+A **homogeneidade semântica decide a fronteira** da pasta (o que entra junto e o
+que fica de fora) — mas isso **não faz da quantidade um critério irrelevante**.
+Dizer "criar subpasta exige motivo semântico, não contagem" jamais pode virar a
+justificativa para uma pasta plana com 30 arquivos "porque são todos do mesmo
+conceito": pode ser verdade no papel e ainda assim descrever uma pasta ilegível.
+
+Por isso a regra é **dupla**:
+
+1. **Homogeneidade semântica** decide *onde* a subpasta nasce e *o que* ela
+   contém — nunca quantidade sozinha, nunca tipo técnico.
+2. **Acúmulo obriga a análise.** Sempre que uma pasta plana estiver juntando
+   muitos arquivos, o PR analisa a criação de subpastas e registra a conclusão.
+   Criar a subpasta é o padrão; manter a pasta plana é o que exige motivo
+   explícito.
+
+> **Régua de revisão:** passou de uma dúzia de arquivos na mesma pasta plana, a
+> pergunta "por que ela ainda é plana?" precisa ser respondida no review — e a
+> resposta nunca pode ser apenas "é tudo do mesmo conceito".
+
+```text
+// CORRETO — organizado por conceito
+presentation/
+  board/     Board.tsx, BoardColumn.tsx, useBoard.ts, state/, dnd/
+  scene/     card/, detail/, form/, create/
+  production/ ProductionPicker.tsx, useProductions.ts
+
+// ERRADO — organizado por tipo técnico (o que o código inicial faz)
+src/
+  components/  Column, Scene, Modal, Card, Button, Header …   ← tudo misturado
+  hooks/       useProduction
+  reducers/    scenes
+  contexts/    production
+  utils/       cn
+```
+
+Isto vale **dentro de cada camada**. As próprias camadas (`domain`,
+`application`, `infrastructure`, `presentation`, `composition`) são, por
+construção, uma divisão técnica — e é a única que existe, porque é ela que
+carrega a regra de dependência. **Não existem** as pastas `components/`,
+`hooks/`, `utils/`, `helpers/`, `services/` ou `models/` como depósito de tudo: o
+hook mora com o conceito que ele serve (`presentation/board/useBoard.ts`).
+
+```text
+// ERRADO — responsabilidades distintas misturadas na raiz da pasta
+domain/scene/
+├── Scene.ts
+├── advanceScene.ts
+└── formatCalendarDate.ts      ← formatação é apresentação, não regra da cena
+
+// CORRETO — a fronteira da subpasta segue o motivo de mudar
+domain/scene/
+├── Scene.ts
+└── advanceScene.ts
+presentation/format/
+└── formatCalendarDate.ts
+```
+
+**Por quê:** alterações de negócio tocam arquivos próximos uns dos outros,
+facilitando navegação e code review — e o acúmulo é o sintoma mais visível de
+que a fronteira deixou de ser óbvia. O inverso também vale: "a pasta está
+pequena" nunca é motivo para misturar responsabilidades diferentes.
+
+---
+
+### 3. Imports Absolutos pelo Alias
+
+Todo `import` que **sai da pasta do arquivo** usa o alias `@/`, que aponta para
+`src/` (e para `tests/` nos testes, pelo alias `@tests/`). Um `import` relativo só
+é permitido para um arquivo **na mesma pasta** (`./SceneCardProps`).
+
+```ts
+// CORRETO
+import type { Scene } from '@/domain/scene/Scene';
+import { canMove } from '@/domain/step/canMove';
+import type { SceneCardProps } from './SceneCardProps';
+
+// ERRADO — `../` quebra quando o arquivo muda de pasta, e esconde a camada de origem
+import { canMove } from '../../../domain/step/canMove';
+```
+
+Duas razões: o teste de arquitetura lê a **camada** de origem direto do caminho
+do `import`; e mover um arquivo de pasta — o que acontece com frequência numa
+estrutura com muitas pastas pequenas — não obriga a reescrever os `import` dos
+vizinhos.
+
+Os **tipos** são importados com `import type`, e a diferença é imposta pelo
+compilador (`verbatimModuleSyntax`).
+
+Nomes de pasta: **camelCase, sem acento, sem hífen, sem sublinhado**
+(`calendarDate`, `moveScene`). O nome do arquivo é o nome da peça.
+
+| Peça | Nome do arquivo | Exemplo |
+|---|---|---|
+| função | `camelCase.ts` | `moveScene.ts` |
+| componente | `PascalCase.tsx` | `SceneCard.tsx` |
+| tipo, interface, união | `PascalCase.ts` | `StepId.ts`, `MoveSceneError.ts` |
+| props de um componente | `NomeProps.ts` | `SceneCardProps.ts` |
+| hook | `useNome.ts` | `useBoard.ts` |
+| constante | `UPPER_SNAKE.ts` | `FINAL_STEP.ts`, `DRAG_ACTIVATION_DELAY_MS.ts` |
+| tabela de dados | `camelCase.ts` | `nextStepsOf.ts`, `stepLabels.ts` |
+| teste | espelha o arquivo + `.test` | `canMove.test.ts` |
+
+---
+
+### 4. Interfaces de Porta no Domínio, Implementação na Infraestrutura
+
+Interfaces que definem contratos entre aplicação e adaptador (portas) vivem no
+**Domínio** (`domain/ports`). Sua implementação concreta (adaptador) vive na
+**Infraestrutura**. A camada é vinculante; o arranjo interno (uma pasta `ports/`
+única ou a porta junto do conceito que ela serve) é detalhe que o PR de criação
+fixa — aqui, pasta única enquanto forem poucas.
+
+```ts
+// Domínio — define o contrato, uma operação por arquivo
+// domain/ports/SceneSaver.ts
+export interface SceneSaver {
+  save(scene: Scene): Promise<Result<Scene, SceneGatewayError>>;
+}
+
+// domain/ports/SceneGateway.ts — só compõe: cada operação mora em seu arquivo
+export interface SceneGateway extends SceneFetcher, SceneSaver, SceneCreator, SceneReorderer {}
+
+// Infraestrutura — implementa o contrato usando `fetch`
+// infrastructure/scene/httpSceneSaver.ts
+export const httpSceneSaver = (http: HttpClient): SceneSaver => ({
+  save: (scene) => /* PATCH /scenes/:id; converte a resposta em Result */,
+});
+```
+
+Convenções: o **papel** da porta tem o nome do que ela faz (`SceneSaver`,
+`SceneFetcher`), a composição termina em `Gateway`, e o adaptador leva o nome da
+tecnologia na frente (`httpSceneSaver`, `memorySceneGateway`). **Sem prefixo
+`I`** nas interfaces.
+
+A **Aplicação** só declara e consome portas — nunca referencia um adaptador
+concreto. Quem escolhe qual adaptador injetar é a composição, uma vez só (ver
+[princípio 7](#7-raiz-de-composição-única)) — é a aplicação prática da inversão
+de dependência que sustenta a decisão de camadas.
+
+---
+
+### 5. Casos de Uso São Funções na Aplicação
+
+Cada caso de uso (ex.: `moveScene`, `updateScene`) é uma **função** isolada na
+camada de Aplicação, numa pasta própria com tudo o que é dele (o tipo, as
+dependências, o comando, as falhas, os passos). Ela recebe um comando e
+devolve `Promise<Result<T, E>>`.
+
+```ts
+// application/scene/moveScene/MoveScene.ts — o tipo da função que a apresentação chama
+export type MoveScene = (command: MoveSceneCommand) => Promise<Result<Scene, MoveSceneError>>;
+
+// application/scene/moveScene/MoveSceneDeps.ts — as portas de que o caso precisa
+export interface MoveSceneDeps {
+  readonly scenes: SceneSaver;
+  readonly clock: Clock;
+  readonly log: LogRecorder;
+}
+
+// application/scene/moveScene/createMoveScene.ts — a fábrica: recebe as portas, devolve a função pronta
+export const createMoveScene = (deps: MoveSceneDeps): MoveScene => async (command) => { /* passos em pipeline */ };
+```
+
+O caso de uso **orquestra e decide**; a regra está no domínio (`canMove`,
+`advanceScene`) e a persistência está na porta. O que cada passo faz mora em
+sua própria função (`moveSceneSteps.ts`), e a emissão de log é uma função por
+evento (`sceneMoved.ts`, `sceneMoveRejected.ts`).
+
+**Um caso de uso, uma pasta — e nenhum caso de uso dentro de componente, de hook,
+de adaptador ou da composição.** O componente traduz interação e delega; o caso
+de uso decide; o adaptador executa. Quando um componente cresce lógica de
+negócio, isso não é "componente grande aceitável" — é a responsabilidade no lugar
+errado (ver [princípio 9](#9-anti-padrão-responsabilidade-misturada-na-composição-e-na-interface)).
+
+---
+
+### 6. Testes Espelham a Estrutura de Produção
+
+`tests/` espelha `src/`, pasta a pasta, com cada arquivo de teste terminando em
+`.test.ts` ou `.test.tsx`.
+
+```text
+src/domain/step/canMove.ts                       →  tests/domain/step/canMove.test.ts
+src/application/scene/moveScene/createMoveScene.ts → tests/application/scene/moveScene/createMoveScene.test.ts
+src/presentation/board/BoardColumn.tsx           →  tests/presentation/board/BoardColumn.test.tsx
+```
+
+Se a estrutura de teste para de espelhar a de produção, o teste passa a apontar
+para um lugar que ninguém olha ao mudar o código. Como cada peça tem seu arquivo,
+**cada peça tem seu teste** — e um teste de arquitetura pode listar as peças de
+`src/` sem arquivo de teste correspondente.
+
+> **Convenção de descoberta**: o `vitest` descobre qualquer arquivo
+> `*.test.ts(x)`; o espelhamento é convenção do projeto, não exigência da
+> ferramenta.
+
+---
+
+### 7. Raiz de Composição Única
+
+A `composition` é o único lugar onde adaptadores são instanciados, onde o
+ambiente é lido e onde as dependências são injetadas. Nenhuma outra camada
+instancia um adaptador, lê `import.meta.env` ou cria um relógio.
+
+```ts
+// composition/buildUseCases.ts — a raiz de composição
+export const buildUseCases = (adapters: Adapters): UseCases => ({
+  loadScenes: createLoadScenes({ scenes: adapters.scenes, log: adapters.log }),
+  moveScene: createMoveScene({ scenes: adapters.scenes, clock: adapters.clock, log: adapters.log }),
+  /* … */
+});
+```
+
+Regras decorrentes, que diferem do uso comum de React:
+
+- **Nenhum módulo da `presentation` cria um adaptador** nem tem valor padrão que
+  o construa. O contexto dos casos de uso **não tem valor padrão funcional**: sem
+  o provider, o hook falha com mensagem clara — e o teste de componente envolve o
+  componente num provider com fakes.
+- **Nenhum singleton com efeito colateral no escopo do módulo.** Um `const x =
+  createAdapter()` no topo de um arquivo executa ao ser importado, antes de
+  qualquer teste poder trocá-lo.
+- **`import.meta.env` só em `composition/environment/readEnvironment.ts`**: o resto
+  do código recebe o ambiente como valor tipado.
+- **Dependência por parâmetro** (de função ou de fábrica), nunca por importação
+  direta de um adaptador.
+
+`src/main.tsx` **não tem regra de negócio** — só inicializa a aplicação. Tipo de
+domínio ou caso de uso declarado dentro dele ou de uma peça da composição é
+anti-padrão (ver [princípio 9](#9-anti-padrão-responsabilidade-misturada-na-composição-e-na-interface)).
+
+---
+
+### 8. Nenhum Tipo Interno Cruza Fronteiras Sem Validação
+
+O que vem de fora — resposta da API, valor de um evento, parâmetro de URL — entra
+como **`unknown`**, é validado **num único ponto** da borda e só então vira tipo
+do domínio. O que sai do domínio para a API é construído por uma função própria
+(`sceneToJson`), e **não** é o objeto do domínio serializado direto.
+
+```ts
+// CORRETO — a borda valida e converte; o domínio nunca vê o formato bruto da API
+// infrastructure/scene/sceneFromJson.ts
+export const sceneFromJson = (body: unknown): Result<Scene, MalformedResponse> => { /* … */ };
+
+// ERRADO — o formato da API vaza para o domínio e para a tela (foi o que o código inicial fazia:
+// o objeto cru do servidor, com `columnId` e `version`, circulava pelos componentes)
+const scenes = (await response.json()) as Scene[];
+```
+
+O mesmo vale no sentido inverso: o corpo de uma requisição **não** é montado na
+interface. A `presentation` entrega um **comando** (`MoveSceneCommand`), e é o
+adaptador que decide o corpo, o verbo e a rota. Foi assim, no código inicial,
+que a tela chegou a gravar com o verbo errado: a interface conhecia o formato do
+servidor.
+
+---
+
+### 9. Anti-Padrão: Responsabilidade Misturada na Composição e na Interface
+
+**Nunca** defina tipos de domínio, casos de uso ou regras dentro de
+`src/main.tsx`, de peças da `composition`, de adaptadores, de componentes ou de
+hooks.
+
+```tsx
+// ERRADO — regra de negócio, chamada de API e estado misturados no componente de página
+// (é o que `pages/Studio` e `contexts/production.tsx` fazem hoje)
+export const Studio = () => {
+  const [state, dispatch] = useReducer(sceneReducer, initial);
+  useEffect(() => { fetch(`${import.meta.env.VITE_API_URL}/scenes`).then(/* … */); }, []);
+  const onDragEnd = (e) => { if (e.active.data.current.step !== e.over.data.current.step) dispatch(/* … */); };
+  /* … */
+};
+```
+
+```text
+// CORRETO — cada responsabilidade em sua camada
+// domain/step/canMove.ts                    — a regra "só avança uma etapa"
+// application/scene/moveScene/…              — o caso de uso (valida, grava, registra)
+// infrastructure/scene/httpSceneSaver.ts     — o `fetch`
+// presentation/board/useBoard.ts             — junta o estado e chama os casos de uso
+// presentation/board/Board.tsx               — só renderiza
+// composition/buildUseCases.ts               — só liga as peças
+```
+
+O equivalente na interface é o **componente gordo**: orquestrar a chamada a um
+caso de uso é papel do hook; decidir se uma movimentação é permitida, não — era
+exatamente o que o `Studio` fazia.
+
+**Por quê:** um arquivo que mistura composição com regra é o único lugar onde a
+ordem de montagem passa a importar para o comportamento — é a origem estrutural
+dos "bugs que só aparecem com a tela inteira montada".
+
+---
+
+### 10. Profundidade Hierárquica é a Solução, Não o Problema
+
+A organização limpa é obrigatória, e a regra da homogeneidade semântica
+(princípio 2) **não pode ser invocada para sobreviver ao acúmulo**: sempre que
+uma pasta plana parecer que está juntando arquivos demais, a análise de
+subpastas é obrigatória — e o resultado esperado, na maioria dos casos, é criar.
+
+Mais vale profundidade bem nomeada — mesmo muitos níveis, cada um com um nome
+que se explica sozinho — do que cinquenta arquivos jogados na raiz de uma pasta,
+ou duas ou três subpastas criadas às pressas com arquivos mal distribuídos entre
+elas. Profundidade mal feita se conserta renomeando, unindo ou movendo arquivos;
+pasta plana gigante se conserta só reorganizando a navegação inteira — e cada
+arquivo novo piora o custo. Como os `import` são absolutos (princípio 3), mover
+um arquivo de pasta custa o `import` de quem o usa, e nada além.
+
+O que é proibido é a **divisão arbitrária**, não a profundidade:
+
+```text
+// ERRADO — dividido por volume, sem mudança de motivo
+presentation/scene/scene1/
+presentation/scene/scene2/
+
+// ERRADO — acumulado na pasta plana, mesmo semanticamente homogêneo (ver princípio 2)
+presentation/scene/            # 30+ arquivos no mesmo nível
+
+// CORRETO — dividido por motivo de mudança (se a pasta crescer)
+presentation/scene/
+├── card/
+├── detail/
+├── form/
+└── create/
+```
+
+Três erros que continuam proibidos: dividir por número (`scene1/`, `scene2/` —
+vazio de significado), dividir antes de achar o eixo (conceito, fluxo, tipo — os
+arquivos ficam espalhados e o motivo de mudança volta a cruzar pastas), e criar
+subpasta cosmética de 1–2 arquivos só para parecer organizado.
+
+---
+
+### 11. Cada Tipo em Seu Lugar
+
+Síntese de tudo acima — a referência rápida de revisão:
+
+```text
+1 Arquivo = 1 Responsabilidade = 1 Export
+
+Regra de domínio pura / função de domínio    -> domain/{conceito}/
+Tipo de valor, tipo de marca, constante      -> domain/{conceito}/
+Interface de porta                           -> domain/ports/
+Hierarquia de erro                           -> domain/errors/{categoria}/
+Result<T, E>, pipeline, regra (Rule)         -> domain/result/, domain/pipeline/, domain/rule/
+Caso de uso (função + comando + falhas)      -> application/{conceito}/{operacao}/
+Adaptador de porta                           -> infrastructure/{conceito}/
+Conversão JSON ⇄ domínio (a borda)           -> infrastructure/{conceito}/   (`*FromJson`, `*ToJson`)
+Implementação de log, relógio, ids           -> infrastructure/{log,time,id}/
+Componente, props, hook, reducer, estilo     -> presentation/{conceito}/
+Primitivo de interface (Button, Input)       -> presentation/ui/
+Formatação para exibição                     -> presentation/format/
+Montagem de adaptadores e casos de uso       -> composition/   (só composição)
+Leitura do ambiente (`import.meta.env`)      -> composition/environment/
+Fake de porta (só teste)                     -> tests/fakes/
+Fábrica de dados de teste                    -> tests/factories/
+Teste unitário/integração                    -> tests/ espelhando a produção
+Teste de arquitetura                         -> tests/architecture/
+```
+
+---
+
+## Decisões de Estrutura
+
+Este projeto é uma aplicação única de um desafio técnico. As escolhas abaixo são
+**decisões**, não deriva — cada uma está registrada em
+[`DECISOES.md`](DECISOES.md):
+
+| Decisão | Escolha | Motivo |
+|---|---|---|
+| Unidade de camada | pastas num pacote único | `pnpm dev` simples para quem avalia; separar em pacotes é o próximo passo se crescer |
+| Imposição da regra | teste de arquitetura sobre a árvore sintática do compilador + revisão | o pacote único não bloqueia `import`; sem biblioteca nova |
+| Granularidade | um export por arquivo, inclusive funções, props e variantes de união | menos conflito de *merge*; a dependência entre pessoas passa a ser entre peças prontas, e não entre edições de um mesmo arquivo |
+| Barrels (`index.ts`) | proibidos | um barrel é o arquivo que todos editam ao mesmo tempo; também esconde a camada de origem do `import` |
+| `export default` | proibido | o nome precisa ser o mesmo no arquivo, no `import` e na busca |
+| Imports | absolutos pelo alias `@/`; relativos só na mesma pasta | o teste lê a camada pelo caminho; mover arquivo não quebra vizinhos |
+| Organização das camadas | por conceito, nunca por tipo técnico | o que muda junto mora junto |
+| Testes | `tests/` espelhando `src/`, fora de `src/` | a regra "tudo exportado e sem declaração solta" vale só para `src/` |
+| Composição | única, em `composition/`; `main.tsx` só inicia | só uma camada conhece o `fetch`, e a interface fica testável com fakes |
+| Interface e a API | a `presentation` nunca importa `infrastructure` | a tela não conhece `fetch`, verbos nem formato do servidor |
+| Dependências novas | nenhuma para impor estas regras | o compilador do TypeScript já está no projeto |
+
+---
+
+## Documentação
+
+```text
+docs/
+├── PADRONIZACAO_INDEX.md
+├── DESAFIO.md
+└── padronizacao/
+    ├── fundamentos/      # DECISOES, ESTRUTURA (este documento)
+    ├── codigo/           # VALORES, CONDICIONAIS, DOCUMENTACAO, INTERFACE
+    ├── qualidade/        # TESTES, ERROS, VALIDACAO, SEGURANCA, PERFORMANCE, API, BUILD, CICD
+    └── runtime/          # COMMITS, OBSERVABILIDADE, ASSINCRONIA
+```
+
+Cada documento vive exatamente em uma dessas pastas, sem duplicação de
+conteúdo: quando dois documentos tocam o mesmo assunto, um detalha a regra e o
+outro aponta para ele.
+
+Fora de `docs/`, cada camada tem seu `README.md` na raiz da pasta, **vivo junto
+com a camada** (nasce com ela, muda no mesmo PR que mudou o contrato) — ver
+[`DOCUMENTACAO.md`](../codigo/DOCUMENTACAO.md#readmes-por-camada). Este
+documento faz o mesmo para a **árvore inteira**: mesma disciplina, mesma
+consequência de ficar velho.
+
+---
+
+## Checklist de Estrutura
+
+Antes de abrir um PR que cria ou move arquivo:
+
+- [ ] O arquivo está na pasta da camada certa (tabela da Visão Geral)?
+- [ ] A direção da dependência segue "só para dentro" (nenhum `import` novo contra a tabela)?
+- [ ] O teste `dependencyRule` continua passando?
+- [ ] Nenhum pacote novo foi acrescentado, nem usado numa camada que não o permite?
+- [ ] O arquivo exporta **uma única peça**, com o nome do arquivo, e nenhuma declaração solta no topo?
+- [ ] Nenhum `index.ts`, nenhum re-export e nenhum `export default`?
+- [ ] Os `import` fora da pasta são absolutos (`@/…`), e os `import type` usam `import type`?
+- [ ] A subpasta nova existe por motivo de mudança (fronteira semântica), não só por volume ou por número?
+- [ ] Alguma pasta plana acumulou arquivos? Se sim, a análise de subpastas foi feita no PR — e manter plana tem motivo explícito?
+- [ ] Nenhuma regra de negócio nasceu em componente, hook, adaptador, `main.tsx` ou peça da composição?
+- [ ] A `presentation` não importa `infrastructure`, e só a `composition` instancia adaptadores e lê `import.meta.env`?
+- [ ] `console`, `new Date`, `fetch` e `localStorage` estão somente na pasta de `infrastructure` que os autoriza?
+- [ ] O dado de fora entra como `unknown` e é validado num ponto da borda, e o corpo de requisição não é montado na interface?
+- [ ] Fake e fábrica ficaram em `tests/`, nunca em `src/`?
+- [ ] Há um arquivo de teste espelhando o arquivo novo?
+- [ ] **A árvore deste documento foi atualizada no mesmo PR**, se a estrutura mudou?
+- [ ] Se a mudança é escolha arquitetural (não apenas arranjo), ela foi registrada em [`DECISOES.md`](DECISOES.md)?
+- [ ] O README da camada afetada descreve o estado atual (não o de quando nasceu)?
+
+---
+
+**[Índice →](../../PADRONIZACAO_INDEX.md)**
