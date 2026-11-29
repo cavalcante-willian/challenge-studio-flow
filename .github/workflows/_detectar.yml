@@ -1,0 +1,55 @@
+name: Detectar Alterações
+
+on:
+  workflow_call:
+    outputs:
+      tem_codigo:
+        description: "Código, testes, dados, dependências, toolchain ou CI foram alterados"
+        value: ${{ jobs.detectar.outputs.tem_codigo }}
+      tem_md:
+        description: "Arquivos Markdown foram alterados"
+        value: ${{ jobs.detectar.outputs.tem_md }}
+
+permissions:
+  contents: read
+
+jobs:
+  detectar:
+    name: Filtrar Paths
+    runs-on: [self-hosted, linux, x64, arch]
+    timeout-minutes: 5
+    outputs:
+      tem_codigo: ${{ steps.filtro.outputs.codigo }}
+      tem_md: ${{ steps.filtro.outputs.md }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Avaliar filtros
+        id: filtro
+        uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4
+        with:
+          filters: |
+            codigo:
+              - 'src/**'
+              - 'tests/**'
+              - 'public/**'
+              - 'data/**'
+              - 'env/**'
+              - 'scripts/**'
+              - 'index.html'
+              - 'package.json'
+              - 'pnpm-lock.yaml'
+              - 'tsconfig*.json'
+              - 'vite.config.ts'
+              - 'vitest.config.ts'
+              - 'playwright.config.ts'
+              - 'eslint.config.js'
+              - '.prettierrc'
+              - '.prettierignore'
+              - '.nvmrc'
+              - '.npmrc'
+              - '.github/**'
+            md:
+              - '**/*.md'
+              - '.markdownlint-cli2.yaml'
+              - 'scripts/checkDocs.mjs'
