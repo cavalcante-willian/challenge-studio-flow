@@ -1,0 +1,30 @@
+name: Qualidade
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  qualidade:
+    name: Tipos, lint e formatação
+    runs-on: [self-hosted, linux, x64, arch]
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - uses: ./.github/actions/preparar
+
+      - name: Verificar tipos
+        run: pnpm typecheck
+
+      - name: Lint
+        run: pnpm lint
+
+      - name: Formatação
+        run: pnpm format:check
+
+      # Todas as ferramentas ignoram a mesma saída de build.
+      - name: Listas de ignore
+        run: node scripts/checkIgnores.mjs

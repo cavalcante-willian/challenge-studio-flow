@@ -1,0 +1,26 @@
+name: Artefato
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  artefato:
+    name: Gerar e conferir o dist/
+    runs-on: [self-hosted, linux, x64, arch]
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - uses: ./.github/actions/preparar
+
+      # URL pública de exemplo: o build exige VITE_API_URL e o check:build a confere.
+      - name: Gerar
+        env:
+          VITE_API_URL: http://localhost:3001
+        run: pnpm build
+
+      - name: Conferir
+        run: pnpm check:build

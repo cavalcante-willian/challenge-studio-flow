@@ -1,0 +1,23 @@
+name: Markdownlint
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  markdownlint:
+    name: Verificar Markdown
+    runs-on: [self-hosted, linux, x64, arch]
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      # markdownlint-cli2 já vem na imagem do runner (pacman).
+      - name: Verificar documentação
+        run: markdownlint-cli2 "**/*.md"
+
+      # Só precisa do Node da imagem: o roteiro não tem dependência.
+      - name: Verificar links e âncoras
+        run: node scripts/checkDocs.mjs
