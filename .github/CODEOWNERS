@@ -1,0 +1,31 @@
+# CODEOWNERS — Studio Flow
+#
+# Para ter efeito, a proteção de branch precisa de "Require review from Code Owners"
+# (Settings → Branches → main). O status check obrigatório é o job "CI" (gate do ci.yml).
+
+*                                   @cavalcante-willian
+
+# Workflows e ações locais — impedem troca silenciosa de runner ou de comando
+.github/workflows/**                @cavalcante-willian
+.github/actions/**                  @cavalcante-willian
+.github/actionlint.yaml             @cavalcante-willian
+.github/CODEOWNERS                  @cavalcante-willian
+
+# Padronização — decisões de arquitetura, qualidade e CI/CD
+docs/padronizacao/**                @cavalcante-willian
+
+# Toolchain e qualidade
+.editorconfig                       @cavalcante-willian
+.ecrc                               @cavalcante-willian
+.markdownlint-cli2.yaml             @cavalcante-willian
+.nvmrc                              @cavalcante-willian
+.npmrc                              @cavalcante-willian
+.prettierrc                         @cavalcante-willian
+.prettierignore                     @cavalcante-willian
+package.json                        @cavalcante-willian
+pnpm-lock.yaml                      @cavalcante-willian
+eslint.config.js                    @cavalcante-willian
+tsconfig*.json                      @cavalcante-willian
+vite.config.ts                      @cavalcante-willian
+scripts/**                          @cavalcante-willian
+.vscode/**                          @cavalcante-willian
