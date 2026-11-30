@@ -196,7 +196,7 @@ domain/                                    # TypeScript puro: sem React, sem DOM
 │   └── FINAL_STEP.ts
 ├── scene/
 │   ├── Scene.ts                           # a cena, imutável
-│   ├── advanceScene.ts                    # a única forma de mudar a etapa de uma cena
+│   ├── placeScene.ts                      # a única forma de mudar a etapa ou a posição de uma cena
 │   ├── id/                                # SceneId, sceneId, InvalidSceneId
 │   ├── title/                             # SceneTitle, parseSceneTitle, InvalidSceneTitle
 │   ├── episode/                           # EpisodeNumber, parseEpisodeNumber: texto da API → inteiro positivo
@@ -205,7 +205,7 @@ domain/                                    # TypeScript puro: sem React, sem DOM
 │   │   ├── scheduledRecordDate.ts
 │   │   └── unscheduledRecordDate.ts       # Null Object: a cena sem data
 │   ├── location/                          # RecordLocation e o Null Object da cena sem local
-│   ├── position/                          # Position (índice ≥ 0), parsePosition
+│   ├── position/                          # Position (chave de ordem ≥ 0, com espaçamento), parsePosition
 │   ├── draft/
 │   │   └── NewScene.ts                    # a cena ainda não gravada: sem id e sem posição
 │   └── rule/                              # isImmediateNextStep, isNotInThePast, isNotFinished, canMoveScene, MoveRequest, DateCheck
@@ -218,7 +218,8 @@ domain/                                    # TypeScript puro: sem React, sem DOM
 │       ├── columnDropTarget.ts
 │       ├── sceneDropTarget.ts
 │       ├── Placement.ts
-│       └── moveToIndex.ts                 # a posição é o dado do problema (acesso indexado, exceção estrita)
+│       ├── placeInSlot.ts                 # o lugar da cena num encaixe da coluna (o vão entre duas vizinhas)
+│       └── slotNextTo.ts                  # o encaixe de uma cena solta sobre outra
 ├── production/
 │   ├── Production.ts
 │   ├── id/                                # ProductionId, productionId
@@ -618,7 +619,7 @@ domain/scene/scene.ts            → o tipo, criar, validar, avançar, ordenar e
 
 // CORRETO — cada operação no seu arquivo; o tipo só descreve o dado
 domain/scene/Scene.ts            → o formato da cena (e nada mais)
-domain/scene/advanceScene.ts     → avançar de etapa
+domain/scene/placeScene.ts       → avançar de etapa ou reordenar
 domain/scene/sortScenes.ts       → ordenar
 domain/scene/title/parseSceneTitle.ts → ler o título de fora
 ```
@@ -639,7 +640,7 @@ carregamento por rota) é tratado na composição por uma função própria, e n
 `export default` da peça.
 
 **Como se faz sem perder a legibilidade de uso:** a operação é uma **função**
-que recebe o dado como argumento (`advanceScene(scene, to)`), e funções que
+que recebe o dado como argumento (`placeScene(scene, placement)`), e funções que
 precisam de colaboradores recebem-nos numa **fábrica** (`createMoveScene(deps)`),
 que devolve a função pronta. Criar uma variante é uma função de criação em
 arquivo próprio, e não um método estático dentro do arquivo que define o
@@ -712,13 +713,13 @@ hook mora com o conceito que ele serve (`presentation/board/useBoard.ts`).
 // ERRADO — responsabilidades distintas misturadas na raiz da pasta
 domain/scene/
 ├── Scene.ts
-├── advanceScene.ts
+├── placeScene.ts
 └── formatCalendarDate.ts      ← formatação é apresentação, não regra da cena
 
 // CORRETO — a fronteira da subpasta segue o motivo de mudar
 domain/scene/
 ├── Scene.ts
-└── advanceScene.ts
+└── placeScene.ts
 presentation/format/
 └── formatCalendarDate.ts
 ```
@@ -762,11 +763,17 @@ Nomes de pasta: **camelCase, sem acento, sem hífen, sem sublinhado**
 | função | `camelCase.ts` | `moveScene.ts` |
 | componente | `PascalCase.tsx` | `SceneCard.tsx` |
 | tipo, interface, união | `PascalCase.ts` | `StepId.ts`, `MoveSceneError.ts` |
+| fábrica de um erro | `<tipo>Error.ts`, em `camelCase` | `invalidTransitionError.ts` (o tipo é `InvalidTransition.ts`) |
 | props de um componente | `NomeProps.ts` | `SceneCardProps.ts` |
 | hook | `useNome.ts` | `useBoard.ts` |
 | constante | `UPPER_SNAKE.ts` | `FINAL_STEP.ts`, `DRAG_ACTIVATION_DELAY_MS.ts` |
 | tabela de dados | `camelCase.ts` | `nextStepsOf.ts`, `stepLabels.ts` |
 | teste | espelha o arquivo + `.test` | `canMove.test.ts` |
+
+**Dois nomes que só diferem na caixa não podem existir na mesma pasta.** Em macOS e Windows
+`InvalidTransition.ts` e `invalidTransition.ts` são o mesmo arquivo, e o repositório não
+clona. Por isso a fábrica de um erro leva o sufixo `Error` (`invalidTransitionError`), e a
+função que cria um tipo de valor leva o prefixo `parse` (`parseSceneId`, `parsePosition`).
 
 ---
 
@@ -830,7 +837,7 @@ export const createMoveScene = (deps: MoveSceneDeps): MoveScene => async (comman
 ```
 
 O caso de uso **orquestra e decide**; a regra está no domínio (`canMove`,
-`advanceScene`) e a persistência está na porta. O que cada passo faz mora em
+`placeScene`) e a persistência está na porta. O que cada passo faz mora em
 sua própria função (`moveSceneSteps.ts`), e a emissão de log é uma função por
 evento (`sceneMoved.ts`, `sceneMoveRejected.ts`).
 

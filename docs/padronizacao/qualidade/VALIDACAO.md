@@ -141,14 +141,14 @@ leitura ou — quando houver — de uma resposta 400 do servidor:
 // domain/errors/validation/RecordDateInPast.ts
 export interface RecordDateInPast extends ValidationErrorShape {
   readonly kind: 'record-date-in-past';
-  readonly code: 'SFL-VAL-DAT-001';
+  readonly code: 'SFL-VAL-DAT-002';
 }
 
-// domain/errors/validation/recordDateInPast.ts — a mensagem não repete o valor digitado
-export const recordDateInPast = (): RecordDateInPast => ({
+// domain/errors/validation/recordDateInPastError.ts — a mensagem não repete o valor digitado
+export const recordDateInPastError = (): RecordDateInPast => ({
   category: 'validation',
   kind: 'record-date-in-past',
-  code: 'SFL-VAL-DAT-001',
+  code: 'SFL-VAL-DAT-002',
   message: 'Corrija os campos destacados.',
   fieldErrors: { recordDate: ['a data de gravação não pode estar no passado'] },
 });

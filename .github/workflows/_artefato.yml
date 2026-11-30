@@ -16,11 +16,10 @@ jobs:
 
       - uses: ./.github/actions/preparar
 
+      # Gera o dist/ e o confere. Enquanto a entrada da aplicação estiver em `.legacyignore`, o
+      # artefato seria o do código herdado, e a etapa avisa e não falha.
       # URL pública de exemplo: o build exige VITE_API_URL e o check:build a confere.
-      - name: Gerar
+      - name: Gerar e conferir
         env:
           VITE_API_URL: http://localhost:3001
-        run: pnpm build
-
-      - name: Conferir
-        run: pnpm check:build
+        run: pnpm build:artifact

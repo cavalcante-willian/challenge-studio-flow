@@ -3,8 +3,14 @@
 // divergirem. Falha com o nome da ferramenta e do item que falta.
 import { existsSync, readFileSync } from 'node:fs';
 
+import { isFolder, legacyEntries } from './legacyIgnore.mjs';
+
 /** Pastas de saída e de ferramentaria local: toda ferramenta que lê arquivos as ignora. */
 const COMMON = ['node_modules', 'dist', 'coverage', 'playwright-report', 'test-results', 'tools'];
+
+/** O código herdado (`.legacyignore`). O ESLint, o Prettier e o Vitest leem a lista; o `.ecrc` e
+ * o `tsconfig.app.json` não leem arquivo, então repetem cada entrada, e este roteiro confere. */
+const LEGACY = legacyEntries();
 
 const read = (file) => readFileSync(file, 'utf8');
 
@@ -12,6 +18,23 @@ const read = (file) => readFileSync(file, 'utf8');
 const ecrc = () => {
   const patterns = JSON.parse(read('.ecrc')).Exclude.map((source) => new RegExp(source));
   return COMMON.filter((name) => !patterns.some((pattern) => pattern.test(`${name}/x`)));
+};
+
+/** `.ecrc`: uma pasta casa com `<pasta>x`, e um arquivo com o próprio caminho. */
+const ecrcLegacy = () => {
+  const patterns = JSON.parse(read('.ecrc')).Exclude.map((source) => new RegExp(source));
+  return LEGACY.filter(
+    (entry) => !patterns.some((pattern) => pattern.test(isFolder(entry) ? `${entry}x` : entry)),
+  );
+};
+
+/** `tsconfig.app.json`: o `exclude` cita a entrada, sem a barra final. O `include` dele é só
+ * `src` e `tests`, então só as entradas de `src/` precisam constar. */
+const tsconfigLegacy = () => {
+  const text = read('tsconfig.app.json');
+  return LEGACY.filter((entry) => entry.startsWith('src/')).filter(
+    (entry) => !text.includes(`"${entry.replace(/\/$/, '')}"`),
+  );
 };
 
 /** `.markdownlint-cli2.yaml`: globs em `ignores`; basta citar a pasta. */
@@ -40,6 +63,8 @@ const checks = {
   '.markdownlint-cli2.yaml': markdownlint,
   'eslint.config.js': eslint,
   '.prettierignore': prettier,
+  '.ecrc (código herdado)': ecrcLegacy,
+  'tsconfig.app.json (código herdado)': tsconfigLegacy,
 };
 
 const failures = Object.entries(checks).flatMap(([file, missing]) =>

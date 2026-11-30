@@ -118,8 +118,8 @@ export interface SceneNotFound extends NotFoundErrorShape {
   readonly sceneId: SceneId;
 }
 
-// domain/errors/notFound/sceneNotFound.ts — a fábrica: o compilador a obriga a repetir o código do tipo
-export const sceneNotFound = (sceneId: SceneId): SceneNotFound => ({
+// domain/errors/notFound/sceneNotFoundError.ts — a fábrica: o compilador a obriga a repetir o código do tipo
+export const sceneNotFoundError = (sceneId: SceneId): SceneNotFound => ({
   category: 'not-found',
   kind: 'scene-not-found',
   code: 'SFL-NEN-SCN-001',
@@ -141,8 +141,9 @@ export class InvalidTransitionError extends Error {
 ```
 
 Cada variante tem **dois arquivos**: o tipo (`SceneNotFound.ts`) e a fábrica
-(`sceneNotFound.ts`) — uma peça por arquivo, como no resto do projeto
-([`ESTRUTURA.md`](../fundamentos/ESTRUTURA.md)). A união da categoria é o único
+(`sceneNotFoundError.ts`) — uma peça por arquivo, como no resto do projeto
+([`ESTRUTURA.md`](../fundamentos/ESTRUTURA.md)). O sufixo `Error` na fábrica evita dois
+nomes que só diferem na caixa, que não convivem em macOS nem em Windows. A união da categoria é o único
 arquivo editado por quem acrescenta um caso novo àquela categoria, e a união
 raiz só muda quando surge uma **categoria** nova.
 

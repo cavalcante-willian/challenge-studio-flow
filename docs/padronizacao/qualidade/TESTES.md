@@ -91,7 +91,7 @@ A cobertura é priorizada pela **superfície de risco** — onde um erro silenci
 
 | Prioridade | Área | Motivo |
 |---|---|---|
-| **Crítica** | `canMove`, `advanceScene` e os casos de uso `moveScene`/`updateScene` (a transição só para a etapa seguinte; a data de gravação) | são as regras do README; erro aqui corrompe o quadro |
+| **Crítica** | `canMove`, `placeScene` e os casos de uso `moveScene`/`updateScene` (a transição só para a etapa seguinte; a data de gravação) | são as regras do README; erro aqui corrompe o quadro |
 | **Crítica** | Falha de gravação: a tela **não** reflete o que o servidor recusou | o defeito mais grave do código inicial |
 | **Crítica** | `httpClient` e os adaptadores de cena (status, rede, resposta malformada, verbo certo) | a fronteira com um sistema que não controlamos |
 | **Crítica** | Datas civis e o "hoje" (`parseCalendarDate`, `todayFromLocalParts`, em mais de um fuso) | o defeito que só aparece para quem está atrás do UTC |
@@ -194,7 +194,7 @@ it('deve gravar com PATCH quando a cena existe', async () => {
   const saver = httpSceneSaver(httpClient, server.baseUrl);
 
   // Agir
-  const result = await saver.save(aScene({ id: sceneId('2'), title: 'Novo título' }));
+  const result = await saver.save(aScene({ id: aSceneId('2'), title: 'Novo título' }));
 
   // Verificar
   expect(await server.sceneTitle('2')).toBe('Novo título');
@@ -486,14 +486,14 @@ do desafio**.
 
 | Regra do README | Teste (contrato) |
 |---|---|
-| Mover cena só para a **etapa imediatamente seguinte**; não voltar nem pular | `canMove` (matriz de todas as combinações), `advanceScene`, `createMoveScene` e o reducer do quadro |
+| Mover cena só para a **etapa imediatamente seguinte**; não voltar nem pular | `canMove` (matriz de todas as combinações), `placeScene`, `createMoveScene` e o reducer do quadro |
 | O campo de status do modal mostra **apenas o próximo status válido** | `SceneDetailModal`: as opções são só a etapa atual e a seguinte; na última etapa, nenhuma seguinte |
 | A coluna **não pisca** ao arrastar sobre a coluna de origem | `BoardColumn` não tem estado próprio: a mesma entrada produz sempre a mesma saída; a regra é `canMove` (ver o limite visual na seção 3) |
 | **Não aceitar data de gravação no passado**; igual ou posterior a hoje | `isRecordDateAcceptable` e o modal (ver a decisão abaixo) |
 | Falha de API: **mensagem clara e nenhuma atualização como se persistida** | `SceneDetailModal` e `createUpdateScene`: com 404, aparece o `alert`, o modal continua aberto e o quadro não muda |
 | Performance com **listas grandes** | `boardRenders`: mover uma cena não renderiza de novo as outras |
 | **Criar cena** no quadro | `createCreateScene` e o formulário: nasce na primeira etapa, persiste, e a falha não a deixa na tela |
-| **Reordenar** dentro da coluna | `moveToIndex`, `createReorderScene` e a jornada: a ordem persiste ao recarregar |
+| **Reordenar** dentro da coluna | `gapAtSlot`, `placeInSlot`, `createReorderScene` e a jornada: a ordem persiste ao recarregar |
 
 **Duas famílias de teste registram o desafio** (ver
 [`01-baseline-pontos-de-falha.md`](../../01-baseline-pontos-de-falha.md) e
@@ -542,9 +542,9 @@ fases marcadas por comentário em português.
 // tests/presentation/scene/detail/SceneDetailModal.test.tsx
 it('deve manter o modal aberto e mostrar o erro quando o servidor recusa a gravação', async () => {
   // Preparar
-  const gateway = sceneGatewayFake({ save: failure(sceneNotFound(sceneId('2'))) });
+  const gateway = sceneGatewayFake({ save: failure(sceneNotFoundError(aSceneId('2'))) });
   const onUpdated = vi.fn();
-  renderWithUseCases(<SceneDetailModal scene={aScene({ id: sceneId('2') })} onUpdated={onUpdated} />, gateway);
+  renderWithUseCases(<SceneDetailModal scene={aScene({ id: aSceneId('2') })} onUpdated={onUpdated} />, gateway);
 
   // Agir
   await userEvent.click(screen.getByRole('button', { name: 'Salvar' }));

@@ -71,26 +71,24 @@ posse de recurso, um caso de borda.
 
 ```ts
 // PROIBIDO — só repete o nome da função
-/** Avança a cena. */
-export const advanceScene = (scene: Scene, to: StepId): Result<Scene, MoveSceneError> => { /* ... */ };
+/** Move a cena. */
+export const placeScene = (scene: Scene, placement: Placement): Result<Scene, InvalidTransition> => { /* ... */ };
 
 // CORRETO — carrega o contrato que o nome não expressa
 /**
- * Devolve a cena na etapa `to`, sem alterar a cena recebida (a cena é imutável).
+ * Devolve a cena no lugar `placement`, sem alterar a cena recebida (a cena é imutável).
  *
  * @remarks
- * A regra "só avança para a etapa imediatamente seguinte" mora em {@link canMove};
- * esta função apenas a aplica. Não consulta a API nem a data de gravação: isso é
- * responsabilidade do caso de uso `moveScene`.
+ * A regra "fica na mesma etapa ou avança para a imediatamente seguinte" mora em
+ * {@link isAllowedMove}; esta função apenas a aplica. Não consulta a API nem a data de
+ * gravação: isso é responsabilidade do caso de uso `moveScene`.
  *
- * @param scene - a cena que muda de etapa
- * @param to - a etapa de destino; precisa ser a seguinte à etapa atual da cena
- * @returns a cena com a etapa nova, ou falha:
- *   - `invalidTransition` quando `to` não é a etapa imediatamente seguinte
- *     (inclui voltar, pular etapas e ficar na mesma);
- *   - `sceneAlreadyFinished` quando a cena já está na última etapa.
+ * @param scene - a cena que muda de lugar
+ * @param placement - a etapa e a posição de destino
+ * @returns a cena no lugar novo, ou falha `InvalidTransition` quando a etapa de destino
+ *   não é a atual nem a seguinte (inclui voltar, pular etapas e sair da última).
  */
-export const advanceScene = (scene: Scene, to: StepId): Result<Scene, MoveSceneError> => { /* ... */ };
+export const placeScene = (scene: Scene, placement: Placement): Result<Scene, InvalidTransition> => { /* ... */ };
 ```
 
 ---
@@ -207,7 +205,7 @@ Não conhece React, `fetch` nem o navegador. Nada aqui pode importar de
 ## O que mora aqui
 
 - `Scene` — o tipo da cena (imutável).
-- `advanceScene` — a única forma de mudar a etapa de uma cena.
+- `placeScene` — a única forma de mudar a etapa ou a posição de uma cena.
 - `rule/` — as regras com nome (`isImmediateNextStep`, `isNotInThePast`).
 ```
 
@@ -265,7 +263,7 @@ cada resultado possível, sem exceção silenciosa.
  *
  * @param gateway - a porta de gravação de cenas
  * @param command - a cena e a etapa de destino pedidas pelo usuário
- * @returns a cena movida, ou falha `invalidTransition`, `sceneAlreadyFinished` ou
+ * @returns a cena movida, ou falha `InvalidTransition`, `SceneAlreadyFinished` ou
  *   qualquer falha de `SceneGateway.save`
  */
 export const moveScene = (gateway: SceneGateway, command: MoveSceneCommand): Promise<Result<Scene, MoveSceneError>> => { /* ... */ };

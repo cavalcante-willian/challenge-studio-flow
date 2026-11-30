@@ -1,0 +1,285 @@
+# domain
+
+Camada de domínio: o que o quadro de cenas **é**, sem saber como é mostrado nem de onde vêm os
+dados. **Não depende de nenhuma outra camada do projeto**, nem de React, do navegador ou de pacote
+nenhum: só da linguagem. Quem usa o domínio (casos de uso, adaptadores, componentes) depende dele, e
+nunca o contrário. A regra é verificada por teste, não por convenção: `dependencyRule` lê os
+`import` de cada arquivo e falha se aparecer qualquer coisa fora do próprio domínio.
+
+Também não toca em `Date`, `fetch`, `console` ou `localStorage`. Tudo o que vem de fora (o "hoje", a
+resposta do servidor) chega como argumento, e por isso cada regra é uma função pura que um teste
+exercita sem preparar nada.
+
+## Propósito
+
+Dá ao resto do sistema as coisas que ele não pode inventar sozinho: uma maneira de dizer que uma
+operação falhou **sem lançar exceção**, uma maneira de dizer **por que** falhou, o **fluxo** de
+etapas da cena, a **data de gravação** sem os defeitos de `Date`, a **ordem** das cenas numa coluna
+e o cálculo de **onde uma cena solta fica**. Nenhum código de negócio usa `Date`, `null` para dizer
+"não achei", ou um `string` solto onde há um id, uma posição ou uma data.
+
+- **`value`** — o tipo de marca. `Brand<T, B>` acrescenta a um `string` ou `number` uma marca que só
+  existe em tempo de compilação, sem custo em execução, e o compilador recusa a troca de um id por
+  outro, ou de um `string` solto por um id. A marca não valida nada: quem a aplica é `makeBrand`, o
+  único ponto do projeto que usa asserção de tipo para criar um valor de domínio, e só as funções de
+  criação (`parse*` e `*Id`) podem importá-lo.
+- **`result`** — o resultado de uma operação que pode falhar, como dado. `Result<T, E>` tem uma única
+  operação, `resolve`, que pede o que fazer com o valor e com o erro: quem recebe um `Result` só chega
+  ao valor passando por ela, e por isso não tem como esquecer a falha. `success` e `failure` são as
+  duas variantes. `mapResult` (transforma o valor) e `chainResult` (encadeia um passo que também pode
+  falhar) são escritos em cima de `resolve`, cada um em seu arquivo, e deixam o erro passar sem
+  executar o que vem depois dele.
+- **`rule`** — as regras de negócio como função. `Rule<A>` recebe a entrada e diz se ela atende; dar
+  nome à regra evita que a mesma condição exista em dois lugares. `allOf` e `anyOf` as compõem, e
+  `requireThat` as transforma num passo que devolve a própria entrada ou o erro tipado montado a partir
+  dela. É o único ponto do domínio que olha o resultado de uma regra para decidir entre sucesso e falha.
+- **`errors`** — o contrato de todo erro. Um erro de domínio é um objeto de dados, e não herda de
+  `Error`: viaja como valor dentro de um `Result`. `DomainErrorShape` pede `category`, `kind`, `code`,
+  `message` e `fieldErrors`. `ErrorCategory` tem duas categorias: `rule-violation` (a ação foi recusada
+  por uma regra) e `validation` (o dado não serve; a mensagem aparece junto ao campo). Cada categoria
+  mora em um subpacote, com a sua forma e a sua união.
+- **`errors/ruleViolation`** — `InvalidTransition` (`SFL-REG-STP-001`: pular etapa, voltar ou sair da
+  última; leva a origem e o destino pedidos) e `NoRoomForPosition` (`SFL-REG-POS-001`: não cabe um
+  inteiro entre as vizinhas, e a coluna precisa ser renumerada).
+- **`errors/validation`** — `InvalidCalendarDate` (`SFL-VAL-DAT-001`), `RecordDateInPast`
+  (`SFL-VAL-DAT-002`, com a mensagem presa ao campo `recordDate`) e `InvalidPosition`
+  (`SFL-VAL-POS-001`). Nenhuma mensagem repete o valor recebido. Cada erro tem o tipo e a fábrica
+  `<tipo>Error`; o sufixo evita dois arquivos que só diferem na caixa, que não convivem em macOS nem
+  em Windows. O código é um literal no formato `SFL-<CATEGORIA>-<ÁREA>-<SEQ>`.
+- **`step`** — o fluxo de uma cena. `StepId` é a união fechada de 1 a 5, e `stepIds` as lista na ordem.
+  `stepLabels` guarda o nome de cada etapa num só lugar. `nextStepsOf` escreve o fluxo como tabela: cada
+  etapa aponta só para a seguinte, e a última para nenhuma, de modo que mudar o fluxo é mudar a tabela,
+  e o compilador exige uma entrada por etapa. `canMove` responde se uma cena pode ir de uma etapa a
+  outra consultando a tabela.
+- **`time/calendarDate`** — o dia do calendário. `CalendarDate` é o texto `AAAA-MM-DD` com marca: não
+  tem hora nem fuso. `new Date("2025-01-01")` é meia-noite em UTC, e `getDate()` devolve 31 em
+  `America/Sao_Paulo`; com o formato fixo, a ordem alfabética é a cronológica, e duas datas se comparam
+  como texto. `parseCalendarDate` é o único ponto de criação e confere o formato (`2025-6-5` é
+  recusado) e a existência do dia (`2025-02-30` é recusado, `2024-02-29` é aceito). Cada exigência é
+  uma regra com nome, e `monthLength` trata só fevereiro como caso à parte.
+- **`scene`** — a cena. `Scene` é imutável e guarda o `id`, a `step` e a `position`: mudar a etapa ou a
+  posição devolve outra cena. `placeScene` é a única forma de fazê-lo, e só aceita ficar na mesma
+  etapa (reordenar) ou avançar para a seguinte, devolvendo `InvalidTransition` no resto.
+- **`scene/position`** — a ordem de uma cena na coluna. `Position` é um inteiro seguro e não negativo
+  que só serve para comparar. **Não é índice**: as posições têm espaço entre si (`POSITION_STEP`,
+  1024), de modo que soltar uma cena entre duas vizinhas grava uma posição só, o ponto médio. O servidor
+  não tem transação, e reescrever todas as cenas seguintes deixaria a coluna inconsistente se uma das
+  escritas falhasse. `gapAtSlot` calcula o vão de um encaixe da coluna, e `positionBetween` devolve o
+  ponto médio, arredondado para baixo, ou `NoRoomForPosition` quando não cabe um inteiro.
+- **`scene/order`** — `compareScenes` ordena pela posição e desempata pelo id, comparando o id como
+  texto e não pelo idioma de quem compara. `isBefore` responde se uma cena vem antes de outra.
+- **`scene/rule`** — as regras da cena. `isSameStep`, `isImmediateNextStep` e `isAllowedMove` decidem
+  o movimento, e `requireValidMove` o transforma no passo que o movimento atravessa antes de qualquer
+  gravação. `isNotInThePast` compara a data de gravação com o "hoje", que chega por parâmetro dentro de
+  um `DateCheck`, e `requireNotInThePast` devolve a entrada ou `RecordDateInPast`.
+- **`board`** — o quadro. `Column` é a etapa com as suas cenas, já na ordem da coluna, e `placement/`
+  calcula onde a cena solta fica. `DropTarget` é a interface de um alvo: `columnDropTarget` manda a
+  cena para o fim da coluna, e `sceneDropTarget` a faz ocupar o lugar de outra (subindo ou vindo de
+  outra coluna, entra antes; descendo, depois). Os dois reduzem a mesma operação, `placeInSlot`, e quem
+  chama não precisa escolher entre eles com um `if`.
+
+## Estrutura
+
+Convenção aplicada em toda a camada: **uma peça por arquivo, com o nome do arquivo**. Não há `index.ts`
+nem `export default`, e nenhum import sobe de pasta: usa-se `@/domain/...`. A razão de mudar é
+cirúrgica, e o motivo é de equipe: se duas operações moram no mesmo arquivo, duas pessoas mexendo ao
+mesmo tempo disputam o mesmo estado dele. Tipo e interface são `PascalCase.ts`, função é
+`camelCase.ts`, constante é `UPPER_SNAKE.ts`. Uma operação é uma função escrita em cima da operação-base
+do tipo (`resolve`, no `Result`), e a única declaração que não é exportada é o símbolo de `Brand.ts`.
+Dois nomes que só diferem na caixa não podem existir na mesma pasta, e por isso a fábrica de um erro
+leva o sufixo `Error`.
+
+Saída real de `tree src/domain --noreport`, com um comentário por arquivo. Regenere e cole aqui a cada
+PR que mudar a árvore:
+
+```text
+src/domain
+├── board                                     # o quadro
+│   ├── Column.ts                             # a etapa e as suas cenas, na ordem da coluna
+│   └── placement                             # onde a cena solta fica
+│       ├── columnDropTarget.ts               # soltar sobre a coluna: vai para o fim dela
+│       ├── DropTarget.ts                     # interface: cada alvo calcula o lugar da cena
+│       ├── isMovingDownWithin.ts             # a cena está na coluna, acima do destino
+│       ├── othersInColumn.ts                 # as cenas da coluna sem a movida
+│       ├── placeInSlot.ts                    # o lugar da cena num encaixe da coluna
+│       ├── Placement.ts                      # a etapa e a posição de destino
+│       ├── sceneDropTarget.ts                # soltar sobre outra cena: ocupa o lugar dela
+│       └── slotNextTo.ts                     # o encaixe de quem foi solto sobre uma cena
+├── errors                                    # o contrato dos erros e as categorias
+│   ├── DomainErrorShape.ts                   # category, kind, code, message e fieldErrors
+│   ├── DomainError.ts                        # a união de todos os erros
+│   ├── ErrorCategory.ts                      # rule-violation | validation
+│   ├── ruleViolation                         # a ação recusada por uma regra
+│   │   ├── invalidTransitionError.ts         # fábrica de InvalidTransition
+│   │   ├── InvalidTransition.ts              # SFL-REG-STP-001: pular, voltar ou sair da última
+│   │   ├── noRoomForPositionError.ts         # fábrica de NoRoomForPosition
+│   │   ├── NoRoomForPosition.ts              # SFL-REG-POS-001: sem inteiro entre as vizinhas
+│   │   ├── RuleViolationErrorShape.ts        # fixa a categoria rule-violation
+│   │   └── RuleViolationError.ts             # a união da categoria
+│   └── validation                            # o dado informado não serve
+│       ├── invalidCalendarDateError.ts       # fábrica de InvalidCalendarDate
+│       ├── InvalidCalendarDate.ts            # SFL-VAL-DAT-001: não é uma data de calendário
+│       ├── invalidPositionError.ts           # fábrica de InvalidPosition
+│       ├── InvalidPosition.ts                # SFL-VAL-POS-001: não é uma posição
+│       ├── recordDateInPastError.ts          # fábrica de RecordDateInPast
+│       ├── RecordDateInPast.ts               # SFL-VAL-DAT-002: gravação antes de hoje
+│       ├── ValidationErrorShape.ts           # fixa a categoria validation
+│       └── ValidationError.ts                # a união da categoria
+├── README.md                                 # este arquivo
+├── result                                    # o resultado de quem pode falhar
+│   ├── chainResult.ts                        # encadear um passo que também pode falhar
+│   ├── failure.ts                            # variante de falha: só resolve
+│   ├── mapResult.ts                          # transformar o valor, sem poder falhar
+│   ├── Result.ts                             # a interface, com a operação resolve
+│   └── success.ts                            # variante de sucesso: só resolve
+├── rule                                      # regras de negócio como função
+│   ├── allOf.ts                              # atendida quando todas as regras são
+│   ├── anyOf.ts                              # atendida quando ao menos uma é
+│   ├── requireThat.ts                        # a regra vira passo: a entrada ou o erro
+│   └── Rule.ts                               # função pura: a entrada atende a regra?
+├── scene                                     # a cena
+│   ├── id                                    # a identidade da cena
+│   │   └── SceneId.ts                        # tipo de marca do id
+│   ├── order                                 # a ordem das cenas na coluna
+│   │   ├── compareScenes.ts                  # posição, depois id como texto
+│   │   └── isBefore.ts                       # uma cena vem antes de outra
+│   ├── placeScene.ts                         # a única forma de mudar etapa ou posição
+│   ├── position                              # a posição na coluna
+│   │   ├── gapAtSlot.ts                      # o vão de um encaixe da coluna
+│   │   ├── parsePosition.ts                  # o único ponto de criação de Position
+│   │   ├── positionBetween.ts                # o ponto médio do vão, ou NoRoomForPosition
+│   │   ├── PositionError.ts                  # NoRoomForPosition | InvalidPosition
+│   │   ├── PositionGap.ts                    # os limites de baixo e de cima do vão
+│   │   ├── POSITION_STEP.ts                  # 1024: o espaço entre posições vizinhas
+│   │   ├── Position.ts                       # inteiro seguro e não negativo, com marca
+│   │   └── rule                              # regras da posição
+│   │       ├── hasRoomBetween.ts             # cabe um inteiro entre os limites
+│   │       └── isValidPosition.ts            # inteiro seguro e não negativo
+│   ├── rule                                  # regras da cena
+│   │   ├── DateCheck.ts                      # a data escolhida e o dia de hoje
+│   │   ├── isAllowedMove.ts                  # ficar na mesma etapa ou avançar uma
+│   │   ├── isImmediateNextStep.ts            # o destino é a etapa seguinte
+│   │   ├── isNotInThePast.ts                 # a data é hoje ou posterior
+│   │   ├── isSameStep.ts                     # o destino é a própria etapa
+│   │   ├── MoveRequest.ts                    # de que etapa a cena sai e para qual vai
+│   │   ├── requireNotInThePast.ts            # a entrada ou RecordDateInPast
+│   │   └── requireValidMove.ts               # o pedido ou InvalidTransition
+│   └── Scene.ts                              # id, step e position; imutável
+├── step                                      # as etapas do fluxo
+│   ├── canMove.ts                            # pode ir de uma etapa a outra?
+│   ├── nextStepsOf.ts                        # o fluxo como tabela
+│   ├── stepIds.ts                            # as cinco etapas, na ordem
+│   ├── StepId.ts                             # a união fechada 1 | 2 | 3 | 4 | 5
+│   └── stepLabels.ts                         # o nome de cada etapa
+├── time                                      # tempo
+│   └── calendarDate                          # o dia do calendário, sem Date
+│       ├── CalendarDate.ts                   # AAAA-MM-DD, com marca
+│       ├── DateParts.ts                      # ano, mês e dia como números
+│       ├── longMonths.ts                     # os meses de 31 dias
+│       ├── monthLength.ts                    # quantos dias tem o mês naquele ano
+│       ├── parseCalendarDate.ts              # o único ponto de criação de CalendarDate
+│       ├── partsOf.ts                        # separar o texto em ano, mês e dia
+│       └── rule                              # regras da data
+│           ├── divisibleBy.ts                # é múltiplo do divisor
+│           ├── hasCalendarFormat.ts          # tem o formato AAAA-MM-DD
+│           ├── hasDayInMonth.ts              # o dia existe naquele mês e ano
+│           ├── hasMonthInRange.ts            # o mês está entre 1 e 12
+│           ├── isCalendarDate.ts             # tem o formato e é um dia que existe
+│           ├── isExistingCalendarDay.ts      # o dia existe no calendário
+│           ├── isLeapYear.ts                 # o ano é bissexto
+│           └── notDivisibleBy.ts             # não é múltiplo do divisor
+└── value                                     # tipos de marca
+    ├── Brand.ts                              # a marca, só em tempo de compilação
+    └── makeBrand.ts                          # o único ponto de asserção que cria um valor
+```
+
+## Exemplo de uso
+
+Mover uma cena para onde foi solta. O alvo calcula o lugar, e `placeScene` confere se o fluxo permite:
+
+```ts
+const target = sceneDropTarget(column, sceneUnderPointer);
+
+chainResult(target.placementFor(scene), (placement) => placeScene(scene, placement)).resolve(
+  (moved) => show(moved),
+  (error) => show(error.message),
+);
+```
+
+Ler a data de gravação e recusar uma que já passou. O "hoje" é argumento, e a comparação é por texto,
+sem `Date`:
+
+```ts
+const checked = chainResult(parseCalendarDate(typed), (date) =>
+  requireNotInThePast({ date, today }),
+);
+```
+
+Para um texto que não é uma data, como `"2025-02-30"`, o mesmo código devolve o `InvalidCalendarDate`
+(`SFL-VAL-DAT-001`) sem lançar exceção e sem que `requireNotInThePast` execute.
+
+## Dependências externas
+
+Nenhuma. O domínio usa só a linguagem: `Math`, `Number`, `Array`, `Map` e expressões regulares. Não
+depende de nenhuma outra camada do projeto, de React, do navegador, nem de qualquer mecanismo de
+persistência ou de rede: essas implementações vivem na infraestrutura.
+
+## Testes
+
+Vitest, sem dependência nova. Os testes **não** moram aqui: ficam em `tests/domain/`, espelhando estes
+pacotes (`src/domain/step/canMove.ts` é testado por `tests/domain/step/canMove.test.ts`), e cada um é
+um teste unitário puro, sem preparar ambiente. As fábricas de valores com marca (`aScene`, `aSceneId`,
+`aPosition`, `aCalendarDate` e `aColumnOf`) ficam em `tests/support/factories/`.
+
+### Executar
+
+```bash
+pnpm vitest run tests/domain tests/architecture
+```
+
+### Cobertura
+
+Ainda não há medição de cobertura por ferramenta. A garantia é por regra: `testsMirrorSource` exige que
+toda peça com valor em execução tenha o teste no mesmo caminho, e a tabela abaixo é o inventário.
+Atualize-a a cada PR que mudar a árvore.
+
+| Peça | Teste que a cobre |
+|---|---|
+| `success`, `failure` e a operação-base `resolve` | `success.test.ts`, `failure.test.ts` |
+| `mapResult`, `chainResult` | `mapResult.test.ts`, `chainResult.test.ts` (o erro passa sem chamar a transformação nem o próximo passo) |
+| `allOf`, `anyOf`, `requireThat` | os três `*.test.ts` de mesmo nome (lista vazia, parada na primeira regra que decide, a entrada ou o erro montado a partir dela) |
+| `makeBrand`, `Brand` | `makeBrand.test.ts` (o mesmo valor em execução, o tipo marcado, e a troca recusada pelo compilador) |
+| `canMove`, `nextStepsOf`, `stepIds`, `stepLabels`, `StepId` | os cinco `*.test.ts` de mesmo nome (a matriz do fluxo, uma entrada por etapa, a etapa 6 recusada no tipo) |
+| As cinco fábricas de erro | `invalidTransitionError.test.ts`, `noRoomForPositionError.test.ts`, `invalidCalendarDateError.test.ts`, `recordDateInPastError.test.ts`, `invalidPositionError.test.ts` (categoria, `kind`, código e mensagem; a mensagem de `recordDateInPast` presa a `recordDate`) |
+| `isValidPosition`, `parsePosition`, `Position` | os três `*.test.ts` de mesmo nome (bordas dos inteiros seguros, fracionário, negativo, `NaN` e infinito) |
+| `POSITION_STEP`, `hasRoomBetween`, `gapAtSlot`, `positionBetween` | os quatro `*.test.ts` de mesmo nome (todos os encaixes de uma coluna, o ponto médio arredondado para baixo, `NoRoomForPosition` e `InvalidPosition`) |
+| `parseCalendarDate`, `CalendarDate`, `partsOf`, `monthLength`, `longMonths` | os cinco `*.test.ts` de mesmo nome (formato, dia que não existe, ano bissexto, meses de 30 e 31 dias) |
+| As oito regras de `time/calendarDate/rule` | os oito `*.test.ts` de mesmo nome (`2025-6-5`, `2025-02-30`, `1900-02-29` recusados; `2024-02-29` e `2000-02-29` aceitos) |
+| `compareScenes`, `isBefore` | `compareScenes.test.ts`, `isBefore.test.ts` (posição, desempate pelo id, `"10"` antes de `"2"`) |
+| `isSameStep`, `isImmediateNextStep`, `isAllowedMove`, `requireValidMove` | os quatro `*.test.ts` de mesmo nome (cada etapa; pular, voltar e sair da última recusados) |
+| `placeScene` | `placeScene.test.ts` (avança, reordena, reordena na última etapa, três recusas, a cena recebida não muda) |
+| `isNotInThePast`, `requireNotInThePast` | os dois `*.test.ts` de mesmo nome (hoje, futura, passada, viradas de mês e de ano) |
+| `othersInColumn`, `placeInSlot`, `isMovingDownWithin`, `slotNextTo` | os quatro `*.test.ts` de mesmo nome (cada encaixe, coluna vazia, subir, descer, vir de outra coluna) |
+| `columnDropTarget`, `sceneDropTarget` | os dois `*.test.ts` de mesmo nome (a posição final de cada caso, e `NoRoomForPosition` com as vizinhas coladas) |
+| Estrutura da camada | os nove testes de `tests/architecture`: `dependencyRule`, `absoluteImports`, `noBarrels`, `oneExportPerFile`, `makeBrandUsage`, `noImportCycles`, `errorCodes`, `testsMirrorSource` e `noCaseCollisions` |
+
+Peças sem teste próprio, só de tipos, que o compilador confere e que cada peça que as usa exercita:
+
+| Peça sem teste próprio | Coberta junto de | Por quê |
+|---|---|---|
+| `Result`, `Rule` | `success.test.ts`, `failure.test.ts` e `requireThat.test.ts` | são interfaces; o único caminho até elas é `resolve` e a regra aplicada |
+| `DomainErrorShape`, `DomainError`, `ErrorCategory`, `RuleViolationErrorShape`, `RuleViolationError`, `ValidationErrorShape`, `ValidationError` | os testes das fábricas de erro | só existem como contrato de uma variante, e cada variante os exercita |
+| `InvalidTransition`, `NoRoomForPosition`, `InvalidCalendarDate`, `RecordDateInPast`, `InvalidPosition` | o teste da fábrica de mesmo nome | o tipo é o que a fábrica devolve |
+| `Scene`, `SceneId`, `Column`, `Placement`, `DropTarget`, `MoveRequest`, `DateCheck`, `PositionGap`, `PositionError`, `DateParts` | os testes das peças que os recebem ou devolvem | são formas de dados, sem valor em execução |
+
+## Evolução
+
+| PR | Mudança no contrato desta camada |
+|---|---|
+| #1 | Nasce a camada: `value` (`Brand`, `makeBrand`), `result` (`Result`, `success`, `failure`, `mapResult`, `chainResult`), `rule` (`Rule`, `allOf`, `anyOf`, `requireThat`) e `errors` (o contrato, as categorias `rule-violation` e `validation`, e cinco variantes com código `SFL-…`). Modela as etapas (`step`), a data de calendário sem `Date` (`time/calendarDate`), a cena e a posição por chave de ordem (`scene`, `scene/position`, `scene/order`, `scene/rule`) e a soltura na coluna (`board`). A cena só fica na etapa ou avança uma, e a data de gravação não pode ser anterior a hoje. Nenhum código do legado depende ainda da camada. |
+
+## Histórico de mudanças internas
+
+```bash
+git log --oneline -- src/domain/
+```

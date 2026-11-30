@@ -6,7 +6,6 @@
     "lib": ["ES2020", "DOM", "DOM.Iterable"],
     "module": "ESNext",
     "skipLibCheck": true,
-
     /* Bundler mode */
     "moduleResolution": "bundler",
     "allowImportingTsExtensions": true,
@@ -14,17 +13,34 @@
     "moduleDetection": "force",
     "noEmit": true,
     "jsx": "react-jsx",
-
     /* Linting */
     "strict": true,
     "noUnusedLocals": true,
     "noUnusedParameters": true,
     "noFallthroughCasesInSwitch": true,
     "noUncheckedSideEffectImports": true,
-
     /* Alias e tipos (o TypeScript 6 não inclui @types/* sozinho) */
     "types": ["node"],
-    "paths": { "@/*": ["./src/*"] }
+    "paths": {
+      "@/*": ["./src/*"],
+      "@tests/*": ["./tests/*"]
+    }
   },
-  "include": ["src"]
+  "include": ["src", "tests"],
+  "exclude": [
+    "src/App.tsx",
+    "src/main.tsx",
+    "src/components",
+    "src/contexts",
+    "src/hooks",
+    "src/pages",
+    "src/reducers",
+    "src/routes",
+    "src/styles",
+    "src/utils",
+    "src/tailwindcss.d.ts",
+    "src/vite-env.d.ts",
+    "src/test",
+    "src/__tests__"
+  ]
 }

@@ -83,11 +83,18 @@ GET    /scenes/update?id=…          ← verbo na rota, e GET que altera estado
 | `columnId` no corpo | removido | redundante com `step`, e incorreto em 95 de 100 cenas |
 | `version: Math.random()` no corpo | removido | não tinha significado ([seção 11](#11-concorrência-idempotência-e-conflitos)) |
 | — | `POST /scenes` | criar cena |
-| — | `PATCH` de `position` nas cenas afetadas | reordenar |
+| — | `PATCH` de `position` **só na cena movida** | reordenar |
 
 **Alterações nos dados de partida** (`data/api.json`), a registrar na migração: cada
 cena ganha `position` (a ordem na coluna) e `productionId` (a produção a que
-pertence — hoje toda cena aparece em qualquer produção); o campo `columnId` sai.
+pertence — hoje toda cena aparece em qualquer produção); o campo `columnId` sai. A
+`position` é uma **chave de ordem com espaçamento**, e não um índice: a seed usa
+1024, 2048, 3072… em cada coluna, na ordem atual do arquivo. Soltar uma cena entre
+duas vizinhas grava o ponto médio entre as posições delas, e soltá-la no fim da
+coluna grava a última mais 1024. Todo movimento ou reordenação é, portanto, **uma
+escrita só**: o servidor não tem transação, e um índice denso exigiria reescrever
+todas as cenas seguintes, deixando a coluna inconsistente se uma das escritas
+falhasse. Quando não cabe um inteiro entre as vizinhas, a coluna é renumerada.
 É uma **mudança de dados e de contrato**, decidida em
 [`DECISOES.md`](../fundamentos/DECISOES.md).
 
@@ -298,7 +305,7 @@ por tipo, nunca decidida em cada adaptador.
 |---|---|---|
 | Id (`id`, `productionId`) | **texto** (`"2"`, `"M2Rtau7"`, UUID) | `SceneId`, `ProductionId` |
 | `step` | inteiro de 1 a 5 | `StepId` |
-| `position` | inteiro ≥ 0, índice dentro da coluna | `Position` |
+| `position` | inteiro ≥ 0, chave de ordem dentro da coluna (com espaçamento; não é índice) | `Position` |
 | `episode` | **texto** de um inteiro positivo (`"10"`) | `EpisodeNumber` |
 | `recordDate` | `AAAA-MM-DD`, com zeros, **ou ausente/`null`** (sem data) | `CalendarDate` ou o Null Object `unscheduledRecordDate` |
 | `updatedAt` | ISO-8601 em UTC, com `Z` | `Instant` |

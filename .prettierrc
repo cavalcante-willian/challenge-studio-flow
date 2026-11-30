@@ -14,19 +14,15 @@
   "embeddedLanguageFormatting": "auto",
   "experimentalTernaries": false,
   "experimentalOperatorPosition": "end",
-  "plugins": [
-    "@trivago/prettier-plugin-sort-imports"
-  ],
+  "plugins": ["@trivago/prettier-plugin-sort-imports"],
   "importOrder": [
     "^(^react$|@react|react)",
     "<THIRD_PARTY_MODULES>",
     "^@/(.*)$",
+    "^@tests/(.*)$",
     "^[./]"
   ],
   "importOrderSeparation": true,
   "importOrderSortSpecifiers": true,
-  "importOrderParserPlugins": [
-    "typescript",
-    "jsx"
-  ]
+  "importOrderParserPlugins": ["typescript", "jsx"]
 }
