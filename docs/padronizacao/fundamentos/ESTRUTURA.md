@@ -232,12 +232,16 @@ domain/                                    # TypeScript puro: sem React, sem DOM
 │   ├── conflict/                          # Conflict (versão divergente)
 │   ├── validation/                        # ValidationError, RecordDateInPast, TitleRequired… (carregam `fieldErrors`)
 │   └── integration/                       # NetworkFailure, UnexpectedStatus, MalformedResponse
+├── action/
+│   ├── ActionId.ts                        # o identificador de um gesto da pessoa — runtime/OBSERVABILIDADE.md
+│   └── newActionId.ts                     # a única forma de criar um, a partir da porta IdSource
 ├── log/                                   # o vocabulário de log: sem `console` e sem biblioteca — runtime/OBSERVABILIDADE.md
 │   ├── LogRecorder.ts                     # a ÚNICA operação que um adaptador ou um fake implementa: record(level, event, fields)
-│   ├── LogLevel.ts                        # debug | info | warn | error | critical
+│   ├── LogLevel.ts                        # info | warn | error (os demais níveis entram quando houver quem os emita)
 │   ├── LogField.ts
-│   ├── logField.ts
-│   ├── logDebug.ts                        # um arquivo por nível (idem logInfo, logWarn, logError, logCritical)
+│   ├── logFieldOf.ts                      # o campo nomeado; o sufixo evita colidir com LogField.ts em macOS e Windows
+│   ├── logAt.ts                           # registra no nível dado; uma função por nível só nasce com quem a use
+│   ├── logLevelOf.ts                      # a categoria do erro → o nível, como tabela
 │   └── …
 └── ports/                                 # contratos — pasta única enquanto forem poucas
     ├── SceneFetcher.ts                    # papel: buscar as cenas
@@ -262,9 +266,6 @@ application/                               # depende só de `domain`
 │   ├── Outcome.ts                         # completed | superseded
 │   ├── latestOnly.ts                      # o último pedido vence; o estado mutável fica confinado na fábrica
 │   └── serialByKey.ts                     # uma escrita por vez para a mesma chave (a cena)
-├── action/
-│   ├── ActionId.ts                        # o identificador de uma ação do usuário — runtime/OBSERVABILIDADE.md
-│   └── newActionId.ts
 ├── scene/                                 # uma pasta por operação: tudo de um caso de uso junto
 │   ├── loadScenes/
 │   │   ├── LoadScenes.ts                  # o tipo da função do caso de uso

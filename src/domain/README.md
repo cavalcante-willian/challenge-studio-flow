@@ -88,8 +88,20 @@ e o cálculo de **onde uma cena solta fica**. Nenhum código de negócio usa `Da
 - **`ports`** — os contratos que o domínio exige do mundo de fora; a infraestrutura os implementa, e a
   dependência aponta sempre para o domínio. Cada operação é um papel em seu arquivo.
   `ScenePlacementSaver` grava a etapa e a posição de uma cena, e só elas: mover para outra etapa e
-  reordenar na coluna são a mesma escrita. O adaptador devolve a cena como o servidor a confirmou ou
-  uma `SceneGatewayError` (`SceneNotFound` ou um erro de integração), e nunca lança.
+  reordenar na coluna são a mesma escrita. Recebe o `ActionId` do gesto, e o adaptador devolve a cena
+  como o servidor a confirmou ou uma `SceneGatewayError` (`SceneNotFound` ou um erro de integração), e
+  nunca lança. `IdSource` gera identificadores: o domínio não sorteia nada.
+- **`action`** — o gesto da pessoa. `ActionId` é o identificador de um gesto (mover uma cena, salvar um
+  formulário), gerado no começo do caso de uso por `newActionId`, a partir de `IdSource`, e passado
+  adiante como parâmetro: no navegador não há contexto que o carregue sozinho. Aparece em todos os
+  eventos do gesto e segue para o servidor no cabeçalho `X-Request-Id`. Mora no domínio porque a porta
+  de gravação o recebe.
+- **`log`** — o vocabulário de log, sem `console` e sem biblioteca. `LogRecorder` tem uma única operação,
+  `record`, que um adaptador ou um fake implementa. O evento é um nome estável (`scene.moved`), e os
+  dados vão em `LogField` nomeados (`logFieldOf`), nunca dentro de uma frase. `logAt` registra no nível
+  dado, e `logLevelOf` escreve como tabela o nível de cada categoria de erro: uma recusa de regra é
+  `info`, uma cena que sumiu é `warn`, uma falha do servidor é `error`. `LogLevel` tem só os níveis que
+  alguém emite hoje.
 
 ## Estrutura
 
@@ -107,6 +119,9 @@ PR que mudar a árvore:
 
 ```text
 src/domain
+├── action                                    # o gesto da pessoa
+│   ├── ActionId.ts                           # o identificador de um gesto, com marca
+│   └── newActionId.ts                        # a única forma de criar um, pela porta IdSource
 ├── board                                     # o quadro
 │   ├── Column.ts                             # a etapa e as suas cenas, na ordem da coluna
 │   └── placement                             # onde a cena solta fica
@@ -152,7 +167,15 @@ src/domain
 │       ├── RecordDateInPast.ts               # SFL-VAL-DAT-002: gravação antes de hoje
 │       ├── ValidationErrorShape.ts           # fixa a categoria validation
 │       └── ValidationError.ts                # a união da categoria
+├── log                                       # o vocabulário de log
+│   ├── logAt.ts                              # registrar um evento no nível dado
+│   ├── logFieldOf.ts                         # o campo nomeado de um evento
+│   ├── LogField.ts                           # um dado do evento: nome e valor
+│   ├── logLevelOf.ts                         # categoria do erro → nível, como tabela
+│   ├── LogLevel.ts                           # info | warn | error
+│   └── LogRecorder.ts                        # a única operação que um adaptador implementa
 ├── ports                                     # contratos que o domínio exige do mundo de fora
+│   ├── IdSource.ts                           # gerar identificadores
 │   ├── SceneGatewayError.ts                  # SceneNotFound | erro de integração
 │   └── ScenePlacementSaver.ts                # gravar a etapa e a posição de uma cena
 ├── README.md                                 # este arquivo
@@ -277,6 +300,8 @@ Atualize-a a cada PR que mudar a árvore.
 | Peça | Teste que a cobre |
 |---|---|
 | `success`, `failure` e a operação-base `resolve` | `success.test.ts`, `failure.test.ts` |
+| `newActionId`, `ActionId` | `newActionId.test.ts` (usa o identificador da porta, pede um novo a cada gesto, e o tipo recusa um texto solto) |
+| `logFieldOf`, `logAt`, `logLevelOf` | os três `*.test.ts` de mesmo nome (o nome e o valor separados, o nível dado e os campos na ordem, e uma entrada por categoria de erro, sem nenhuma a mais) |
 | `mapResult`, `chainResult`, `chainResultAsync` | os três `*.test.ts` de mesmo nome (o erro passa sem chamar a transformação nem o próximo passo; a promessa resolve com a falha, e não rejeita) |
 | `allOf`, `anyOf`, `requireThat` | os três `*.test.ts` de mesmo nome (lista vazia, parada na primeira regra que decide, a entrada ou o erro montado a partir dela) |
 | `makeBrand`, `Brand` | `makeBrand.test.ts` (o mesmo valor em execução, o tipo marcado, e a troca recusada pelo compilador) |
@@ -301,7 +326,8 @@ Peças sem teste próprio, só de tipos, que o compilador confere e que cada pe�
 | `Result`, `Rule` | `success.test.ts`, `failure.test.ts` e `requireThat.test.ts` | são interfaces; o único caminho até elas é `resolve` e a regra aplicada |
 | `DomainErrorShape`, `DomainError`, `ErrorCategory`, as quatro `*ErrorShape` e as quatro uniões de categoria (`RuleViolationError`, `ValidationError`, `NotFoundError`, `IntegrationError`) | os testes das fábricas de erro | só existem como contrato de uma variante, e cada variante os exercita |
 | `InvalidTransition`, `NoRoomForPosition`, `InvalidCalendarDate`, `RecordDateInPast`, `InvalidPosition`, `SceneNotFound`, `NetworkFailure`, `UnexpectedStatus`, `MalformedResponse` | o teste da fábrica de mesmo nome | o tipo é o que a fábrica devolve |
-| `ScenePlacementSaver`, `SceneGatewayError` | `createMoveScene.test.ts`, em `tests/application`, com o fake `scenePlacementSaverFake` | são o contrato da porta; o caso de uso que a consome prova o que cada falha dela faz |
+| `ScenePlacementSaver`, `SceneGatewayError`, `IdSource` | `createMoveScene.test.ts`, em `tests/application`, com os fakes `scenePlacementSaverFake` e `idSourceFake` | são o contrato da porta; o caso de uso que a consome prova o que cada falha dela faz e que o `ActionId` chega até ela |
+| `LogRecorder`, `LogField`, `LogLevel` | `logAt.test.ts` e `createMoveScene.test.ts`, com o fake `logRecorderFake` | são o contrato do log e as formas dos dados; o fake guarda os eventos e o teste os compara |
 | `Scene`, `SceneId`, `Column`, `Placement`, `DropTarget`, `MoveRequest`, `DateCheck`, `PositionGap`, `PositionError`, `DateParts` | os testes das peças que os recebem ou devolvem | são formas de dados, sem valor em execução |
 
 ## Evolução
@@ -310,6 +336,7 @@ Peças sem teste próprio, só de tipos, que o compilador confere e que cada pe�
 |---|---|
 | #1 | Nasce a camada: `value` (`Brand`, `makeBrand`), `result` (`Result`, `success`, `failure`, `mapResult`, `chainResult`), `rule` (`Rule`, `allOf`, `anyOf`, `requireThat`) e `errors` (o contrato, as categorias `rule-violation` e `validation`, e cinco variantes com código `SFL-…`). Modela as etapas (`step`), a data de calendário sem `Date` (`time/calendarDate`), a cena e a posição por chave de ordem (`scene`, `scene/position`, `scene/order`, `scene/rule`) e a soltura na coluna (`board`). A cena só fica na etapa ou avança uma, e a data de gravação não pode ser anterior a hoje. Nenhum código do legado depende ainda da camada. |
 | #2 | Acrescenta as categorias `not-found` e `integration` (`SceneNotFound`, `NetworkFailure`, `UnexpectedStatus` e `MalformedResponse`), `chainResultAsync` em `result` e o pacote `ports`, com `ScenePlacementSaver`, a porta que grava a etapa e a posição de uma cena, e `SceneGatewayError`. |
+| #3 | Acrescenta o vocabulário de log (`log`: `LogRecorder`, `LogField`, `logFieldOf`, `logAt`, `logLevelOf`), o gesto da pessoa (`action`: `ActionId` e `newActionId`) e a porta `IdSource`. `ScenePlacementSaver.savePlacement` passa a receber o `ActionId` do gesto. |
 
 ## Histórico de mudanças internas
 

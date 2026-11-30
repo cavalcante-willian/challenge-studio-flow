@@ -28,7 +28,13 @@ caso.
   partir dela que o estado da interface deve mudar. `MoveSceneError` é a união das falhas possíveis:
   `InvalidTransition`, `NoRoomForPosition` e `InvalidPosition` (antes de gravar), e
   `SceneGatewayError` (`SceneNotFound`, `NetworkFailure`, `UnexpectedStatus` ou `MalformedResponse`,
-  depois de tentar).
+  depois de tentar). Cada gesto cria um `ActionId` (pela porta `IdSource`), que vai à gravação e a
+  todos os eventos do gesto, e o resultado é registrado **quando já é conhecido**, olhando-o sem
+  alterá-lo: `scene.moved` (`info`) quando o servidor confirma, com o gesto, a cena e as etapas de
+  origem e de destino; `scene.move_rejected` quando não aconteceu, com o gesto, a cena, o código do
+  erro e a categoria, e no nível da categoria (`info` para uma regra, `warn` para uma cena que sumiu,
+  `error` para uma falha do servidor). O evento nunca leva a mensagem do erro, o corpo da resposta nem
+  a cena inteira. Cada evento é uma peça só, `sceneMoved` e `sceneMoveRejected`.
 
 ## Estrutura
 
@@ -49,16 +55,18 @@ src/application
     └── moveScene                             # mover para outra etapa ou reordenar na coluna
         ├── createMoveScene.ts                # a fábrica: recebe as portas, devolve a função pronta
         ├── MoveSceneCommand.ts               # a cena e o alvo da soltura
-        ├── MoveSceneDeps.ts                  # as portas de que o caso de uso precisa
+        ├── MoveSceneDeps.ts                  # as portas: gravar, registrar o log e gerar o ActionId
         ├── MoveSceneError.ts                 # a união das falhas possíveis
-        └── MoveScene.ts                      # o tipo da função do caso de uso
+        ├── MoveScene.ts                      # o tipo da função do caso de uso
+        ├── sceneMoved.ts                     # o evento scene.moved: o servidor confirmou
+        └── sceneMoveRejected.ts              # o evento scene.move_rejected, no nível da categoria
 ```
 
 ## Exemplo de uso
 
 ```ts
-// `saver` é um adaptador de `ScenePlacementSaver`; a composição o escolhe uma vez só
-const moveScene = createMoveScene({ saver });
+// `saver`, `log` e `ids` são adaptadores das portas; a composição os escolhe uma vez só
+const moveScene = createMoveScene({ saver, log, ids });
 
 const result = await moveScene({
   scene,
@@ -102,7 +110,9 @@ Atualize-a a cada PR que mudar a árvore.
 
 | Peça | Teste que a cobre |
 |---|---|
-| `createMoveScene` | `createMoveScene.test.ts` (avança para o fim da etapa seguinte, reordena na mesma etapa, devolve a cena como o servidor a confirmou, não altera a recebida; recusa pular e voltar etapa e a posição sem espaço **sem gravar nada**; devolve cada uma das quatro falhas do servidor) |
+| `createMoveScene` | `createMoveScene.test.ts` (avança para o fim da etapa seguinte, reordena na mesma etapa, devolve a cena como o servidor a confirmou, não altera a recebida; recusa pular e voltar etapa e a posição sem espaço **sem gravar nada**; devolve cada uma das quatro falhas do servidor; cria um `ActionId` por gesto e o entrega à gravação; registra um evento só por gesto, no nível certo, sem alterar o resultado) |
+| `sceneMoved` | `sceneMoved.test.ts` (o evento `scene.moved` em `info`, com o gesto, a cena e as duas etapas, e só esses campos) |
+| `sceneMoveRejected` | `sceneMoveRejected.test.ts` (o nível de cada uma das sete falhas, o código e a categoria, e sem a mensagem do erro nem o que ele guarda além do código) |
 | Estrutura da camada | os testes de `tests/architecture`, que leem esta camada como as demais |
 
 Peças sem teste próprio, só de tipos, que o compilador confere e que o caso de uso exercita:
@@ -111,11 +121,15 @@ Peças sem teste próprio, só de tipos, que o compilador confere e que o caso d
 |---|---|---|
 | `MoveScene`, `MoveSceneCommand`, `MoveSceneDeps`, `MoveSceneError` | `createMoveScene.test.ts` | são formas de dados e o tipo da função, sem valor em execução |
 
+Os fakes das portas (`scenePlacementSaverFake`, `logRecorderFake` e `idSourceFake`) ficam em
+`tests/fakes/` e guardam o que receberam, para o teste comparar.
+
 ## Evolução
 
 | PR | Mudança no contrato desta camada |
 |---|---|
 | #2 | Nasce a camada, com o caso de uso `moveScene`: mover uma cena para outra etapa e reordená-la na coluna são a mesma operação, e ela grava pela porta `ScenePlacementSaver`, do domínio. |
+| #3 | O `moveScene` passa a receber também as portas `LogRecorder` e `IdSource`: cria um `ActionId` por gesto, entrega-o à gravação e registra o resultado quando ele é conhecido, com os eventos `scene.moved` e `scene.move_rejected`. |
 
 ## Histórico de mudanças internas
 

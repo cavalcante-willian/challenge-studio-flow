@@ -259,13 +259,13 @@ mesma regra de [`ERROS.md`](ERROS.md#7-log-de-erro-estruturado) e
 
 ```ts
 // CORRETO — identifica sem expor; o objeto não é logado
-logInfo(log, 'scene.moved', logField('sceneId', scene.id), logField('actionId', actionId));
+logAt(log, 'info', 'scene.moved', logFieldOf('sceneId', scene.id), logFieldOf('actionId', actionId));
 
 // ERRADO — imprime o objeto inteiro, inclusive o que ninguém previu que estaria lá
 console.log('cena movida', scene, response);
 
 // ERRADO — o corpo de uma resposta de erro pode vazar caminhos e pilha do servidor
-logError(log, 'scene.save_failed', logField('body', await response.text()));
+logAt(log, 'error', 'scene.save_failed', logFieldOf('body', await response.text()));
 ```
 
 **Por quê:** log é o artefato mais compartilhado do sistema — quem investiga um

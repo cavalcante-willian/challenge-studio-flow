@@ -313,11 +313,11 @@ com a pilha — **nunca** para a tela, e **nunca** descartada:
 
 ```ts
 // CORRETO — o log leva o evento, o código e a causa (nome, mensagem e pilha)
-logError(log, 'scene.save_failed',
-  logField('actionId', actionId),
-  logField('code', error.code),
-  logField('causeName', cause.name),
-  logField('causeMessage', cause.message));
+logAt(log, 'error', 'scene.save_failed',
+  logFieldOf('actionId', actionId),
+  logFieldOf('code', error.code),
+  logFieldOf('causeName', cause.name),
+  logFieldOf('causeMessage', cause.message));
 
 // ERRADO — só a mensagem solta; a causa e o contexto se perdem
 console.log('falha: ' + error.message);
@@ -423,7 +423,7 @@ categoria** (`categoryBehavior.logLevel`):
 
 ```ts
 // CORRETO — evento estável, campos nomeados, nível vindo da categoria; sem corpo de resposta
-logByCategory(log, error, logField('actionId', actionId), logField('route', '/scenes/:id'));
+logAt(log, logLevelOf[error.category], 'scene.move_rejected', logFieldOf('actionId', actionId), logFieldOf('code', error.code));
 // → 2026-11-27T14:03:11.221Z WARN  [a1b2…] scene.move_rejected code=SFL-REG-STP-001 category=rule-violation
 
 // ERRADO — mensagem solta, sem contexto

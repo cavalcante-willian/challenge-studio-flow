@@ -45,7 +45,7 @@ funcionou"**, e o que nunca sai da máquina da pessoa.
 |---|---|
 | Infraestrutura de log | `console` do navegador **e** um **buffer em memória**, só no adaptador; o resto do código **nunca** toca `console` |
 | Interface única | `LogRecorder`, uma porta fina do domínio ([seção 1](#1-logging-estruturado--uma-porta)) |
-| Campos nomeados | `logField(nome, valor)` → `chave=valor`; o dado separado do evento |
+| Campos nomeados | `logFieldOf(nome, valor)` → `chave=valor`; o dado separado do evento |
 | Nível `critical` | o navegador não tem `fatal`: sai em `console.error`, e é o nível da **última rede** |
 | Correlação | **`ActionId` por gesto**, passado **explicitamente** (o navegador não tem contexto assíncrono ambiente) e enviado ao servidor como `X-Request-Id` ([seção 2](#2-correlação-por-ação-do-usuário)) |
 | Sessão | um **`sessionId`** por carga da página, acrescentado a toda linha |
@@ -64,28 +64,31 @@ Todo log passa pela **interface única do projeto**, injetada onde é usada. Nen
 código — fora do adaptador — chama `console`.
 
 ```ts
-// domain/log/LogLevel.ts
-export type LogLevel = 'debug' | 'info' | 'warn' | 'error' | 'critical';
+// domain/log/LogLevel.ts — os níveis entram quando há quem os emita: hoje, info | warn | error
+export type LogLevel = 'info' | 'warn' | 'error';
 
 // domain/log/LogField.ts — o dado, separado do evento
 export interface LogField { readonly name: string; readonly value: unknown }
 
-// domain/log/logField.ts
-export const logField = (name: string, value: unknown): LogField => ({ name, value });
+// domain/log/logFieldOf.ts — o sufixo evita dois arquivos que só diferem na caixa (LogField.ts)
+export const logFieldOf = (name: string, value: unknown): LogField => ({ name, value });
 
 // domain/log/LogRecorder.ts — a ÚNICA operação que um adaptador ou um fake implementa
 export interface LogRecorder {
   record(level: LogLevel, event: string, fields: readonly LogField[]): void;
 }
 
-// domain/log/logInfo.ts — um arquivo por nível (idem logDebug, logWarn, logError, logCritical)
-export const logInfo = (recorder: LogRecorder, event: string, ...fields: readonly LogField[]): void =>
-  recorder.record('info', event, fields);
+// domain/log/logAt.ts — registra no nível dado. Uma função por nível só nasce quando há quem a use
+export const logAt = (recorder: LogRecorder, level: LogLevel, event: string, ...fields: readonly LogField[]): void =>
+  recorder.record(level, event, fields);
+
+// domain/log/logLevelOf.ts — o nível de um erro sai da categoria, como tabela
+export const logLevelOf: Record<ErrorCategory, LogLevel> = { /* not-found: warn, integration: error… */ };
 ```
 
 ```ts
 // CORRETO — evento estável, dados em campos nomeados
-logInfo(log, 'scene.moved', logField('actionId', actionId), logField('sceneId', scene.id), logField('to', step));
+logAt(log, 'info', 'scene.moved', logFieldOf('actionId', actionId), logFieldOf('sceneId', scene.id), logFieldOf('to', step));
 // → 2026-11-27T15:25:46.276Z INFO     [20355dae-487d-419f-83c0-246845d83d84] scene.moved sceneId=2 to=3
 
 // ERRADO — saída solta, e o objeto inteiro (que pode trazer o que ninguém previu)
@@ -142,10 +145,11 @@ formulário, recarregar uma coluna — e o identificador é o **`ActionId`**, um
 gerado no começo do caso de uso (`IdSource`) e **passado adiante como parâmetro**:
 
 ```ts
-// application/action/ActionId.ts — o identificador de um gesto
+// domain/action/ActionId.ts — o identificador de um gesto. Mora no domínio porque a porta de
+// gravação o recebe, e a aplicação não pode ser importada por ela
 export type ActionId = Brand<string, 'ActionId'>;
 
-// application/action/newActionId.ts — a ÚNICA forma de criar um
+// domain/action/newActionId.ts — a ÚNICA forma de criar um
 export const newActionId = (ids: IdSource): ActionId => makeBrand<string, 'ActionId'>(ids.next());
 ```
 
@@ -583,7 +587,7 @@ o ruído do desenvolvimento não ocupe o lugar do log útil em produção.
 Antes de adicionar (ou revisar) qualquer log:
 
 - [ ] O log passa pela porta `LogRecorder`, e nenhum `console.*` aparece fora do adaptador?
-- [ ] O evento é um nome estável em inglês (`assunto.fato`), e os dados estão em `logField(...)` nomeados, sem concatenação?
+- [ ] O evento é um nome estável em inglês (`assunto.fato`), e os dados estão em `logFieldOf(...)` nomeados, sem concatenação?
 - [ ] Os nomes dos campos descrevem o dado (`sceneId`, `token`), de modo que a máscara os reconheça?
 - [ ] Nenhum corpo, objeto inteiro, valor digitado, nem texto de exceção cru entrou no log?
 - [ ] O nível sai da categoria do erro (sem `error` recuperável, sem `error` para resultado esperado, sem `critical` fora da última rede)?
