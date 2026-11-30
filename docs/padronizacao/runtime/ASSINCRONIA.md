@@ -500,7 +500,7 @@ nenhuma linha entra **no mesmo PR** que cria o código.
 | **Escrita: mover cena** | caso de uso `moveScene` | `pending` do reducer | `serialByKey(sceneId)`; **não** é cancelada por desmonte; prazo; falha → recarrega a coluna |
 | **Escrita: editar cena** | caso de uso `updateScene` | — (confirma antes de refletir) | `serialByKey(sceneId)`; prazo; botão desabilitado enquanto pendente |
 | **Escrita: criar cena** | caso de uso `createScene` | — (confirma antes de refletir) | id gerado pelo cliente; prazo; sem repetição automática |
-| **Escrita: reordenar** | caso de uso `reorderScene` | `pending` do reducer | uma escrita por cena afetada, **em ordem**, parando na primeira falha; `serialByKey`; recarrega a coluna |
+| **Escrita: reordenar** | caso de uso `moveScene` (o mesmo de mover) | `pending` do reducer | **uma** escrita, na cena movida (a posição é uma chave de ordem); `serialByKey`; recarrega a coluna |
 | **Captura global de erros** (`error`, `unhandledrejection`) | `composition/bootstrap` | **nenhum** (só registra) | **instalada uma vez**; um ponto por canal ([`ERROS.md`](../qualidade/ERROS.md#3-proibição-de-captura-genérica--e-as-duas-portas-de-conversão)) |
 | **Sensores de arrastar** | a biblioteca `@dnd-kit` | do `dnd-kit`, **não nosso** | atraso e tolerância ([`DRAG_ACTIVATION_DELAY_MS`](../qualidade/PERFORMANCE.md#1-sem-renderização-desnecessária)) |
 | **Prazo de cada requisição** | `httpClient` | **nenhum** | `AbortSignal.timeout` em **toda** chamada |

@@ -26,18 +26,26 @@ e o cálculo de **onde uma cena solta fica**. Nenhum código de negócio usa `Da
 - **`result`** — o resultado de uma operação que pode falhar, como dado. `Result<T, E>` tem uma única
   operação, `resolve`, que pede o que fazer com o valor e com o erro: quem recebe um `Result` só chega
   ao valor passando por ela, e por isso não tem como esquecer a falha. `success` e `failure` são as
-  duas variantes. `mapResult` (transforma o valor) e `chainResult` (encadeia um passo que também pode
-  falhar) são escritos em cima de `resolve`, cada um em seu arquivo, e deixam o erro passar sem
-  executar o que vem depois dele.
+  duas variantes. `mapResult` (transforma o valor), `chainResult` (encadeia um passo que também pode
+  falhar) e `chainResultAsync` (o mesmo, para um passo assíncrono) são escritos em cima de `resolve`,
+  cada um em seu arquivo, e deixam o erro passar sem executar o que vem depois dele.
 - **`rule`** — as regras de negócio como função. `Rule<A>` recebe a entrada e diz se ela atende; dar
   nome à regra evita que a mesma condição exista em dois lugares. `allOf` e `anyOf` as compõem, e
   `requireThat` as transforma num passo que devolve a própria entrada ou o erro tipado montado a partir
   dela. É o único ponto do domínio que olha o resultado de uma regra para decidir entre sucesso e falha.
 - **`errors`** — o contrato de todo erro. Um erro de domínio é um objeto de dados, e não herda de
   `Error`: viaja como valor dentro de um `Result`. `DomainErrorShape` pede `category`, `kind`, `code`,
-  `message` e `fieldErrors`. `ErrorCategory` tem duas categorias: `rule-violation` (a ação foi recusada
-  por uma regra) e `validation` (o dado não serve; a mensagem aparece junto ao campo). Cada categoria
-  mora em um subpacote, com a sua forma e a sua união.
+  `message` e `fieldErrors`. `ErrorCategory` tem quatro categorias: `not-found` (o recurso não existe
+  mais; a interface recarrega os dados), `rule-violation` (a ação foi recusada por uma regra),
+  `validation` (o dado não serve; a mensagem aparece junto ao campo) e `integration` (a conversa com o
+  servidor falhou; dá para tentar de novo). Cada categoria mora em um subpacote, com a sua forma e a
+  sua união.
+- **`errors/notFound`** — `SceneNotFound` (`SFL-NEN-SCN-001`): o servidor diz que a cena não existe
+  mais. Guarda o id da cena, e a mensagem não o repete.
+- **`errors/integration`** — `NetworkFailure` (`SFL-INT-NET-001`: a requisição não chegou ao servidor),
+  `UnexpectedStatus` (`SFL-INT-HTP-001`: o servidor respondeu com um status que o cliente não trata;
+  guarda o status para o log) e `MalformedResponse` (`SFL-INT-RES-001`: a resposta não tem o formato
+  esperado). Nenhuma mensagem traz a causa técnica nem o corpo recebido.
 - **`errors/ruleViolation`** — `InvalidTransition` (`SFL-REG-STP-001`: pular etapa, voltar ou sair da
   última; leva a origem e o destino pedidos) e `NoRoomForPosition` (`SFL-REG-POS-001`: não cabe um
   inteiro entre as vizinhas, e a coluna precisa ser renumerada).
@@ -77,6 +85,11 @@ e o cálculo de **onde uma cena solta fica**. Nenhum código de negócio usa `Da
   cena para o fim da coluna, e `sceneDropTarget` a faz ocupar o lugar de outra (subindo ou vindo de
   outra coluna, entra antes; descendo, depois). Os dois reduzem a mesma operação, `placeInSlot`, e quem
   chama não precisa escolher entre eles com um `if`.
+- **`ports`** — os contratos que o domínio exige do mundo de fora; a infraestrutura os implementa, e a
+  dependência aponta sempre para o domínio. Cada operação é um papel em seu arquivo.
+  `ScenePlacementSaver` grava a etapa e a posição de uma cena, e só elas: mover para outra etapa e
+  reordenar na coluna são a mesma escrita. O adaptador devolve a cena como o servidor a confirmou ou
+  uma `SceneGatewayError` (`SceneNotFound` ou um erro de integração), e nunca lança.
 
 ## Estrutura
 
@@ -108,7 +121,21 @@ src/domain
 ├── errors                                    # o contrato dos erros e as categorias
 │   ├── DomainErrorShape.ts                   # category, kind, code, message e fieldErrors
 │   ├── DomainError.ts                        # a união de todos os erros
-│   ├── ErrorCategory.ts                      # rule-violation | validation
+│   ├── ErrorCategory.ts                      # not-found | rule-violation | validation | integration
+│   ├── integration                           # a conversa com o servidor falhou
+│   │   ├── IntegrationErrorShape.ts          # fixa a categoria integration
+│   │   ├── IntegrationError.ts               # a união da categoria
+│   │   ├── malformedResponseError.ts         # fábrica de MalformedResponse
+│   │   ├── MalformedResponse.ts              # SFL-INT-RES-001: resposta fora do formato
+│   │   ├── networkFailureError.ts            # fábrica de NetworkFailure
+│   │   ├── NetworkFailure.ts                 # SFL-INT-NET-001: a requisição não chegou
+│   │   ├── unexpectedStatusError.ts          # fábrica de UnexpectedStatus
+│   │   └── UnexpectedStatus.ts               # SFL-INT-HTP-001: status que o cliente não trata
+│   ├── notFound                              # o recurso não existe mais
+│   │   ├── NotFoundErrorShape.ts             # fixa a categoria not-found
+│   │   ├── NotFoundError.ts                  # a união da categoria
+│   │   ├── sceneNotFoundError.ts             # fábrica de SceneNotFound
+│   │   └── SceneNotFound.ts                  # SFL-NEN-SCN-001: a cena não existe mais
 │   ├── ruleViolation                         # a ação recusada por uma regra
 │   │   ├── invalidTransitionError.ts         # fábrica de InvalidTransition
 │   │   ├── InvalidTransition.ts              # SFL-REG-STP-001: pular, voltar ou sair da última
@@ -125,8 +152,12 @@ src/domain
 │       ├── RecordDateInPast.ts               # SFL-VAL-DAT-002: gravação antes de hoje
 │       ├── ValidationErrorShape.ts           # fixa a categoria validation
 │       └── ValidationError.ts                # a união da categoria
+├── ports                                     # contratos que o domínio exige do mundo de fora
+│   ├── SceneGatewayError.ts                  # SceneNotFound | erro de integração
+│   └── ScenePlacementSaver.ts                # gravar a etapa e a posição de uma cena
 ├── README.md                                 # este arquivo
 ├── result                                    # o resultado de quem pode falhar
+│   ├── chainResultAsync.ts                   # encadear um passo assíncrono que pode falhar
 │   ├── chainResult.ts                        # encadear um passo que também pode falhar
 │   ├── failure.ts                            # variante de falha: só resolve
 │   ├── mapResult.ts                          # transformar o valor, sem poder falhar
@@ -246,11 +277,11 @@ Atualize-a a cada PR que mudar a árvore.
 | Peça | Teste que a cobre |
 |---|---|
 | `success`, `failure` e a operação-base `resolve` | `success.test.ts`, `failure.test.ts` |
-| `mapResult`, `chainResult` | `mapResult.test.ts`, `chainResult.test.ts` (o erro passa sem chamar a transformação nem o próximo passo) |
+| `mapResult`, `chainResult`, `chainResultAsync` | os três `*.test.ts` de mesmo nome (o erro passa sem chamar a transformação nem o próximo passo; a promessa resolve com a falha, e não rejeita) |
 | `allOf`, `anyOf`, `requireThat` | os três `*.test.ts` de mesmo nome (lista vazia, parada na primeira regra que decide, a entrada ou o erro montado a partir dela) |
 | `makeBrand`, `Brand` | `makeBrand.test.ts` (o mesmo valor em execução, o tipo marcado, e a troca recusada pelo compilador) |
 | `canMove`, `nextStepsOf`, `stepIds`, `stepLabels`, `StepId` | os cinco `*.test.ts` de mesmo nome (a matriz do fluxo, uma entrada por etapa, a etapa 6 recusada no tipo) |
-| As cinco fábricas de erro | `invalidTransitionError.test.ts`, `noRoomForPositionError.test.ts`, `invalidCalendarDateError.test.ts`, `recordDateInPastError.test.ts`, `invalidPositionError.test.ts` (categoria, `kind`, código e mensagem; a mensagem de `recordDateInPast` presa a `recordDate`) |
+| As nove fábricas de erro | `invalidTransitionError.test.ts`, `noRoomForPositionError.test.ts`, `invalidCalendarDateError.test.ts`, `recordDateInPastError.test.ts`, `invalidPositionError.test.ts`, `sceneNotFoundError.test.ts`, `networkFailureError.test.ts`, `unexpectedStatusError.test.ts`, `malformedResponseError.test.ts` (categoria, `kind`, código e mensagem; a de `recordDateInPast` presa a `recordDate`; a de `sceneNotFound` e a de `unexpectedStatus` não repetem o id nem o status na mensagem) |
 | `isValidPosition`, `parsePosition`, `Position` | os três `*.test.ts` de mesmo nome (bordas dos inteiros seguros, fracionário, negativo, `NaN` e infinito) |
 | `POSITION_STEP`, `hasRoomBetween`, `gapAtSlot`, `positionBetween` | os quatro `*.test.ts` de mesmo nome (todos os encaixes de uma coluna, o ponto médio arredondado para baixo, `NoRoomForPosition` e `InvalidPosition`) |
 | `parseCalendarDate`, `CalendarDate`, `partsOf`, `monthLength`, `longMonths` | os cinco `*.test.ts` de mesmo nome (formato, dia que não existe, ano bissexto, meses de 30 e 31 dias) |
@@ -268,8 +299,9 @@ Peças sem teste próprio, só de tipos, que o compilador confere e que cada pe�
 | Peça sem teste próprio | Coberta junto de | Por quê |
 |---|---|---|
 | `Result`, `Rule` | `success.test.ts`, `failure.test.ts` e `requireThat.test.ts` | são interfaces; o único caminho até elas é `resolve` e a regra aplicada |
-| `DomainErrorShape`, `DomainError`, `ErrorCategory`, `RuleViolationErrorShape`, `RuleViolationError`, `ValidationErrorShape`, `ValidationError` | os testes das fábricas de erro | só existem como contrato de uma variante, e cada variante os exercita |
-| `InvalidTransition`, `NoRoomForPosition`, `InvalidCalendarDate`, `RecordDateInPast`, `InvalidPosition` | o teste da fábrica de mesmo nome | o tipo é o que a fábrica devolve |
+| `DomainErrorShape`, `DomainError`, `ErrorCategory`, as quatro `*ErrorShape` e as quatro uniões de categoria (`RuleViolationError`, `ValidationError`, `NotFoundError`, `IntegrationError`) | os testes das fábricas de erro | só existem como contrato de uma variante, e cada variante os exercita |
+| `InvalidTransition`, `NoRoomForPosition`, `InvalidCalendarDate`, `RecordDateInPast`, `InvalidPosition`, `SceneNotFound`, `NetworkFailure`, `UnexpectedStatus`, `MalformedResponse` | o teste da fábrica de mesmo nome | o tipo é o que a fábrica devolve |
+| `ScenePlacementSaver`, `SceneGatewayError` | `createMoveScene.test.ts`, em `tests/application`, com o fake `scenePlacementSaverFake` | são o contrato da porta; o caso de uso que a consome prova o que cada falha dela faz |
 | `Scene`, `SceneId`, `Column`, `Placement`, `DropTarget`, `MoveRequest`, `DateCheck`, `PositionGap`, `PositionError`, `DateParts` | os testes das peças que os recebem ou devolvem | são formas de dados, sem valor em execução |
 
 ## Evolução
@@ -277,6 +309,7 @@ Peças sem teste próprio, só de tipos, que o compilador confere e que cada pe�
 | PR | Mudança no contrato desta camada |
 |---|---|
 | #1 | Nasce a camada: `value` (`Brand`, `makeBrand`), `result` (`Result`, `success`, `failure`, `mapResult`, `chainResult`), `rule` (`Rule`, `allOf`, `anyOf`, `requireThat`) e `errors` (o contrato, as categorias `rule-violation` e `validation`, e cinco variantes com código `SFL-…`). Modela as etapas (`step`), a data de calendário sem `Date` (`time/calendarDate`), a cena e a posição por chave de ordem (`scene`, `scene/position`, `scene/order`, `scene/rule`) e a soltura na coluna (`board`). A cena só fica na etapa ou avança uma, e a data de gravação não pode ser anterior a hoje. Nenhum código do legado depende ainda da camada. |
+| #2 | Acrescenta as categorias `not-found` e `integration` (`SceneNotFound`, `NetworkFailure`, `UnexpectedStatus` e `MalformedResponse`), `chainResultAsync` em `result` e o pacote `ports`, com `ScenePlacementSaver`, a porta que grava a etapa e a posição de uma cena, e `SceneGatewayError`. |
 
 ## Histórico de mudanças internas
 
