@@ -1,3 +1,4 @@
+import { type ActionId } from '@/domain/action/ActionId';
 import { type SceneGatewayError } from '@/domain/ports/SceneGatewayError';
 import { type Result } from '@/domain/result/Result';
 import { type Scene } from '@/domain/scene/Scene';
@@ -16,11 +17,13 @@ export interface ScenePlacementSaver {
    * Grava a etapa e a posição de `scene`.
    *
    * @param scene - a cena já no lugar novo, validada por `placeScene`
+   * @param actionId - o gesto que causou a gravação; o adaptador o envia ao servidor como
+   *   `X-Request-Id` e o inclui nos eventos da requisição
    * @returns a cena confirmada pelo servidor, ou falha:
    *   - `SceneNotFound` quando a cena não existe mais;
    *   - `NetworkFailure` quando a requisição não chega ao servidor;
    *   - `UnexpectedStatus` quando o servidor responde com um status que o cliente não trata;
    *   - `MalformedResponse` quando a resposta não tem o formato esperado.
    */
-  savePlacement(scene: Scene): Promise<Result<Scene, SceneGatewayError>>;
+  savePlacement(scene: Scene, actionId: ActionId): Promise<Result<Scene, SceneGatewayError>>;
 }
