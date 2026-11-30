@@ -4,7 +4,7 @@ import { invalidPositionError } from '@/domain/errors/validation/invalidPosition
 import { parsePosition } from '@/domain/scene/position/parsePosition';
 
 const outcomeOf = (value: number): unknown =>
-  parsePosition(value).resolve(
+  parsePosition(value).resolve<unknown>(
     (position) => ({ position }),
     (error) => ({ error }),
   );

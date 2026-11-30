@@ -8,7 +8,7 @@ describe('domain · result · mapResult', () => {
   it('transforma o valor de um sucesso', () => {
     const mapped = mapResult(success<number, string>(2), (value) => value * 5);
     expect(
-      mapped.resolve(
+      mapped.resolve<unknown>(
         (value) => ({ value }),
         (error) => ({ error }),
       ),
@@ -22,7 +22,7 @@ describe('domain · result · mapResult', () => {
       return value;
     });
     expect(
-      mapped.resolve(
+      mapped.resolve<unknown>(
         (value) => ({ value }),
         (error) => ({ error }),
       ),

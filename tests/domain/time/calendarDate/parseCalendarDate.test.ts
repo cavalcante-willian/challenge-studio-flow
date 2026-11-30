@@ -4,7 +4,7 @@ import { invalidCalendarDateError } from '@/domain/errors/validation/invalidCale
 import { parseCalendarDate } from '@/domain/time/calendarDate/parseCalendarDate';
 
 const outcomeOf = (text: string): unknown =>
-  parseCalendarDate(text).resolve(
+  parseCalendarDate(text).resolve<unknown>(
     (date) => ({ date }),
     (error) => ({ error }),
   );

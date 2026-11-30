@@ -8,7 +8,7 @@ const requirePositive = requireThat(isPositive, (value: number) => `não positiv
 describe('domain · rule · requireThat', () => {
   it('devolve a própria entrada quando a regra é atendida', () => {
     expect(
-      requirePositive(3).resolve(
+      requirePositive(3).resolve<unknown>(
         (value) => ({ value }),
         (error) => ({ error }),
       ),
@@ -17,7 +17,7 @@ describe('domain · rule · requireThat', () => {
 
   it('devolve o erro montado a partir da entrada quando a regra não é atendida', () => {
     expect(
-      requirePositive(-2).resolve(
+      requirePositive(-2).resolve<unknown>(
         (value) => ({ value }),
         (error) => ({ error }),
       ),

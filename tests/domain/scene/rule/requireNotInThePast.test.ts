@@ -12,7 +12,7 @@ const checkOf = (date: string, today: string): DateCheck => ({
 });
 
 const outcomeOf = (input: DateCheck): unknown =>
-  requireNotInThePast(input).resolve(
+  requireNotInThePast(input).resolve<unknown>(
     (accepted) => ({ accepted }),
     (error) => ({ error }),
   );

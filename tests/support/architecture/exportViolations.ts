@@ -25,10 +25,12 @@ const isBrandSymbol =
   (statement: ts.Statement): boolean =>
     basename(fileName, '.ts') === 'Brand' && hasFlag(statement, ts.ModifierFlags.Ambient);
 
+const namedOf = (node: ts.Node): ts.NamedDeclaration => node as ts.NamedDeclaration;
+
 const namesOf = (statement: ts.Statement): string[] =>
   ts.isVariableStatement(statement)
     ? statement.declarationList.declarations.map((declaration) => declaration.name.getText())
-    : [(statement as ts.NamedDeclaration).name].flatMap((name) => (name ? [name.getText()] : []));
+    : [namedOf(statement).name].flatMap((name) => (name ? [name.getText()] : []));
 
 const exportedNames = (source: ts.SourceFile): string[] =>
   source.statements.filter(isDeclaration).filter(isExported).flatMap(namesOf);

@@ -8,8 +8,11 @@ const RUNTIME_KINDS = new Set<ts.SyntaxKind>([
   ts.SyntaxKind.ClassDeclaration,
 ]);
 
+const hasFlag = (node: ts.Node, flag: ts.ModifierFlags): boolean =>
+  (ts.getCombinedModifierFlags(node as ts.Declaration) & flag) !== 0;
+
 const isExported = (statement: ts.Statement): boolean =>
-  (ts.getCombinedModifierFlags(statement as ts.Declaration) & ts.ModifierFlags.Export) !== 0;
+  hasFlag(statement, ts.ModifierFlags.Export);
 
 /** Tem valor em execução (função, constante, classe), e não só tipos que somem na compilação. */
 const hasRuntimeExport = (source: ts.SourceFile): boolean =>
