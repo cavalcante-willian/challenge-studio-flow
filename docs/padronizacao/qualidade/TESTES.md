@@ -493,7 +493,7 @@ do desafio**.
 | Falha de API: **mensagem clara e nenhuma atualização como se persistida** | `SceneDetailModal` e `createUpdateScene`: com 404, aparece o `alert`, o modal continua aberto e o quadro não muda |
 | Performance com **listas grandes** | `boardRenders`: mover uma cena não renderiza de novo as outras |
 | **Criar cena** no quadro | `createCreateScene` e o formulário: nasce na primeira etapa, persiste, e a falha não a deixa na tela |
-| **Reordenar** dentro da coluna | `gapAtSlot`, `placeInSlot`, `createReorderScene` e a jornada: a ordem persiste ao recarregar |
+| **Reordenar** dentro da coluna | `gapAtSlot`, `placeInSlot`, `createMoveScene` e a jornada: a ordem persiste ao recarregar |
 
 **Duas famílias de teste registram o desafio** (ver
 [`01-baseline-pontos-de-falha.md`](../../01-baseline-pontos-de-falha.md) e

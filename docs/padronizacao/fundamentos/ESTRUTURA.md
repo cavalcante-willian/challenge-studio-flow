@@ -243,7 +243,8 @@ domain/                                    # TypeScript puro: sem React, sem DOM
     ├── SceneFetcher.ts                    # papel: buscar as cenas
     ├── SceneSaver.ts                      # papel: gravar a edição de uma cena
     ├── SceneCreator.ts                    # papel: criar uma cena
-    ├── SceneReorderer.ts                  # papel: gravar a ordem de uma coluna
+    ├── ScenePlacementSaver.ts             # papel: gravar a etapa e a posição (mover e reordenar são a mesma escrita)
+    ├── SceneGatewayError.ts               # as falhas que uma operação sobre cenas no servidor devolve
     ├── SceneGateway.ts                    # só compõe os papéis acima
     ├── ProductionFetcher.ts
     ├── ProductionGateway.ts
@@ -271,7 +272,7 @@ application/                               # depende só de `domain`
 │   │   ├── createLoadScenes.ts            # a fábrica: recebe as portas, devolve a função pronta
 │   │   ├── scenesLoaded.ts                # o evento de log `scenes.loaded`
 │   │   └── scenesLoadFailed.ts
-│   ├── moveScene/
+│   ├── moveScene/                         # mover para outra etapa e reordenar na coluna: a mesma operação
 │   │   ├── MoveScene.ts
 │   │   ├── MoveSceneDeps.ts
 │   │   ├── MoveSceneCommand.ts            # a cena e a etapa de destino pedidas
@@ -281,8 +282,7 @@ application/                               # depende só de `domain`
 │   │   ├── sceneMoved.ts                  # evento `scene.moved`
 │   │   └── sceneMoveRejected.ts           # evento `scene.move_rejected`
 │   ├── updateScene/                       # editar título, descrição, data…
-│   ├── createScene/                       # criar uma cena no quadro
-│   └── reorderScene/                      # reordenar dentro da coluna
+│   └── createScene/                       # criar uma cena no quadro
 └── production/
     └── loadProductions/
 ```
@@ -302,7 +302,7 @@ infrastructure/                            # implementa as portas de `domain`; c
 │   ├── httpSceneFetcher.ts                # um adaptador por papel da porta
 │   ├── httpSceneSaver.ts                  # PATCH em /scenes/:id
 │   ├── httpSceneCreator.ts
-│   ├── httpSceneReorderer.ts
+│   ├── httpScenePlacementSaver.ts         # PATCH de step e position em /scenes/:id
 │   ├── httpSceneGateway.ts                # só compõe os adaptadores acima
 │   ├── sceneFromJson.ts                   # unknown → Scene validada (a borda de entrada)
 │   ├── sceneToJson.ts                     # Scene → corpo da requisição (a borda de saída)
@@ -793,7 +793,8 @@ export interface SceneSaver {
 }
 
 // domain/ports/SceneGateway.ts — só compõe: cada operação mora em seu arquivo
-export interface SceneGateway extends SceneFetcher, SceneSaver, SceneCreator, SceneReorderer {}
+export interface SceneGateway
+  extends SceneFetcher, SceneSaver, SceneCreator, ScenePlacementSaver {}
 
 // Infraestrutura — implementa o contrato usando `fetch`
 // infrastructure/scene/httpSceneSaver.ts
