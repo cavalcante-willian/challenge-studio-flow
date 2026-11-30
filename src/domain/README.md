@@ -26,9 +26,11 @@ e o cálculo de **onde uma cena solta fica**. Nenhum código de negócio usa `Da
 - **`result`** — o resultado de uma operação que pode falhar, como dado. `Result<T, E>` tem uma única
   operação, `resolve`, que pede o que fazer com o valor e com o erro: quem recebe um `Result` só chega
   ao valor passando por ela, e por isso não tem como esquecer a falha. `success` e `failure` são as
-  duas variantes. `mapResult` (transforma o valor), `chainResult` (encadeia um passo que também pode
-  falhar) e `chainResultAsync` (o mesmo, para um passo assíncrono) são escritos em cima de `resolve`,
-  cada um em seu arquivo, e deixam o erro passar sem executar o que vem depois dele.
+  duas variantes. `mapResult` (transforma o valor), `mapError` (transforma o erro), `chainResult`
+  (encadeia um passo que também pode falhar) e `chainResultAsync` (o mesmo, para um passo assíncrono)
+  são escritos em cima de `resolve`, cada um em seu arquivo, e deixam o outro lado passar sem executar o
+  que vem depois. `fromAbsence` é o único ponto do projeto em que `undefined` é inspecionado: converte
+  uma consulta que pode não achar nada (`Map.get`) em `Result`, e quem a recebe nunca vê a ausência.
 - **`rule`** — as regras de negócio como função. `Rule<A>` recebe a entrada e diz se ela atende; dar
   nome à regra evita que a mesma condição exista em dois lugares. `allOf` e `anyOf` as compõem, e
   `requireThat` as transforma num passo que devolve a própria entrada ou o erro tipado montado a partir
@@ -50,14 +52,16 @@ e o cálculo de **onde uma cena solta fica**. Nenhum código de negócio usa `Da
   última; leva a origem e o destino pedidos) e `NoRoomForPosition` (`SFL-REG-POS-001`: não cabe um
   inteiro entre as vizinhas, e a coluna precisa ser renumerada).
 - **`errors/validation`** — `InvalidCalendarDate` (`SFL-VAL-DAT-001`), `RecordDateInPast`
-  (`SFL-VAL-DAT-002`, com a mensagem presa ao campo `recordDate`) e `InvalidPosition`
-  (`SFL-VAL-POS-001`). Nenhuma mensagem repete o valor recebido. Cada erro tem o tipo e a fábrica
+  (`SFL-VAL-DAT-002`, com a mensagem presa ao campo `recordDate`), `InvalidPosition`
+  (`SFL-VAL-POS-001`), `InvalidSceneId` (`SFL-VAL-SCN-001`) e `InvalidStepId` (`SFL-VAL-STP-001`).
+  Nenhuma mensagem repete o valor recebido. Cada erro tem o tipo e a fábrica
   `<tipo>Error`; o sufixo evita dois arquivos que só diferem na caixa, que não convivem em macOS nem
   em Windows. O código é um literal no formato `SFL-<CATEGORIA>-<ÁREA>-<SEQ>`.
 - **`step`** — o fluxo de uma cena. `StepId` é a união fechada de 1 a 5, e `stepIds` as lista na ordem.
   `stepLabels` guarda o nome de cada etapa num só lugar. `nextStepsOf` escreve o fluxo como tabela: cada
   etapa aponta só para a seguinte, e a última para nenhuma, de modo que mudar o fluxo é mudar a tabela,
-  e o compilador exige uma entrada por etapa. `canMove` responde se uma cena pode ir de uma etapa a
+  e o compilador exige uma entrada por etapa. `parseStepId` lê um número vindo de fora como etapa, ou
+  `InvalidStepId`, consultando `stepById`. `canMove` responde se uma cena pode ir de uma etapa a
   outra consultando a tabela.
 - **`time/calendarDate`** — o dia do calendário. `CalendarDate` é o texto `AAAA-MM-DD` com marca: não
   tem hora nem fuso. `new Date("2025-01-01")` é meia-noite em UTC, e `getDate()` devolve 31 em
@@ -66,7 +70,8 @@ e o cálculo de **onde uma cena solta fica**. Nenhum código de negócio usa `Da
   recusado) e a existência do dia (`2025-02-30` é recusado, `2024-02-29` é aceito). Cada exigência é
   uma regra com nome, e `monthLength` trata só fevereiro como caso à parte.
 - **`scene`** — a cena. `Scene` é imutável e guarda o `id`, a `step` e a `position`: mudar a etapa ou a
-  posição devolve outra cena. `placeScene` é a única forma de fazê-lo, e só aceita ficar na mesma
+  posição devolve outra cena. `SceneId` tem marca, e `parseSceneId` é o único ponto de criação: recusa
+  o texto vazio ou só de espaços com `InvalidSceneId`. `placeScene` é a única forma de fazê-lo, e só aceita ficar na mesma
   etapa (reordenar) ou avançar para a seguinte, devolvendo `InvalidTransition` no resto.
 - **`scene/position`** — a ordem de uma cena na coluna. `Position` é um inteiro seguro e não negativo
   que só serve para comparar. **Não é índice**: as posições têm espaço entre si (`POSITION_STEP`,
@@ -163,6 +168,10 @@ src/domain
 │       ├── InvalidCalendarDate.ts            # SFL-VAL-DAT-001: não é uma data de calendário
 │       ├── invalidPositionError.ts           # fábrica de InvalidPosition
 │       ├── InvalidPosition.ts                # SFL-VAL-POS-001: não é uma posição
+│       ├── invalidSceneIdError.ts            # fábrica de InvalidSceneId
+│       ├── InvalidSceneId.ts                 # SFL-VAL-SCN-001: não é um id de cena
+│       ├── invalidStepIdError.ts             # fábrica de InvalidStepId
+│       ├── InvalidStepId.ts                  # SFL-VAL-STP-001: não é uma etapa do fluxo
 │       ├── recordDateInPastError.ts          # fábrica de RecordDateInPast
 │       ├── RecordDateInPast.ts               # SFL-VAL-DAT-002: gravação antes de hoje
 │       ├── ValidationErrorShape.ts           # fixa a categoria validation
@@ -183,6 +192,8 @@ src/domain
 │   ├── chainResultAsync.ts                   # encadear um passo assíncrono que pode falhar
 │   ├── chainResult.ts                        # encadear um passo que também pode falhar
 │   ├── failure.ts                            # variante de falha: só resolve
+│   ├── fromAbsence.ts                        # a ausência de uma consulta vira erro tipado
+│   ├── mapError.ts                           # transformar o erro, sem tocar o sucesso
 │   ├── mapResult.ts                          # transformar o valor, sem poder falhar
 │   ├── Result.ts                             # a interface, com a operação resolve
 │   └── success.ts                            # variante de sucesso: só resolve
@@ -193,6 +204,9 @@ src/domain
 │   └── Rule.ts                               # função pura: a entrada atende a regra?
 ├── scene                                     # a cena
 │   ├── id                                    # a identidade da cena
+│   │   ├── parseSceneId.ts                   # o único ponto de criação de SceneId
+│   │   ├── rule                              # regras do id
+│   │   │   └── isNonBlankText.ts             # o texto tem ao menos um caractere que não é espaço
 │   │   └── SceneId.ts                        # tipo de marca do id
 │   ├── order                                 # a ordem das cenas na coluna
 │   │   ├── compareScenes.ts                  # posição, depois id como texto
@@ -222,6 +236,8 @@ src/domain
 ├── step                                      # as etapas do fluxo
 │   ├── canMove.ts                            # pode ir de uma etapa a outra?
 │   ├── nextStepsOf.ts                        # o fluxo como tabela
+│   ├── parseStepId.ts                        # um número de fora como etapa, ou InvalidStepId
+│   ├── stepById.ts                           # cada etapa pelo número: a consulta de parseStepId
 │   ├── stepIds.ts                            # as cinco etapas, na ordem
 │   ├── StepId.ts                             # a união fechada 1 | 2 | 3 | 4 | 5
 │   └── stepLabels.ts                         # o nome de cada etapa
@@ -302,11 +318,13 @@ Atualize-a a cada PR que mudar a árvore.
 | `success`, `failure` e a operação-base `resolve` | `success.test.ts`, `failure.test.ts` |
 | `newActionId`, `ActionId` | `newActionId.test.ts` (usa o identificador da porta, pede um novo a cada gesto, e o tipo recusa um texto solto) |
 | `logFieldOf`, `logAt`, `logLevelOf` | os três `*.test.ts` de mesmo nome (o nome e o valor separados, o nível dado e os campos na ordem, e uma entrada por categoria de erro, sem nenhuma a mais) |
+| `parseSceneId`, `isNonBlankText`, `parseStepId`, `stepById` | os quatro `*.test.ts` de mesmo nome (o texto vazio e só de espaços recusados, as cinco etapas aceitas, e a etapa 0, a 6, a fracionária e `NaN` recusadas) |
+| `mapError`, `fromAbsence` | os dois `*.test.ts` de mesmo nome (o outro lado passa sem chamar a função; `0`, `""` e `false` são valores que existem, e só `undefined` é ausência) |
 | `mapResult`, `chainResult`, `chainResultAsync` | os três `*.test.ts` de mesmo nome (o erro passa sem chamar a transformação nem o próximo passo; a promessa resolve com a falha, e não rejeita) |
 | `allOf`, `anyOf`, `requireThat` | os três `*.test.ts` de mesmo nome (lista vazia, parada na primeira regra que decide, a entrada ou o erro montado a partir dela) |
 | `makeBrand`, `Brand` | `makeBrand.test.ts` (o mesmo valor em execução, o tipo marcado, e a troca recusada pelo compilador) |
 | `canMove`, `nextStepsOf`, `stepIds`, `stepLabels`, `StepId` | os cinco `*.test.ts` de mesmo nome (a matriz do fluxo, uma entrada por etapa, a etapa 6 recusada no tipo) |
-| As nove fábricas de erro | `invalidTransitionError.test.ts`, `noRoomForPositionError.test.ts`, `invalidCalendarDateError.test.ts`, `recordDateInPastError.test.ts`, `invalidPositionError.test.ts`, `sceneNotFoundError.test.ts`, `networkFailureError.test.ts`, `unexpectedStatusError.test.ts`, `malformedResponseError.test.ts` (categoria, `kind`, código e mensagem; a de `recordDateInPast` presa a `recordDate`; a de `sceneNotFound` e a de `unexpectedStatus` não repetem o id nem o status na mensagem) |
+| As onze fábricas de erro | `invalidTransitionError.test.ts`, `noRoomForPositionError.test.ts`, `invalidCalendarDateError.test.ts`, `recordDateInPastError.test.ts`, `invalidPositionError.test.ts`, `invalidSceneIdError.test.ts`, `invalidStepIdError.test.ts`, `sceneNotFoundError.test.ts`, `networkFailureError.test.ts`, `unexpectedStatusError.test.ts`, `malformedResponseError.test.ts` (categoria, `kind`, código e mensagem; a de `recordDateInPast` presa a `recordDate`; a de `sceneNotFound` e a de `unexpectedStatus` não repetem o id nem o status na mensagem) |
 | `isValidPosition`, `parsePosition`, `Position` | os três `*.test.ts` de mesmo nome (bordas dos inteiros seguros, fracionário, negativo, `NaN` e infinito) |
 | `POSITION_STEP`, `hasRoomBetween`, `gapAtSlot`, `positionBetween` | os quatro `*.test.ts` de mesmo nome (todos os encaixes de uma coluna, o ponto médio arredondado para baixo, `NoRoomForPosition` e `InvalidPosition`) |
 | `parseCalendarDate`, `CalendarDate`, `partsOf`, `monthLength`, `longMonths` | os cinco `*.test.ts` de mesmo nome (formato, dia que não existe, ano bissexto, meses de 30 e 31 dias) |
@@ -317,7 +335,7 @@ Atualize-a a cada PR que mudar a árvore.
 | `isNotInThePast`, `requireNotInThePast` | os dois `*.test.ts` de mesmo nome (hoje, futura, passada, viradas de mês e de ano) |
 | `othersInColumn`, `placeInSlot`, `isMovingDownWithin`, `slotNextTo` | os quatro `*.test.ts` de mesmo nome (cada encaixe, coluna vazia, subir, descer, vir de outra coluna) |
 | `columnDropTarget`, `sceneDropTarget` | os dois `*.test.ts` de mesmo nome (a posição final de cada caso, e `NoRoomForPosition` com as vizinhas coladas) |
-| Estrutura da camada | os nove testes de `tests/architecture`: `dependencyRule`, `absoluteImports`, `noBarrels`, `oneExportPerFile`, `makeBrandUsage`, `noImportCycles`, `errorCodes`, `testsMirrorSource` e `noCaseCollisions` |
+| Estrutura da camada | os dez testes de `tests/architecture`: `dependencyRule`, `absoluteImports`, `noBarrels`, `oneExportPerFile`, `makeBrandUsage`, `noImportCycles`, `errorCodes`, `testsMirrorSource`, `noCaseCollisions` e `sideEffectsOnlyInInfrastructure` |
 
 Peças sem teste próprio, só de tipos, que o compilador confere e que cada peça que as usa exercita:
 
@@ -337,6 +355,7 @@ Peças sem teste próprio, só de tipos, que o compilador confere e que cada pe�
 | #1 | Nasce a camada: `value` (`Brand`, `makeBrand`), `result` (`Result`, `success`, `failure`, `mapResult`, `chainResult`), `rule` (`Rule`, `allOf`, `anyOf`, `requireThat`) e `errors` (o contrato, as categorias `rule-violation` e `validation`, e cinco variantes com código `SFL-…`). Modela as etapas (`step`), a data de calendário sem `Date` (`time/calendarDate`), a cena e a posição por chave de ordem (`scene`, `scene/position`, `scene/order`, `scene/rule`) e a soltura na coluna (`board`). A cena só fica na etapa ou avança uma, e a data de gravação não pode ser anterior a hoje. Nenhum código do legado depende ainda da camada. |
 | #2 | Acrescenta as categorias `not-found` e `integration` (`SceneNotFound`, `NetworkFailure`, `UnexpectedStatus` e `MalformedResponse`), `chainResultAsync` em `result` e o pacote `ports`, com `ScenePlacementSaver`, a porta que grava a etapa e a posição de uma cena, e `SceneGatewayError`. |
 | #3 | Acrescenta o vocabulário de log (`log`: `LogRecorder`, `LogField`, `logFieldOf`, `logAt`, `logLevelOf`), o gesto da pessoa (`action`: `ActionId` e `newActionId`) e a porta `IdSource`. `ScenePlacementSaver.savePlacement` passa a receber o `ActionId` do gesto. |
+| #4 | Acrescenta a leitura de um valor vindo de fora: `parseSceneId` e `parseStepId` (com `InvalidSceneId` e `InvalidStepId`, `stepById` e `isNonBlankText`) e as operações `mapError` e `fromAbsence` em `result`. |
 
 ## Histórico de mudanças internas
 

@@ -205,8 +205,9 @@ interpretar texto.
 Toda requisição atravessa uma cadeia de passos de responsabilidade única,
 **nesta ordem** — a ordem é parte do contrato, não detalhe de implementação
 ([`CONDICIONAIS.md`](../codigo/CONDICIONAIS.md), nível 6). O pipeline vive num
-lugar só, `infrastructure/http/httpClient.ts`, e cada passo é uma função em
-arquivo próprio.
+lugar só, `infrastructure/http/pipeline`, e cada passo é uma função em arquivo
+próprio, numa subpasta por etapa. `createHttpClient.ts` só declara a ordem, e os
+dois ramos (com resposta e sem resposta) são `onResponse.ts` e `onNoResponse.ts`.
 
 | # | Passo | O que faz | Por que nesta posição |
 |---|---|---|---|
@@ -216,10 +217,10 @@ arquivo próprio.
 | 4 | **Enviar** | `fetch`, com `credentials: 'omit'` | o único ponto que toca a rede |
 | 5 | **Classificar** | status → erro de domínio (seção 3) | decide **antes** de olhar o corpo |
 | 6 | **Ler o corpo** | só em sucesso e só se o `Content-Type` for JSON; resultado como `unknown` | nunca `as Tipo` ([`VALIDACAO.md`](VALIDACAO.md#4-ponto-único-na-interface)) |
-| 7 | **Registrar a conclusão** | evento `http.request_completed` (com resposta: método, caminho, status, duração, `actionId`) ou `http.request_failed` (sem resposta: rede, prazo, corpo malformado) — [`OBSERVABILIDADE.md`](../runtime/OBSERVABILIDADE.md#8-eventos-que-o-sistema-registra) | o único lugar que mede e registra a requisição |
+| 7 | **Registrar a conclusão** | evento `http.request_completed` (houve resposta, qualquer que seja o status: método, caminho, status, duração, `actionId`) e `http.request_failed` (sem resposta: rede ou prazo; ou com resposta de sucesso cujo corpo não é JSON, que registra os dois, nesta ordem) — [`OBSERVABILIDADE.md`](../runtime/OBSERVABILIDADE.md#8-eventos-que-o-sistema-registra) | o único lugar que mede e registra a requisição |
 
 ```ts
-// infrastructure/http/httpClient.ts — o pipeline é uma lista; a ordem é declarada uma vez
+// infrastructure/http/pipeline/createHttpClient.ts — a ordem é declarada uma vez
 // (esboço; cada passo é uma função em arquivo próprio e o conjunto é testado como contrato)
 const steps = [buildRequest, withHeaders, withSignal, send, classify, readBody, logCompletion];
 ```

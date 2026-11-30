@@ -294,11 +294,19 @@ application/                               # depende só de `domain`
 infrastructure/                            # implementa as portas de `domain`; conhece o navegador e o `fetch`
 ├── README.md
 ├── http/
-│   ├── HttpClient.ts                      # o contrato do cliente interno
-│   ├── httpClient.ts                      # `fetch` → Result; NUNCA lança, nem em falha de rede, nem em 4xx/5xx
-│   ├── failureByStatus.ts                 # Map status → tipo de falha — codigo/CONDICIONAIS.md §7
-│   ├── failureKindOf.ts
-│   └── toNetworkFailure.ts                # a exceção do `fetch` → erro de domínio
+│   ├── contract/                          # o que os adaptadores veem do cliente
+│   │   ├── HttpClient.ts                  # o contrato do cliente interno: NUNCA lança, nem em rede, nem em 4xx/5xx
+│   │   ├── HttpRequest.ts                 # verbo, rota, corpo, o gesto e o que um 404 significa
+│   │   ├── HttpFailure.ts, HttpClientConfig.ts, Fetcher.ts
+│   └── pipeline/                          # os 7 passos de qualidade/API.md §4, uma pasta por etapa
+│       ├── createHttpClient.ts            # só a ordem: mede, monta, envia e escolhe o ramo
+│       ├── onResponse.ts, onNoResponse.ts # os dois ramos; Exchange.ts e HttpOutcome.ts são os tipos deles
+│       ├── request/                       # passos 1 a 3: buildUrl, requestHeaders, requestInit
+│       ├── transport/                     # passo 4: send, toTransportFailure, isTimeout
+│       ├── response/                      # passos 5 e 6: classify, failureByStatus, failureFor, readBody
+│       └── completion/                    # passo 7: httpRequestCompleted, httpRequestFailed, observeBody, elapsedSince
+├── json/                                  # leitores de campo do JSON, que servem a qualquer adaptador
+│   └── isRecord.ts, recordFrom.ts, textFrom.ts, numberFrom.ts
 ├── scene/
 │   ├── httpSceneFetcher.ts                # um adaptador por papel da porta
 │   ├── httpSceneSaver.ts                  # PATCH em /scenes/:id
@@ -306,8 +314,9 @@ infrastructure/                            # implementa as portas de `domain`; c
 │   ├── httpScenePlacementSaver.ts         # PATCH de step e position em /scenes/:id
 │   ├── httpSceneGateway.ts                # só compõe os adaptadores acima
 │   ├── sceneFromJson.ts                   # unknown → Scene validada (a borda de entrada)
-│   ├── sceneToJson.ts                     # Scene → corpo da requisição (a borda de saída)
-│   └── ScenePayload.ts
+│   ├── sceneIdFrom.ts, stepFrom.ts, positionFrom.ts   # cada campo do JSON → o tipo do domínio
+│   ├── scenePlacementToJson.ts            # Scene → corpo do PATCH de lugar (a borda de saída)
+│   └── ScenePlacementPayload.ts
 ├── production/                            # httpProductionFetcher, productionFromJson, httpProductionGateway
 ├── log/
 │   ├── LogSink.ts                         # para onde o log vai (interno a esta camada)
@@ -499,7 +508,7 @@ cabeça de ninguém. Três mecanismos, do mais forte ao mais fraco:
    | `oneExportPerFile` | arquivo com 0 ou 2+ exports; nome do export ≠ nome do arquivo; `export default`; declaração não exportada no topo |
    | `noBarrels` | arquivo `index.*`; `export … from`; `export *` |
    | `absoluteImports` | `../` apontando para fora da pasta do arquivo |
-   | `sideEffectsOnlyInInfrastructure` | `console`, `new Date`, `fetch`, `localStorage`, `import.meta.env` fora da pasta autorizada |
+   | `sideEffectsOnlyInInfrastructure` | `console`, `Date`, `fetch`, `performance`, `localStorage`, `sessionStorage`, `import.meta` e `try/catch` fora da pasta autorizada |
    | `makeBrandUsage` | `makeBrand` importado fora de uma função de criação do próprio tipo |
 
 2. **Fronteira de `infrastructure`.** Dentro da camada tudo é exportado (cada
