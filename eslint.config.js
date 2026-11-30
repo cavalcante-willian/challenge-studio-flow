@@ -12,6 +12,8 @@ import reactRefresh from 'eslint-plugin-react-refresh';
 import globals from 'globals';
 import tsEslint from 'typescript-eslint';
 
+import { legacyEntries, toGlob } from './scripts/legacyIgnore.mjs';
+
 const CODE = ['**/*.{ts,tsx}'];
 const TESTS = ['tests/**/*.{ts,tsx}', 'src/**/__tests__/**/*.{ts,tsx}', 'src/test/**/*.{ts,tsx}'];
 const TOOLING = ['*.config.js', 'scripts/**/*.{js,mjs}'];
@@ -22,6 +24,9 @@ export default tsEslint.config(
   {
     ignores: ['node_modules', 'dist', 'coverage', 'playwright-report', 'test-results', 'tools'],
   },
+
+  // O código herdado do projeto original (`.legacyignore`) fica só como referência.
+  { ignores: legacyEntries().map(toGlob) },
 
   // Supressão: pontual e justificada. Uma diretiva que não suprime nada falha o lint.
   { linterOptions: { reportUnusedDisableDirectives: 'error' } },

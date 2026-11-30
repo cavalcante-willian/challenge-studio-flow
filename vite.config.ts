@@ -1,10 +1,10 @@
-/// <reference types="vitest/config" />
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { fileURLToPath } from 'node:url';
-import { defineConfig } from 'vite';
+import { configDefaults, defineConfig } from 'vitest/config';
 
 import pkg from './package.json' with { type: 'json' };
+import { legacyEntries, toGlob } from './scripts/legacyIgnore.mjs';
 
 // https://vite.dev/config/
 export default defineConfig({
@@ -24,6 +24,8 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     setupFiles: ['./src/test/setup.ts'],
+    // Os testes do código herdado (`.legacyignore`) não rodam: ele só fica como referência.
+    exclude: [...configDefaults.exclude, ...legacyEntries().map(toGlob)],
     env: { VITE_API_URL: 'http://api.test' },
     restoreMocks: true,
   },
