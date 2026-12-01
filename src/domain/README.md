@@ -133,7 +133,21 @@ e o cálculo de **onde uma cena solta fica**. Nenhum código de negócio usa `Da
   `ScenePlacementSaver` grava a etapa e a posição de uma cena, e só elas: mover para outra etapa e
   reordenar na coluna são a mesma escrita. Recebe o `ActionId` do gesto, e o adaptador devolve a cena
   como o servidor a confirmou ou uma `SceneGatewayError` (`SceneNotFound` ou um erro de integração), e
-  nunca lança. `IdSource` gera identificadores: o domínio não sorteia nada.
+  nunca lança. `SceneFetcher` busca **uma página** de cenas de uma coluna: recebe a consulta
+  (`ScenePageQuery`) e o `ActionId`, e devolve a página (`ScenePage`) como o servidor a entregou, já na
+  ordem da coluna, ou uma `SceneGatewayError`. A paginação é do servidor, e o adaptador nunca busca a
+  lista inteira para cortar na memória. Ler não muda nada, e por isso repetir a busca é seguro.
+  `IdSource` gera identificadores: o domínio não sorteia nada.
+- **`page`** — o vocabulário da paginação. `PageNumber` é a página, a partir de 1; `PageSize` é quantos
+  itens cabem nela, de 1 até `MAX_PAGE_SIZE` (100); e `TotalCount` é quantos itens a lista inteira tem,
+  inclusive zero. Cada um tem marca e um único ponto de criação (`parsePageNumber`, `parsePageSize` e
+  `parseTotalCount`). Um tamanho acima do teto é erro de quem pede (`InvalidPageSize`), recusado antes
+  de ser enviado, e não um corte em silêncio. `DEFAULT_PAGE_SIZE` (20) é o tamanho de quem não escolheu
+  um: o cliente sempre envia o limite, para nunca depender do padrão do servidor, que é outro.
+- **`number/rule`** — `isNonNegativeSafeInteger`, a regra que `parseTotalCount` usa.
+- **`scene/page`** — `ScenePageQuery` (a coluna, a página e o tamanho) e `ScenePage` (as cenas da página,
+  na ordem da coluna, e o total da coluna). O total vem do servidor, e por isso o contador da coluna
+  não precisa carregar os itens.
 - **`action`** — o gesto da pessoa. `ActionId` é o identificador de um gesto (mover uma cena, salvar um
   formulário), gerado no começo do caso de uso por `newActionId`, a partir de `IdSource`, e passado
   adiante como parâmetro: no navegador não há contexto que o carregue sozinho. Aparece em todos os
@@ -214,6 +228,10 @@ src/domain
 │       ├── InvalidEpisodeNumber.ts           # SFL-VAL-EPI-001: não é um inteiro positivo
 │       ├── invalidInstantError.ts            # fábrica de InvalidInstant
 │       ├── InvalidInstant.ts                 # SFL-VAL-INS-001: não é um instante
+│       ├── invalidPageNumberError.ts         # fábrica de InvalidPageNumber
+│       ├── InvalidPageNumber.ts              # SFL-VAL-PAG-001: não é uma página a partir de 1
+│       ├── invalidPageSizeError.ts           # fábrica de InvalidPageSize
+│       ├── InvalidPageSize.ts                # SFL-VAL-PAG-002: tamanho fora de 1 até o teto
 │       ├── invalidPositionError.ts           # fábrica de InvalidPosition
 │       ├── InvalidPosition.ts                # SFL-VAL-POS-001: não é uma posição
 │       ├── invalidRecordLocationError.ts     # fábrica de InvalidRecordLocation
@@ -224,6 +242,8 @@ src/domain
 │       ├── InvalidSceneTitle.ts              # SFL-VAL-TTL-001: o título não serve
 │       ├── invalidStepIdError.ts             # fábrica de InvalidStepId
 │       ├── InvalidStepId.ts                  # SFL-VAL-STP-001: não é uma etapa do fluxo
+│       ├── invalidTotalCountError.ts         # fábrica de InvalidTotalCount
+│       ├── InvalidTotalCount.ts              # SFL-VAL-PAG-003: não é um total de itens
 │       ├── recordDateInPastError.ts          # fábrica de RecordDateInPast
 │       ├── RecordDateInPast.ts               # SFL-VAL-DAT-002: gravação antes de hoje
 │       ├── ValidationErrorShape.ts           # fixa a categoria validation
@@ -237,8 +257,24 @@ src/domain
 │   ├── logLevelRank.ts                       # a gravidade de cada nível, como número
 │   ├── LogLevel.ts                           # info | warn | error
 │   └── LogRecorder.ts                        # a única operação que um adaptador implementa
+├── number                                    # número
+│   └── rule                                  # regras de número
+│       └── isNonNegativeSafeInteger.ts       # inteiro seguro e não negativo
+├── page                                      # a paginação
+│   ├── DEFAULT_PAGE_SIZE.ts                  # 20: o tamanho de quem não escolheu um
+│   ├── MAX_PAGE_SIZE.ts                      # 100: o teto do tamanho de página
+│   ├── PageNumber.ts                         # a página, a partir de 1, com marca
+│   ├── PageSize.ts                           # quantos itens cabem na página, com marca
+│   ├── parsePageNumber.ts                    # o único ponto de criação de PageNumber
+│   ├── parsePageSize.ts                      # o único ponto de criação de PageSize
+│   ├── parseTotalCount.ts                    # o único ponto de criação de TotalCount
+│   ├── rule                                  # regras da paginação
+│   │   ├── isPageNumber.ts                   # inteiro seguro a partir de 1
+│   │   └── isPageSize.ts                     # inteiro de 1 até MAX_PAGE_SIZE
+│   └── TotalCount.ts                         # quantos itens a lista inteira tem, com marca
 ├── ports                                     # contratos que o domínio exige do mundo de fora
 │   ├── IdSource.ts                           # gerar identificadores
+│   ├── SceneFetcher.ts                       # buscar uma página de cenas de uma coluna
 │   ├── SceneGatewayError.ts                  # SceneNotFound | erro de integração
 │   └── ScenePlacementSaver.ts                # gravar a etapa e a posição de uma cena
 ├── README.md                                 # este arquivo
@@ -282,6 +318,9 @@ src/domain
 │   ├── order                                 # a ordem das cenas na coluna
 │   │   ├── compareScenes.ts                  # posição, depois id como texto
 │   │   └── isBefore.ts                       # uma cena vem antes de outra
+│   ├── page                                  # a página de cenas de uma coluna
+│   │   ├── ScenePageQuery.ts                 # a coluna, a página e o tamanho
+│   │   └── ScenePage.ts                      # as cenas da página e o total da coluna
 │   ├── placeScene.ts                         # a única forma de mudar etapa ou posição
 │   ├── position                              # a posição na coluna
 │   │   ├── gapAtSlot.ts                      # o vão de um encaixe da coluna
@@ -431,7 +470,9 @@ Atualize-a a cada PR que mudar a árvore.
 | `RECORD_LOCATION_MAX_LENGTH`, `isRecordLocation`, `parseRecordLocation` | os três `*.test.ts` de mesmo nome (o limite de 80, o vazio como local vazio, e o excesso e a quebra de linha recusados) |
 | `isPositiveIntegerText`, `parseEpisodeNumber` | os dois `*.test.ts` de mesmo nome (`"1"`, `"10"` e `" 7 "` lidos como número, e o vazio, o zero, o negativo, o fracionário, o com zero à esquerda e o de dez algarismos recusados) |
 | `scheduledRecordDate`, `unscheduledRecordDate`, `parseRecordDate` | os três `*.test.ts` de mesmo nome (a data é anterior ao dia seguinte e não ao mesmo dia nem ao anterior, a cena sem data nunca é anterior a dia nenhum, o texto vazio é a cena sem data, e a data que não existe é recusada) |
-| As dezessete fábricas de erro | `invalidEnvironmentError.test.ts`, `invalidSceneTitleError.test.ts`, `invalidDescriptionError.test.ts`, `invalidEpisodeNumberError.test.ts`, `invalidRecordLocationError.test.ts`, `invalidTransitionError.test.ts`, `noRoomForPositionError.test.ts`, `invalidCalendarDateError.test.ts`, `recordDateInPastError.test.ts`, `invalidPositionError.test.ts`, `invalidInstantError.test.ts`, `invalidSceneIdError.test.ts`, `invalidStepIdError.test.ts`, `sceneNotFoundError.test.ts`, `networkFailureError.test.ts`, `unexpectedStatusError.test.ts`, `malformedResponseError.test.ts` (categoria, `kind`, código e mensagem; a de `recordDateInPast` presa a `recordDate`; a de `sceneNotFound` e a de `unexpectedStatus` não repetem o id nem o status na mensagem) |
+| `isNonNegativeSafeInteger`, `isPageNumber`, `isPageSize`, `MAX_PAGE_SIZE`, `DEFAULT_PAGE_SIZE` | os cinco `*.test.ts` de mesmo nome (o zero e o maior inteiro seguro, o fracionário, o negativo e o infinito recusados, a página 0 recusada, o tamanho 100 aceito e o 101 recusado, e o tamanho padrão dentro do teto) |
+| `parsePageNumber`, `parsePageSize`, `parseTotalCount` | os três `*.test.ts` de mesmo nome (cada valor válido lido como ele mesmo, o total zero de uma coluna vazia, e o tamanho acima do teto recusado com `InvalidPageSize` em vez de cortado) |
+| As vinte fábricas de erro | `invalidPageNumberError.test.ts`, `invalidPageSizeError.test.ts`, `invalidTotalCountError.test.ts`, `invalidEnvironmentError.test.ts`, `invalidSceneTitleError.test.ts`, `invalidDescriptionError.test.ts`, `invalidEpisodeNumberError.test.ts`, `invalidRecordLocationError.test.ts`, `invalidTransitionError.test.ts`, `noRoomForPositionError.test.ts`, `invalidCalendarDateError.test.ts`, `recordDateInPastError.test.ts`, `invalidPositionError.test.ts`, `invalidInstantError.test.ts`, `invalidSceneIdError.test.ts`, `invalidStepIdError.test.ts`, `sceneNotFoundError.test.ts`, `networkFailureError.test.ts`, `unexpectedStatusError.test.ts`, `malformedResponseError.test.ts` (categoria, `kind`, código e mensagem; a de `recordDateInPast` presa a `recordDate`; a de `sceneNotFound` e a de `unexpectedStatus` não repetem o id nem o status na mensagem) |
 | `isValidPosition`, `parsePosition`, `Position` | os três `*.test.ts` de mesmo nome (bordas dos inteiros seguros, fracionário, negativo, `NaN` e infinito) |
 | `POSITION_STEP`, `hasRoomBetween`, `gapAtSlot`, `positionBetween` | os quatro `*.test.ts` de mesmo nome (todos os encaixes de uma coluna, o ponto médio arredondado para baixo, `NoRoomForPosition` e `InvalidPosition`) |
 | `parseCalendarDate`, `CalendarDate`, `partsOf`, `monthLength`, `longMonths` | os cinco `*.test.ts` de mesmo nome (formato, dia que não existe, ano bissexto, meses de 30 e 31 dias) |
@@ -453,6 +494,7 @@ Peças sem teste próprio, só de tipos, que o compilador confere e que cada pe�
 | `InvalidTransition`, `NoRoomForPosition`, `InvalidCalendarDate`, `RecordDateInPast`, `InvalidPosition`, `SceneNotFound`, `NetworkFailure`, `UnexpectedStatus`, `MalformedResponse` | o teste da fábrica de mesmo nome | o tipo é o que a fábrica devolve |
 | `InstantSource`, `Instant` | `sinkLogRecorder.test.ts`, em `tests/infrastructure`, com o fake `instantSourceFake` | são o contrato da porta e a forma do dado; o fake devolve os instantes que o teste escolhe |
 | `ScenePlacementSaver`, `SceneGatewayError`, `IdSource` | `createMoveScene.test.ts`, em `tests/application`, com os fakes `scenePlacementSaverFake` e `idSourceFake` | são o contrato da porta; o caso de uso que a consome prova o que cada falha dela faz e que o `ActionId` chega até ela |
+| `SceneFetcher`, `ScenePageQuery`, `ScenePage`, `PageNumber`, `PageSize`, `TotalCount` | `createLoadScenes.test.ts`, em `tests/application`, com o fake `sceneFetcherFake` | são o contrato da porta e as formas dos dados; o caso de uso prova que a consulta chega inalterada, que o `ActionId` a acompanha e o que cada falha faz |
 | `LogRecorder`, `LogField`, `LogLevel` | `logAt.test.ts` e `createMoveScene.test.ts`, com o fake `logRecorderFake` | são o contrato do log e as formas dos dados; o fake guarda os eventos e o teste os compara |
 | `Scene`, `SceneId`, `SceneTitle`, `SceneDescription`, `RecordLocation`, `EpisodeNumber`, `RecordDate`, `Column`, `Placement`, `DropTarget`, `MoveRequest`, `DateCheck`, `PositionGap`, `PositionError`, `DateParts` | os testes das peças que os recebem ou devolvem | são formas de dados, sem valor em execução |
 
@@ -467,6 +509,7 @@ Peças sem teste próprio, só de tipos, que o compilador confere e que cada pe�
 | #5 | Acrescenta o momento e quem o diz: `Instant` (texto ISO-8601 em UTC, com `parseInstant`, `InvalidInstant` e as regras de `time/instant/rule`) e a porta `InstantSource`. Acrescenta a ordem de gravidade dos níveis de log (`logLevelRank` e `isAtLeastLevel`), que os destinos usam para o corte. |
 | #6 | Acrescenta o erro de validação `InvalidEnvironment` (`SFL-VAL-ENV-001`), que a leitura do ambiente devolve quando a configuração falta ou não serve. |
 | #7 | A `Scene` passa a ter `title`, `description`, `episode`, `recordDate` e `recordLocation`, cada um com o seu tipo, o único ponto de criação (`parseSceneTitle`, `parseSceneDescription`, `parseEpisodeNumber`, `parseRecordDate`, `parseRecordLocation`) e o seu erro de validação. A data de gravação é um Null Object (`RecordDate`), e as regras de texto compartilhadas ficam em `text/rule`. |
+| #8 | Acrescenta a paginação (`page`: `PageNumber`, `PageSize`, `TotalCount`, o teto e o padrão do tamanho, e os erros `InvalidPageNumber`, `InvalidPageSize` e `InvalidTotalCount`), a consulta e a página de cenas (`scene/page`) e a porta `SceneFetcher`, que busca uma página de uma coluna. |
 
 ## Histórico de mudanças internas
 
