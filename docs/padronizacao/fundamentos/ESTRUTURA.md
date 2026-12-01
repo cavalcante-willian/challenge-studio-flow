@@ -346,7 +346,8 @@ infrastructure/                            # implementa as portas de `domain`; c
 │   └── diagnostics/
 │       └── exportDiagnostics.ts           # o arquivo do "Baixar diagnóstico": cabeçalho + linhas já mascaradas
 ├── time/
-│   ├── systemClock.ts                     # ÚNICO uso de `Date` do projeto
+│   ├── instantOrThrow.ts                  # marca o texto do relógio como `Instant`
+│   ├── systemInstantSource.ts             # ÚNICO uso de `Date` do projeto; `systemClock` (o `Clock` inteiro) nasce com quem use o "hoje"
 │   ├── todayFromLocalParts.ts             # o "hoje" pelas partes locais — codigo/VALORES.md §6
 │   └── instantFromDate.ts
 ├── id/
@@ -420,9 +421,12 @@ composition/                               # ÚNICO lugar que instancia adaptado
 ├── environment/
 │   ├── EnvironmentName.ts                 # 'development' | 'production' | 'test'
 │   ├── Environment.ts
+│   ├── environmentByMode.ts               # o modo do Vite → o ambiente, por tabela
+│   ├── parseApiUrl.ts, parseEnvironmentName.ts
+│   ├── rule/                              # hasHttpScheme, isApiBaseUrl
 │   └── readEnvironment.ts                 # ÚNICO lugar com `import.meta.env`
-├── buildLogSinks.ts                       # os sinks por ambiente, por tabela — codigo/CONDICIONAIS.md
-├── buildAdapters.ts                       # httpSceneGateway, systemClock, randomIdSource…
+├── buildLogSinks.ts                       # os sinks por ambiente, por tabela (`sinksByEnvironment`) — codigo/CONDICIONAIS.md
+├── buildAdapters.ts                       # registrador, cliente HTTP, httpScenePlacementSaver, systemInstantSource, randomIdSource…
 ├── buildUseCases.ts                       # adaptadores + fábricas dos casos de uso → UseCases
 ├── bootstrap.ts                           # instala a captura global de erros e monta tudo
 └── AppRoot.tsx                            # providers + App; o que `main.tsx` renderiza

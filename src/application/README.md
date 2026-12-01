@@ -36,6 +36,9 @@ caso.
   `error` para uma falha do servidor). O evento nunca leva a mensagem do erro, o corpo da resposta nem
   a cena inteira. Cada evento é uma peça só, `sceneMoved` e `sceneMoveRejected`.
 
+Na raiz, `UseCases` reúne os casos de uso numa só forma: é o que a composição entrega à interface, que
+conhece os tipos e nunca a construção.
+
 ## Estrutura
 
 Convenção aplicada em toda a camada: **uma pasta por operação, com tudo de um caso de uso junto**, e uma
@@ -51,15 +54,16 @@ cada PR que mudar a árvore:
 ```text
 src/application
 ├── README.md                                 # este arquivo
-└── scene                                     # os casos de uso sobre cenas
-    └── moveScene                             # mover para outra etapa ou reordenar na coluna
-        ├── createMoveScene.ts                # a fábrica: recebe as portas, devolve a função pronta
-        ├── MoveSceneCommand.ts               # a cena e o alvo da soltura
-        ├── MoveSceneDeps.ts                  # as portas: gravar, registrar o log e gerar o ActionId
-        ├── MoveSceneError.ts                 # a união das falhas possíveis
-        ├── MoveScene.ts                      # o tipo da função do caso de uso
-        ├── sceneMoved.ts                     # o evento scene.moved: o servidor confirmou
-        └── sceneMoveRejected.ts              # o evento scene.move_rejected, no nível da categoria
+├── scene                                     # os casos de uso sobre cenas
+│   └── moveScene                             # mover para outra etapa ou reordenar na coluna
+│       ├── createMoveScene.ts                # a fábrica: recebe as portas, devolve a função pronta
+│       ├── MoveSceneCommand.ts               # a cena e o alvo da soltura
+│       ├── MoveSceneDeps.ts                  # as portas: gravar, registrar o log e gerar o ActionId
+│       ├── MoveSceneError.ts                 # a união das falhas possíveis
+│       ├── MoveScene.ts                      # o tipo da função do caso de uso
+│       ├── sceneMoved.ts                     # o evento scene.moved: o servidor confirmou
+│       └── sceneMoveRejected.ts              # o evento scene.move_rejected, no nível da categoria
+└── UseCases.ts                               # os casos de uso já montados, que a apresentação recebe
 ```
 
 ## Exemplo de uso
@@ -120,6 +124,7 @@ Peças sem teste próprio, só de tipos, que o compilador confere e que o caso d
 | Peça sem teste próprio | Coberta junto de | Por quê |
 |---|---|---|
 | `MoveScene`, `MoveSceneCommand`, `MoveSceneDeps`, `MoveSceneError` | `createMoveScene.test.ts` | são formas de dados e o tipo da função, sem valor em execução |
+| `UseCases` | `buildUseCases.test.ts`, em `tests/composition` | é a forma do que a composição monta, sem valor em execução |
 
 Os fakes das portas (`scenePlacementSaverFake`, `logRecorderFake` e `idSourceFake`) ficam em
 `tests/fakes/` e guardam o que receberam, para o teste comparar.
@@ -130,6 +135,7 @@ Os fakes das portas (`scenePlacementSaverFake`, `logRecorderFake` e `idSourceFak
 |---|---|
 | #2 | Nasce a camada, com o caso de uso `moveScene`: mover uma cena para outra etapa e reordená-la na coluna são a mesma operação, e ela grava pela porta `ScenePlacementSaver`, do domínio. |
 | #3 | O `moveScene` passa a receber também as portas `LogRecorder` e `IdSource`: cria um `ActionId` por gesto, entrega-o à gravação e registra o resultado quando ele é conhecido, com os eventos `scene.moved` e `scene.move_rejected`. |
+| #6 | Acrescenta `UseCases`, o tipo dos casos de uso já montados (por ora só `moveScene`), que a apresentação receberá pronto e que a composição constrói. |
 
 ## Histórico de mudanças internas
 
