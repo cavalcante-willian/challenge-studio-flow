@@ -42,16 +42,24 @@ domínio inteiro. É também o único lugar onde se captura exceção com `try/c
       registra o corpo malformado sem alterar o resultado. A duração vem do relógio monotônico
       (`monotonicNow` e `elapsedSince`), e nunca da diferença entre dois `Date.now()`. Nenhum evento leva o
       corpo da requisição nem o da resposta.
-- **`json/`** — os leitores de campo do JSON (`recordFrom`, `textFrom` e `numberFrom`), que servem a
-  qualquer adaptador: devolvem o valor ou `MalformedResponse`. Ficam fora de `http/` porque ler JSON
+- **`json/`** — os leitores de campo do JSON (`recordFrom`, `textFrom`, `optionalTextFrom` e
+  `numberFrom`), que servem a qualquer adaptador: devolvem o valor ou `MalformedResponse`.
+  `optionalTextFrom` lê o campo opcional: ausente e `null` significam o mesmo, "sem valor", e viram o
+  texto vazio. Ficam fora de `http/` porque ler JSON
   não é falar com a rede.
 - **`scene/`** — o adaptador de cenas e a fronteira entre o JSON e o domínio.
   `httpScenePlacementSaver` implementa `ScenePlacementSaver` com um `PATCH` em `/scenes/{id}` (`PUT`
   substituiria o registro inteiro e apagaria o que o corpo não traz), com o id codificado na rota. O
   corpo é `ScenePlacementPayload`, só com `step` e `position`, montado por `scenePlacementToJson` sempre
-  na mesma ordem. A resposta só vira `Scene` em `sceneFromJson`, que usa os `parse*` do domínio (via
-  `sceneIdFrom`, `stepFrom` e `positionFrom`): campo ausente ou de tipo errado é `MalformedResponse`, e
-  campo que o domínio não conhece (`columnId`, `version`) é ignorado.
+  na mesma ordem. A resposta só vira `Scene` em `sceneFromJson`, que junta duas leituras: `sceneBoardFrom`
+  (o que o quadro precisa: `id`, `step` e `position`) e `sceneDetailsFrom` (o que a pessoa vê e edita:
+  `title`, `description`, `episode`, `recordDate` e `recordLocation`). Cada campo tem o seu leitor, que
+  usa o `parse*` do domínio (`sceneIdFrom`, `stepFrom`, `positionFrom`, `titleFrom`, `descriptionFrom`,
+  `episodeFrom`, `recordDateFrom` e `recordLocationFrom`). Campo obrigatório ausente ou de tipo errado é
+  `MalformedResponse`, e campo que o domínio não conhece (`columnId`, `version`, `updatedAt`) é
+  ignorado. O `episode` chega como **texto** (`"10"`), como o contrato manda, e um número no JSON é
+  recusado. A descrição, a data e o local são opcionais: ausentes ou `null` valem o mesmo que vazios, e
+  a data vazia é a cena sem data.
 - **`log/`** — o destino do log: implementa a porta `LogRecorder` do domínio, que é a única superfície
   que o resto do código vê, e é o único lugar que conhece o `console`. Cada pasta muda por um motivo.
   - **`log/contract`** — `LogSink`, o destino de uma linha já pronta: uma operação, `write(level, line)`.
@@ -133,8 +141,10 @@ src/infrastructure
 ├── id                                        # o gerador de identificadores
 │   └── randomIdSource.ts                     # IdSource com crypto.randomUUID
 ├── json                                      # leitores de campo do JSON
+│   ├── ABSENT_VALUES.ts                      # o que um campo opcional vale quando não veio
 │   ├── isRecord.ts                           # o valor é um objeto simples
 │   ├── numberFrom.ts                         # um campo como número, ou MalformedResponse
+│   ├── optionalTextFrom.ts                   # um campo opcional como texto: ausente ou null é vazio
 │   ├── recordFrom.ts                         # o JSON como objeto, ou MalformedResponse
 │   └── textFrom.ts                           # um campo como texto, ou MalformedResponse
 ├── log                                       # o destino do log
@@ -171,13 +181,20 @@ src/infrastructure
 │       └── consoleWriters.ts                 # o método do console de cada nível
 ├── README.md                                 # este arquivo
 ├── scene                                     # o adaptador de cenas
+│   ├── descriptionFrom.ts                    # o campo description como SceneDescription
+│   ├── episodeFrom.ts                        # o campo episode: texto do servidor → EpisodeNumber
 │   ├── httpScenePlacementSaver.ts            # PATCH de step e position em /scenes/{id}
 │   ├── positionFrom.ts                       # o campo position como Position
+│   ├── recordDateFrom.ts                     # o campo recordDate como RecordDate
+│   ├── recordLocationFrom.ts                 # o campo recordLocation como RecordLocation
+│   ├── sceneBoardFrom.ts                     # o que o quadro precisa: id, step e position
+│   ├── sceneDetailsFrom.ts                   # o que a pessoa vê e edita
 │   ├── sceneFromJson.ts                      # a borda de entrada: unknown → Scene validada
 │   ├── sceneIdFrom.ts                        # o campo id como SceneId
 │   ├── ScenePlacementPayload.ts              # o corpo do PATCH: step e position
 │   ├── scenePlacementToJson.ts               # a borda de saída: Scene → corpo
-│   └── stepFrom.ts                           # o campo step como StepId
+│   ├── stepFrom.ts                           # o campo step como StepId
+│   └── titleFrom.ts                          # o campo title como SceneTitle
 └── time                                      # o relógio de parede
     ├── instantOrThrow.ts                     # marca o texto como Instant, ou lança
     └── systemInstantSource.ts                # InstantSource com o relógio do sistema
@@ -243,8 +260,11 @@ Atualize-a a cada PR que mudar a árvore.
 | `classify`, `failureByStatus`, `failureFor`, `readBody` | os quatro `*.test.ts` de mesmo nome (só o 404 tem significado próprio, todo outro status é `UnexpectedStatus` com o status, e um corpo que não é JSON ou está vazio é `MalformedResponse`) |
 | `httpRequestCompleted`, `httpRequestFailed`, `observeBody`, `elapsedSince`, `monotonicNow` | os cinco `*.test.ts` de mesmo nome (o nível por status, os campos combinados e **só** eles, e o relógio monotônico, que não depende do `Date`) |
 | `isRecord`, `recordFrom`, `textFrom`, `numberFrom` | os quatro `*.test.ts` de mesmo nome (cada tipo aceito, e `null`, lista, texto e número recusados onde não servem) |
+| `ABSENT_VALUES`, `optionalTextFrom` | os dois `*.test.ts` de mesmo nome (`undefined` e `null` lidos como o texto vazio, o texto como veio, e número, booleano, lista e objeto recusados) |
+| `titleFrom`, `descriptionFrom`, `episodeFrom`, `recordDateFrom`, `recordLocationFrom` | os cinco `*.test.ts` de mesmo nome (o valor válido, o campo opcional ausente ou `null` como vazio, o episódio só como texto de inteiro positivo, a cena sem data, e o excesso, o controle e o tipo errado recusados com `MalformedResponse`) |
+| `sceneBoardFrom`, `sceneDetailsFrom` | os dois `*.test.ts` de mesmo nome (cada um lê só os seus campos, e cada campo inválido é `MalformedResponse`) |
 | `scenePlacementToJson`, `sceneIdFrom`, `stepFrom`, `positionFrom` | os quatro `*.test.ts` de mesmo nome (só `step` e `position`, na mesma ordem, e o campo ausente, vazio, fora do fluxo, negativo ou fracionário recusado) |
-| `sceneFromJson` | `sceneFromJson.test.ts` (a cena válida, os campos desconhecidos ignorados, dez corpos inválidos, e que o corpo recebido não vai ao erro) |
+| `sceneFromJson` | `sceneFromJson.test.ts` (a cena válida com o episódio já como número, os campos desconhecidos ignorados, a descrição, a data e o local ausentes ou nulos lidos como vazios, as pontas do título tiradas, vinte e seis corpos inválidos, e que o corpo recebido não vai ao erro) |
 | `httpScenePlacementSaver` | `httpScenePlacementSaver.test.ts` (o `PATCH`, o id codificado na rota, a cena como o servidor a confirmou, o 404 como `SceneNotFound` com o id da cena e a resposta inválida como `MalformedResponse`) |
 | `sensitiveFieldNames`, `isSensitiveName`, `MASKED_VALUE` | os três `*.test.ts` de mesmo nome (a lista fechada, `Authorization` e `api_key` reconhecidos sem diferenciar caixa nem separador, e `tokenCount` e `t` não) |
 | `secretPatterns`, `maskSecretPatterns` | os dois `*.test.ts` de mesmo nome (a consulta de uma URL, `Bearer` e JWT mascarados, o texto inocente intacto, o `password=` solto documentado como o que não pega, e o texto hostil de 400 mil caracteres em menos de 500 ms) |
@@ -272,6 +292,7 @@ Peças sem teste próprio, só de tipos, que o compilador confere e que cada pe�
 | #4 | Nasce a camada: o cliente HTTP (`http/contract` e `http/pipeline`, com os sete passos por etapa), os leitores de JSON (`json`) e o adaptador `httpScenePlacementSaver` de `ScenePlacementSaver`, com a fronteira JSON ⇄ domínio (`scene`). |
 | #5 | Nasce `log`: o `sinkLogRecorder`, que implementa a porta `LogRecorder`, com a máscara por nome de campo e por padrão de texto, a linha única e o destino `consoleLogSink`, que escreve do nível mínimo para cima. O registro passa a ter destino, e o `consoleWriters` é o único arquivo do projeto que usa o `console`. |
 | #6 | Nascem `id` (`randomIdSource`, o `IdSource` com `crypto.randomUUID`) e `time` (`systemInstantSource`, o `InstantSource` e o único código que usa `Date`). |
+| #7 | `sceneFromJson` passa a ler a cena inteira: `title`, `description`, `episode` (texto do servidor, que vira número), `recordDate` e `recordLocation`, com um leitor por campo e a leitura de campo opcional (`optionalTextFrom`). A descrição, a data e o local ausentes valem vazios. |
 
 ## Histórico de mudanças internas
 

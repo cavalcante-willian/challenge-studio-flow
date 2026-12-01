@@ -54,8 +54,10 @@ e o cálculo de **onde uma cena solta fica**. Nenhum código de negócio usa `Da
 - **`errors/validation`** — `InvalidCalendarDate` (`SFL-VAL-DAT-001`), `RecordDateInPast`
   (`SFL-VAL-DAT-002`, com a mensagem presa ao campo `recordDate`), `InvalidPosition`
   (`SFL-VAL-POS-001`), `InvalidSceneId` (`SFL-VAL-SCN-001`), `InvalidStepId` (`SFL-VAL-STP-001`) e
-  `InvalidInstant` (`SFL-VAL-INS-001`) e `InvalidEnvironment` (`SFL-VAL-ENV-001`, com o nome da
-  configuração recusada em `fieldErrors`). Nenhuma mensagem repete o valor recebido. Cada erro tem o tipo e a fábrica
+  `InvalidInstant` (`SFL-VAL-INS-001`), `InvalidEnvironment` (`SFL-VAL-ENV-001`, com o nome da
+  configuração recusada em `fieldErrors`), `InvalidSceneTitle` (`SFL-VAL-TTL-001`),
+  `InvalidDescription` (`SFL-VAL-DSC-001`), `InvalidEpisodeNumber` (`SFL-VAL-EPI-001`) e
+  `InvalidRecordLocation` (`SFL-VAL-LOC-001`), estes quatro presos ao campo de que falam. Nenhuma mensagem repete o valor recebido. Cada erro tem o tipo e a fábrica
   `<tipo>Error`; o sufixo evita dois arquivos que só diferem na caixa, que não convivem em macOS nem
   em Windows. O código é um literal no formato `SFL-<CATEGORIA>-<ÁREA>-<SEQ>`.
 - **`step`** — o fluxo de uma cena. `StepId` é a união fechada de 1 a 5, e `stepIds` as lista na ordem.
@@ -81,10 +83,34 @@ e o cálculo de **onde uma cena solta fica**. Nenhum código de negócio usa `Da
   domínio não lê o relógio, e quem precisa do instante atual o pede a esta porta; no teste, um instante
   fixo. É uma das duas operações do relógio previstas: a outra, o dia de hoje (`TodaySource`), e o
   `Clock` que as compõe só nascem com quem as use.
-- **`scene`** — a cena. `Scene` é imutável e guarda o `id`, a `step` e a `position`: mudar a etapa ou a
-  posição devolve outra cena. `SceneId` tem marca, e `parseSceneId` é o único ponto de criação: recusa
+- **`scene`** — a cena. `Scene` é imutável e guarda o que a pessoa vê e edita (`title`, `description`,
+  `episode`, `recordDate` e `recordLocation`) e o que o quadro precisa para ordená-la (`id`, `step` e
+  `position`): mudar a etapa ou a posição devolve outra cena. **Não guarda o `columnId`** que o servidor
+  devolve: a coluna é a etapa, e nos dados de partida as duas divergem em 95 das 100 cenas. Nem o
+  `version` e o `updatedAt`, que o código inicial gravava com `Math.random()`. `SceneId` tem marca, e `parseSceneId` é o único ponto de criação: recusa
   o texto vazio ou só de espaços com `InvalidSceneId`. `placeScene` é a única forma de fazê-lo, e só aceita ficar na mesma
   etapa (reordenar) ou avançar para a seguinte, devolvendo `InvalidTransition` no resto.
+- **`scene/title`, `scene/description`, `scene/location`** — os três textos da cena. Cada um tem o tipo
+  com marca (`SceneTitle`, `SceneDescription`, `RecordLocation`), o limite em constante nomeada
+  (`SCENE_TITLE_MAX_LENGTH`, 80; `DESCRIPTION_MAX_LENGTH`, 500; `RECORD_LOCATION_MAX_LENGTH`, 80,
+  pontos de partida: os dados de partida chegam a 17, 46 e 19) e um único ponto de criação
+  (`parseSceneTitle`, `parseSceneDescription`, `parseRecordLocation`). A leitura tira os espaços das
+  pontas **uma vez**, para `"  Cena  "` e `"Cena"` serem o mesmo título, e recusa o que a regra não
+  admite sem limpar nada do meio: texto longo demais ou com caractere de controle. O título é
+  obrigatório, e a descrição e o local são opcionais (o texto vazio vale). A descrição é de várias
+  linhas e aceita a quebra de linha; os outros dois, de uma linha só, não aceitam nenhum controle.
+- **`scene/episode`** — `EpisodeNumber`, um inteiro positivo com marca. O servidor o guarda como texto
+  (`"1"`), e `parseEpisodeNumber` o converte uma vez: recusa o vazio, o zero, o fracionário, o com zero à
+  esquerda e o de mais de nove algarismos, com `InvalidEpisodeNumber`.
+- **`scene/recordDate`** — `RecordDate`, a data de gravação, que pode não existir. A ausência não é
+  `undefined` nem texto vazio espalhado: é um valor que já sabe se comportar (Null Object).
+  `scheduledRecordDate` guarda um `CalendarDate`, e `unscheduledRecordDate`, a cena sem dia marcado,
+  nunca é anterior a dia nenhum e tem o texto vazio. `parseRecordDate` lê o texto vazio como a cena
+  sem data e qualquer outro texto como `CalendarDate`, ou `InvalidCalendarDate`. Duas datas iguais não
+  são `toEqual`, porque cada uma carrega as suas funções; o teste compara `asText()`.
+- **`text/rule`** — as regras de texto que os campos compartilham: `hasNoControlCharacters`,
+  `hasNoControlExceptNewline` e `isAtMostLength`, que conta caracteres e não unidades de
+  UTF-16 (um emoji vale um).
 - **`scene/position`** — a ordem de uma cena na coluna. `Position` é um inteiro seguro e não negativo
   que só serve para comparar. **Não é índice**: as posições têm espaço entre si (`POSITION_STEP`,
   1024), de modo que soltar uma cena entre duas vizinhas grava uma posição só, o ponto médio. O servidor
@@ -180,14 +206,22 @@ src/domain
 │   └── validation                            # o dado informado não serve
 │       ├── invalidCalendarDateError.ts       # fábrica de InvalidCalendarDate
 │       ├── InvalidCalendarDate.ts            # SFL-VAL-DAT-001: não é uma data de calendário
+│       ├── invalidDescriptionError.ts        # fábrica de InvalidDescription
+│       ├── InvalidDescription.ts             # SFL-VAL-DSC-001: a descrição não serve
 │       ├── invalidEnvironmentError.ts        # fábrica de InvalidEnvironment
 │       ├── InvalidEnvironment.ts             # SFL-VAL-ENV-001: a configuração do ambiente não serve
+│       ├── invalidEpisodeNumberError.ts      # fábrica de InvalidEpisodeNumber
+│       ├── InvalidEpisodeNumber.ts           # SFL-VAL-EPI-001: não é um inteiro positivo
 │       ├── invalidInstantError.ts            # fábrica de InvalidInstant
 │       ├── InvalidInstant.ts                 # SFL-VAL-INS-001: não é um instante
 │       ├── invalidPositionError.ts           # fábrica de InvalidPosition
 │       ├── InvalidPosition.ts                # SFL-VAL-POS-001: não é uma posição
+│       ├── invalidRecordLocationError.ts     # fábrica de InvalidRecordLocation
+│       ├── InvalidRecordLocation.ts          # SFL-VAL-LOC-001: o local não serve
 │       ├── invalidSceneIdError.ts            # fábrica de InvalidSceneId
 │       ├── InvalidSceneId.ts                 # SFL-VAL-SCN-001: não é um id de cena
+│       ├── invalidSceneTitleError.ts         # fábrica de InvalidSceneTitle
+│       ├── InvalidSceneTitle.ts              # SFL-VAL-TTL-001: o título não serve
 │       ├── invalidStepIdError.ts             # fábrica de InvalidStepId
 │       ├── InvalidStepId.ts                  # SFL-VAL-STP-001: não é uma etapa do fluxo
 │       ├── recordDateInPastError.ts          # fábrica de RecordDateInPast
@@ -223,11 +257,28 @@ src/domain
 │   ├── requireThat.ts                        # a regra vira passo: a entrada ou o erro
 │   └── Rule.ts                               # função pura: a entrada atende a regra?
 ├── scene                                     # a cena
+│   ├── description                           # a descrição da cena
+│   │   ├── DESCRIPTION_MAX_LENGTH.ts         # 500: o maior texto da descrição
+│   │   ├── parseSceneDescription.ts          # o único ponto de criação de SceneDescription
+│   │   ├── rule                              # regras da descrição
+│   │   │   └── isSceneDescription.ts         # cabe no limite e só tem a quebra de linha como controle
+│   │   └── SceneDescription.ts               # texto de várias linhas, com marca
+│   ├── episode                               # o episódio da cena
+│   │   ├── EpisodeNumber.ts                  # inteiro positivo, com marca
+│   │   ├── parseEpisodeNumber.ts             # o único ponto de criação: o texto do servidor vira número
+│   │   └── rule                              # regras do episódio
+│   │       └── isPositiveIntegerText.ts      # inteiro positivo em decimal, de até nove algarismos
 │   ├── id                                    # a identidade da cena
 │   │   ├── parseSceneId.ts                   # o único ponto de criação de SceneId
 │   │   ├── rule                              # regras do id
 │   │   │   └── isNonBlankText.ts             # o texto tem ao menos um caractere que não é espaço
 │   │   └── SceneId.ts                        # tipo de marca do id
+│   ├── location                              # o local de gravação da cena
+│   │   ├── parseRecordLocation.ts            # o único ponto de criação de RecordLocation
+│   │   ├── RECORD_LOCATION_MAX_LENGTH.ts     # 80: o maior texto do local
+│   │   ├── RecordLocation.ts                 # texto de uma linha, com marca
+│   │   └── rule                              # regras do local
+│   │       └── isRecordLocation.ts           # cabe no limite e não tem caractere de controle
 │   ├── order                                 # a ordem das cenas na coluna
 │   │   ├── compareScenes.ts                  # posição, depois id como texto
 │   │   └── isBefore.ts                       # uma cena vem antes de outra
@@ -243,6 +294,11 @@ src/domain
 │   │   └── rule                              # regras da posição
 │   │       ├── hasRoomBetween.ts             # cabe um inteiro entre os limites
 │   │       └── isValidPosition.ts            # inteiro seguro e não negativo
+│   ├── recordDate                            # a data de gravação, que pode não existir
+│   │   ├── parseRecordDate.ts                # o texto vazio é a cena sem data
+│   │   ├── RecordDate.ts                     # interface: isBefore e asText
+│   │   ├── scheduledRecordDate.ts            # a cena com dia marcado
+│   │   └── unscheduledRecordDate.ts          # Null Object: a cena sem data
 │   ├── rule                                  # regras da cena
 │   │   ├── DateCheck.ts                      # a data escolhida e o dia de hoje
 │   │   ├── isAllowedMove.ts                  # ficar na mesma etapa ou avançar uma
@@ -252,7 +308,13 @@ src/domain
 │   │   ├── MoveRequest.ts                    # de que etapa a cena sai e para qual vai
 │   │   ├── requireNotInThePast.ts            # a entrada ou RecordDateInPast
 │   │   └── requireValidMove.ts               # o pedido ou InvalidTransition
-│   └── Scene.ts                              # id, step e position; imutável
+│   ├── Scene.ts                              # o que a pessoa vê e edita, e o que ordena; imutável
+│   └── title                                 # o título da cena
+│       ├── parseSceneTitle.ts                # o único ponto de criação de SceneTitle
+│       ├── rule                              # regras do título
+│       │   └── isSceneTitle.ts               # não vazio, no limite e sem caractere de controle
+│       ├── SCENE_TITLE_MAX_LENGTH.ts         # 80: o maior título
+│       └── SceneTitle.ts                     # texto de uma linha, com marca
 ├── step                                      # as etapas do fluxo
 │   ├── canMove.ts                            # pode ir de uma etapa a outra?
 │   ├── nextStepsOf.ts                        # o fluxo como tabela
@@ -261,6 +323,11 @@ src/domain
 │   ├── stepIds.ts                            # as cinco etapas, na ordem
 │   ├── StepId.ts                             # a união fechada 1 | 2 | 3 | 4 | 5
 │   └── stepLabels.ts                         # o nome de cada etapa
+├── text                                      # texto
+│   └── rule                                  # regras que os campos de texto compartilham
+│       ├── hasNoControlCharacters.ts         # sem nenhum caractere de controle
+│       ├── hasNoControlExceptNewline.ts      # sem controle, exceto a quebra de linha
+│       └── isAtMostLength.ts                 # cabe em N caracteres, contados por caractere
 ├── time                                      # tempo
 │   ├── calendarDate                          # o dia do calendário, sem Date
 │   │   ├── CalendarDate.ts                   # AAAA-MM-DD, com marca
@@ -358,7 +425,13 @@ Atualize-a a cada PR que mudar a árvore.
 | `allOf`, `anyOf`, `requireThat` | os três `*.test.ts` de mesmo nome (lista vazia, parada na primeira regra que decide, a entrada ou o erro montado a partir dela) |
 | `makeBrand`, `Brand` | `makeBrand.test.ts` (o mesmo valor em execução, o tipo marcado, e a troca recusada pelo compilador) |
 | `canMove`, `nextStepsOf`, `stepIds`, `stepLabels`, `StepId` | os cinco `*.test.ts` de mesmo nome (a matriz do fluxo, uma entrada por etapa, a etapa 6 recusada no tipo) |
-| As treze fábricas de erro | `invalidEnvironmentError.test.ts`, `invalidTransitionError.test.ts`, `noRoomForPositionError.test.ts`, `invalidCalendarDateError.test.ts`, `recordDateInPastError.test.ts`, `invalidPositionError.test.ts`, `invalidInstantError.test.ts`, `invalidSceneIdError.test.ts`, `invalidStepIdError.test.ts`, `sceneNotFoundError.test.ts`, `networkFailureError.test.ts`, `unexpectedStatusError.test.ts`, `malformedResponseError.test.ts` (categoria, `kind`, código e mensagem; a de `recordDateInPast` presa a `recordDate`; a de `sceneNotFound` e a de `unexpectedStatus` não repetem o id nem o status na mensagem) |
+| `hasNoControlCharacters`, `hasNoControlExceptNewline`, `isAtMostLength` | os três `*.test.ts` de mesmo nome (tabulação, quebra de linha, `\u0000` e `\u007f`; a quebra de linha que só a regra de várias linhas aceita; e o emoji contado como um caractere) |
+| `SCENE_TITLE_MAX_LENGTH`, `isSceneTitle`, `parseSceneTitle` | os três `*.test.ts` de mesmo nome (o limite de 80, o título vazio, só de espaços, longo demais e com controle recusados, as pontas tiradas e o meio intacto, e `"  Cena  "` igual a `"Cena"`) |
+| `DESCRIPTION_MAX_LENGTH`, `isSceneDescription`, `parseSceneDescription` | os três `*.test.ts` de mesmo nome (o limite de 500, a quebra de linha aceita, o vazio como descrição vazia, e a tabulação e o excesso recusados) |
+| `RECORD_LOCATION_MAX_LENGTH`, `isRecordLocation`, `parseRecordLocation` | os três `*.test.ts` de mesmo nome (o limite de 80, o vazio como local vazio, e o excesso e a quebra de linha recusados) |
+| `isPositiveIntegerText`, `parseEpisodeNumber` | os dois `*.test.ts` de mesmo nome (`"1"`, `"10"` e `" 7 "` lidos como número, e o vazio, o zero, o negativo, o fracionário, o com zero à esquerda e o de dez algarismos recusados) |
+| `scheduledRecordDate`, `unscheduledRecordDate`, `parseRecordDate` | os três `*.test.ts` de mesmo nome (a data é anterior ao dia seguinte e não ao mesmo dia nem ao anterior, a cena sem data nunca é anterior a dia nenhum, o texto vazio é a cena sem data, e a data que não existe é recusada) |
+| As dezessete fábricas de erro | `invalidEnvironmentError.test.ts`, `invalidSceneTitleError.test.ts`, `invalidDescriptionError.test.ts`, `invalidEpisodeNumberError.test.ts`, `invalidRecordLocationError.test.ts`, `invalidTransitionError.test.ts`, `noRoomForPositionError.test.ts`, `invalidCalendarDateError.test.ts`, `recordDateInPastError.test.ts`, `invalidPositionError.test.ts`, `invalidInstantError.test.ts`, `invalidSceneIdError.test.ts`, `invalidStepIdError.test.ts`, `sceneNotFoundError.test.ts`, `networkFailureError.test.ts`, `unexpectedStatusError.test.ts`, `malformedResponseError.test.ts` (categoria, `kind`, código e mensagem; a de `recordDateInPast` presa a `recordDate`; a de `sceneNotFound` e a de `unexpectedStatus` não repetem o id nem o status na mensagem) |
 | `isValidPosition`, `parsePosition`, `Position` | os três `*.test.ts` de mesmo nome (bordas dos inteiros seguros, fracionário, negativo, `NaN` e infinito) |
 | `POSITION_STEP`, `hasRoomBetween`, `gapAtSlot`, `positionBetween` | os quatro `*.test.ts` de mesmo nome (todos os encaixes de uma coluna, o ponto médio arredondado para baixo, `NoRoomForPosition` e `InvalidPosition`) |
 | `parseCalendarDate`, `CalendarDate`, `partsOf`, `monthLength`, `longMonths` | os cinco `*.test.ts` de mesmo nome (formato, dia que não existe, ano bissexto, meses de 30 e 31 dias) |
@@ -381,7 +454,7 @@ Peças sem teste próprio, só de tipos, que o compilador confere e que cada pe�
 | `InstantSource`, `Instant` | `sinkLogRecorder.test.ts`, em `tests/infrastructure`, com o fake `instantSourceFake` | são o contrato da porta e a forma do dado; o fake devolve os instantes que o teste escolhe |
 | `ScenePlacementSaver`, `SceneGatewayError`, `IdSource` | `createMoveScene.test.ts`, em `tests/application`, com os fakes `scenePlacementSaverFake` e `idSourceFake` | são o contrato da porta; o caso de uso que a consome prova o que cada falha dela faz e que o `ActionId` chega até ela |
 | `LogRecorder`, `LogField`, `LogLevel` | `logAt.test.ts` e `createMoveScene.test.ts`, com o fake `logRecorderFake` | são o contrato do log e as formas dos dados; o fake guarda os eventos e o teste os compara |
-| `Scene`, `SceneId`, `Column`, `Placement`, `DropTarget`, `MoveRequest`, `DateCheck`, `PositionGap`, `PositionError`, `DateParts` | os testes das peças que os recebem ou devolvem | são formas de dados, sem valor em execução |
+| `Scene`, `SceneId`, `SceneTitle`, `SceneDescription`, `RecordLocation`, `EpisodeNumber`, `RecordDate`, `Column`, `Placement`, `DropTarget`, `MoveRequest`, `DateCheck`, `PositionGap`, `PositionError`, `DateParts` | os testes das peças que os recebem ou devolvem | são formas de dados, sem valor em execução |
 
 ## Evolução
 
@@ -393,6 +466,7 @@ Peças sem teste próprio, só de tipos, que o compilador confere e que cada pe�
 | #4 | Acrescenta a leitura de um valor vindo de fora: `parseSceneId` e `parseStepId` (com `InvalidSceneId` e `InvalidStepId`, `stepById` e `isNonBlankText`) e as operações `mapError` e `fromAbsence` em `result`. |
 | #5 | Acrescenta o momento e quem o diz: `Instant` (texto ISO-8601 em UTC, com `parseInstant`, `InvalidInstant` e as regras de `time/instant/rule`) e a porta `InstantSource`. Acrescenta a ordem de gravidade dos níveis de log (`logLevelRank` e `isAtLeastLevel`), que os destinos usam para o corte. |
 | #6 | Acrescenta o erro de validação `InvalidEnvironment` (`SFL-VAL-ENV-001`), que a leitura do ambiente devolve quando a configuração falta ou não serve. |
+| #7 | A `Scene` passa a ter `title`, `description`, `episode`, `recordDate` e `recordLocation`, cada um com o seu tipo, o único ponto de criação (`parseSceneTitle`, `parseSceneDescription`, `parseEpisodeNumber`, `parseRecordDate`, `parseRecordLocation`) e o seu erro de validação. A data de gravação é um Null Object (`RecordDate`), e as regras de texto compartilhadas ficam em `text/rule`. |
 
 ## Histórico de mudanças internas
 

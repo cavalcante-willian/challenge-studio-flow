@@ -56,7 +56,7 @@ funções de negócio.
 // domain/scene/validation/sceneFieldRules.ts
 export const sceneFieldRules: Record<EditableSceneField, readonly FieldRule[]> = {
   title: [required, maxLength(SCENE_TITLE_MAX_LENGTH), hasNoControlCharacters],
-  description: [maxLength(SCENE_DESCRIPTION_MAX_LENGTH), hasNoControlCharactersExceptNewline],
+  description: [maxLength(DESCRIPTION_MAX_LENGTH), hasNoControlExceptNewline],
   episode: [required, isPositiveInteger],
   recordLocation: [maxLength(RECORD_LOCATION_MAX_LENGTH), hasNoControlCharacters],
 };
@@ -279,7 +279,7 @@ mensagens num lugar só.
 | Campo | Regras | Observação |
 |---|---|---|
 | `title` | obrigatório, até `SCENE_TITLE_MAX_LENGTH`, sem caractere de controle | normalizado (espaços das pontas) na leitura |
-| `description` | opcional, até `SCENE_DESCRIPTION_MAX_LENGTH`, sem caractere de controle exceto quebra de linha | campo de várias linhas |
+| `description` | opcional, até `DESCRIPTION_MAX_LENGTH`, sem caractere de controle exceto quebra de linha | campo de várias linhas |
 | `episode` | obrigatório, inteiro positivo | a API guarda texto; a leitura converte uma vez (`parseEpisodeNumber`) |
 | `recordDate` | opcional; se informada: `AAAA-MM-DD` com dia existente; e **não anterior a hoje, quando alterada** | seção 8; a cena sem data é o Null Object `unscheduledRecordDate` |
 | `recordLocation` | opcional, até `RECORD_LOCATION_MAX_LENGTH`, sem caractere de controle | |
