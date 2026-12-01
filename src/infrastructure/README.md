@@ -52,6 +52,32 @@ domínio inteiro. É também o único lugar onde se captura exceção com `try/c
   na mesma ordem. A resposta só vira `Scene` em `sceneFromJson`, que usa os `parse*` do domínio (via
   `sceneIdFrom`, `stepFrom` e `positionFrom`): campo ausente ou de tipo errado é `MalformedResponse`, e
   campo que o domínio não conhece (`columnId`, `version`) é ignorado.
+- **`log/`** — o destino do log: implementa a porta `LogRecorder` do domínio, que é a única superfície
+  que o resto do código vê, e é o único lugar que conhece o `console`. Cada pasta muda por um motivo.
+  - **`log/contract`** — `LogSink`, o destino de uma linha já pronta: uma operação, `write(level, line)`.
+    O destino só decide se a linha passa e onde ela cai.
+  - **`log/mask`** — o que nunca pode sair, em duas camadas. A primeira é o **nome do campo**:
+    `sensitiveFieldNames` é uma lista fechada (`token`, `password`, `senha`, `secret`, `authorization`,
+    `cookie`, `email`, `apikey`), e `isSensitiveName` a consulta sem diferenciar a caixa nem `-` e `_`;
+    o valor de um campo assim vira `***`, qualquer que seja o tipo. A segunda é uma rede de segurança
+    **por padrão de texto**: `secretPatterns` reconhece `Bearer …`, um JWT e `?token=…` numa URL, e
+    `maskSecretPatterns` os troca por `***`. É uma rede, e não uma garantia: `password=hunter2` solto no
+    texto passa. A defesa principal é o nome do campo e não registrar o valor. Nenhuma expressão tem
+    repetição aninhada, e um teste com texto hostil de 400 mil caracteres confere o tempo (ReDoS).
+  - **`log/line`** — o texto de uma linha: `instante NÍVEL [actionId] evento campo=valor… sessionId=…`.
+    `formatLogLine` só junta as partes. O `actionId` vai entre colchetes, ou `-` quando o evento não
+    tem gesto, e o `sessionId` fecha a linha. `valueTextOf` escreve só valores simples (texto, número,
+    booleano, `null` e `undefined`): um objeto, uma lista ou uma função viram `[omitted]`, porque o
+    objeto inteiro pode trazer o que ninguém previu. `singleLine` troca por `_` a quebra de linha, os
+    caracteres de controle e os separadores Unicode, de modo que um valor com `\n` não forja uma linha
+    que o sistema nunca escreveu (injeção de log).
+  - **`log/sink`** — os destinos. `consoleLogSink(minimum)` escreve só do nível mínimo para cima, no
+    método do `console` de mesmo nome (`consoleWriters`, o **único arquivo do projeto** que usa o
+    `console`): é isso que mantém o console da pessoa sem ruído em produção.
+  - **`log/recorder`** — `sinkLogRecorder`, o `LogRecorder` do projeto: pede o instante à porta
+    `InstantSource`, monta a linha e a entrega a **todos** os destinos. `deliver` isola cada entrega: um
+    destino que lança não derruba o gesto da pessoa nem impede os outros de receber, porque registrar é
+    diagnóstico e a ação vale mais do que o seu registro.
 
 ## Estrutura
 
@@ -102,6 +128,38 @@ src/infrastructure
 │   ├── numberFrom.ts                         # um campo como número, ou MalformedResponse
 │   ├── recordFrom.ts                         # o JSON como objeto, ou MalformedResponse
 │   └── textFrom.ts                           # um campo como texto, ou MalformedResponse
+├── log                                       # o destino do log
+│   ├── contract                              # o que um destino é
+│   │   └── LogSink.ts                        # a única operação: write(level, line)
+│   ├── line                                  # o texto de uma linha
+│   │   ├── actionIdOf.ts                     # o actionId do evento, ou - quando não há gesto
+│   │   ├── fieldText.ts                      # o campo como nome=valor, com o valor mascarado
+│   │   ├── formatLogLine.ts                  # só junta as partes da linha
+│   │   ├── isActionIdField.ts                # o campo é o actionId, mostrado entre colchetes
+│   │   ├── levelLabel.ts                     # o nível em maiúsculas e alinhado
+│   │   ├── LEVEL_WIDTH.ts                    # a largura do nome do nível
+│   │   ├── LogLineParts.ts                   # o que se sabe de um evento ao montar a linha
+│   │   ├── maskedValueOf.ts                  # o valor do campo como vai à linha
+│   │   ├── NO_ACTION_ID.ts                   # o que a linha mostra quando não há gesto
+│   │   ├── OMITTED_VALUE.ts                  # o que fica no lugar de um valor que não é simples
+│   │   ├── plainValueTypes.ts                # os tipos de valor que viram texto
+│   │   ├── singleLine.ts                     # quebra de linha e controle viram _
+│   │   ├── typeNameOf.ts                     # o tipo do valor, com null à parte
+│   │   └── valueTextOf.ts                    # o valor simples como texto, ou [omitted]
+│   ├── mask                                  # o que nunca pode sair
+│   │   ├── isSensitiveName.ts                # o nome de campo é de um dado sensível?
+│   │   ├── MASKED_VALUE.ts                   # o que fica no lugar do valor: ***
+│   │   ├── maskSecretPatterns.ts             # troca as formas conhecidas de segredo no texto
+│   │   ├── secretPatterns.ts                 # Bearer, JWT e credencial na consulta de uma URL
+│   │   ├── SecretPattern.ts                  # uma forma de segredo e o que a substitui
+│   │   └── sensitiveFieldNames.ts            # a lista fechada de nomes sensíveis
+│   ├── recorder                              # o LogRecorder do projeto
+│   │   ├── deliver.ts                        # entrega a um destino sem deixá-lo derrubar o gesto
+│   │   ├── SinkLogRecorderConfig.ts          # a fonte de instante, o sessionId e os destinos
+│   │   └── sinkLogRecorder.ts                # monta a linha e a entrega a todos os destinos
+│   └── sink                                  # os destinos
+│       ├── consoleLogSink.ts                 # escreve no console, do nível mínimo para cima
+│       └── consoleWriters.ts                 # o método do console de cada nível
 ├── README.md                                 # este arquivo
 └── scene                                     # o adaptador de cenas
     ├── httpScenePlacementSaver.ts            # PATCH de step e position em /scenes/{id}
@@ -127,10 +185,19 @@ const moveScene = createMoveScene({ saver, log, ids });
 Um `PATCH /scenes/7` que o servidor responde com 404 chega ao caso de uso como `SceneNotFound`, e um 500
 em HTML como `UnexpectedStatus`, sem exceção e sem o corpo do erro em lugar nenhum.
 
+```ts
+// o registrador do projeto: o instante vem da porta, e o destino é uma tabela da composição
+const log = sinkLogRecorder({ instants, sessionId, sinks: [consoleLogSink('info')] });
+
+logAt(log, 'info', 'scene.moved', logFieldOf('actionId', id), logFieldOf('to', 3));
+// → 2026-11-27T15:25:46.276Z INFO     [20355dae] scene.moved to=3 sessionId=9f1c
+// com o mínimo 'warn', o mesmo evento `info` não chegaria ao console
+```
+
 ## Dependências externas
 
 Nenhuma. A camada usa só o que o navegador e o Node oferecem (`fetch` por parâmetro, `URL`,
-`AbortSignal`, `performance`). Não depende de biblioteca de requisição: o cliente é escrito sobre o
+`AbortSignal`, `performance` e `console`). Não depende de biblioteca de requisição: o cliente é escrito sobre o
 `fetch`, e é a composição que o entrega.
 
 ## Testes
@@ -139,7 +206,9 @@ Vitest, sem dependência nova. Os testes **não** moram aqui: ficam em `tests/in
 espelhando estes pacotes, e rodam no ambiente `node`, onde `Response` e `AbortSignal.timeout` são os de
 verdade. Nada sai pela rede: o `fetch` é trocado por `fetcherFake`, e o cliente, nos testes dos
 adaptadores, por `httpClientFake`; os dois guardam o que receberam. As respostas de teste
-(`jsonResponse` e `htmlResponse`, esta com o começo de uma pilha) ficam em `tests/support/http/`.
+(`jsonResponse` e `htmlResponse`, esta com o começo de uma pilha) ficam em `tests/support/http/`. No
+log, `logSinkFake` guarda as linhas que recebeu e `instantSourceFake` devolve os instantes que o teste
+escolhe; o `console` é espionado com `vi.spyOn`, e nunca escrito de verdade.
 
 ### Executar
 
@@ -165,6 +234,13 @@ Atualize-a a cada PR que mudar a árvore.
 | `scenePlacementToJson`, `sceneIdFrom`, `stepFrom`, `positionFrom` | os quatro `*.test.ts` de mesmo nome (só `step` e `position`, na mesma ordem, e o campo ausente, vazio, fora do fluxo, negativo ou fracionário recusado) |
 | `sceneFromJson` | `sceneFromJson.test.ts` (a cena válida, os campos desconhecidos ignorados, dez corpos inválidos, e que o corpo recebido não vai ao erro) |
 | `httpScenePlacementSaver` | `httpScenePlacementSaver.test.ts` (o `PATCH`, o id codificado na rota, a cena como o servidor a confirmou, o 404 como `SceneNotFound` com o id da cena e a resposta inválida como `MalformedResponse`) |
+| `sensitiveFieldNames`, `isSensitiveName`, `MASKED_VALUE` | os três `*.test.ts` de mesmo nome (a lista fechada, `Authorization` e `api_key` reconhecidos sem diferenciar caixa nem separador, e `tokenCount` e `t` não) |
+| `secretPatterns`, `maskSecretPatterns` | os dois `*.test.ts` de mesmo nome (a consulta de uma URL, `Bearer` e JWT mascarados, o texto inocente intacto, o `password=` solto documentado como o que não pega, e o texto hostil de 400 mil caracteres em menos de 500 ms) |
+| `singleLine`, `typeNameOf`, `plainValueTypes`, `valueTextOf`, `OMITTED_VALUE` | os cinco `*.test.ts` de mesmo nome (a quebra de linha e o separador Unicode viram `_`, o texto forjado fica numa linha só, e um objeto, uma lista, uma função, um erro e um símbolo são retidos) |
+| `maskedValueOf`, `fieldText`, `isActionIdField`, `actionIdOf` | os quatro `*.test.ts` de mesmo nome (o campo sensível vira `***` qualquer que seja o tipo, e o `actionId` ausente vira `-`) |
+| `levelLabel`, `LEVEL_WIDTH`, `NO_ACTION_ID`, `formatLogLine` | os quatro `*.test.ts` de mesmo nome (a linha do exemplo da documentação, sem campos, sem `actionId`, com segredo e com quebra de linha) |
+| `consoleWriters`, `consoleLogSink` | os dois `*.test.ts` de mesmo nome (cada nível no método de mesmo nome e só nele, e o corte por nível mínimo) |
+| `deliver`, `sinkLogRecorder` | os dois `*.test.ts` de mesmo nome (o instante e o `sessionId` acrescentados, a mesma linha em todos os destinos, o segredo mascarado e o destino que lança sem derrubar quem registra) |
 | Estrutura da camada | os testes de `tests/architecture`, entre eles o `sideEffectsOnlyInInfrastructure` |
 
 Peças sem teste próprio, só de tipos, que o compilador confere e que cada peça que as usa exercita:
@@ -173,12 +249,14 @@ Peças sem teste próprio, só de tipos, que o compilador confere e que cada pe�
 |---|---|---|
 | `HttpClient`, `HttpRequest`, `HttpFailure`, `HttpClientConfig`, `Fetcher` | `createHttpClient.test.ts` e `httpScenePlacementSaver.test.ts` | são o contrato e as formas dos dados, sem valor em execução |
 | `Exchange`, `HttpOutcome`, `TransportFailure`, `ScenePlacementPayload` | os testes de quem os recebe ou devolve | são formas de dados |
+| `LogSink`, `SecretPattern`, `LogLineParts`, `SinkLogRecorderConfig` | os testes de quem os recebe ou devolve | são o contrato e as formas dos dados |
 
 ## Evolução
 
 | PR | Mudança no contrato desta camada |
 |---|---|
 | #4 | Nasce a camada: o cliente HTTP (`http/contract` e `http/pipeline`, com os sete passos por etapa), os leitores de JSON (`json`) e o adaptador `httpScenePlacementSaver` de `ScenePlacementSaver`, com a fronteira JSON ⇄ domínio (`scene`). |
+| #5 | Nasce `log`: o `sinkLogRecorder`, que implementa a porta `LogRecorder`, com a máscara por nome de campo e por padrão de texto, a linha única e o destino `consoleLogSink`, que escreve do nível mínimo para cima. O registro passa a ter destino, e o `consoleWriters` é o único arquivo do projeto que usa o `console`. |
 
 ## Histórico de mudanças internas
 

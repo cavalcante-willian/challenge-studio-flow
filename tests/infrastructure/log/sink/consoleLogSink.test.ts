@@ -1,0 +1,37 @@
+// @vitest-environment node
+import { type MockInstance, describe, expect, it, vi } from 'vitest';
+
+import { type LogLevel } from '@/domain/log/LogLevel';
+import { consoleLogSink } from '@/infrastructure/log/sink/consoleLogSink';
+
+type Spies = Record<LogLevel, MockInstance>;
+
+const spyOnWriters = (): Spies => ({
+  info: vi.spyOn(console, 'info').mockImplementation(() => undefined),
+  warn: vi.spyOn(console, 'warn').mockImplementation(() => undefined),
+  error: vi.spyOn(console, 'error').mockImplementation(() => undefined),
+});
+
+const writtenLevels = (spies: Spies): LogLevel[] =>
+  (['info', 'warn', 'error'] as const).filter((level) => spies[level].mock.calls.length > 0);
+
+describe('infrastructure · log · sink · consoleLogSink', () => {
+  it.each<[LogLevel, LogLevel[]]>([
+    ['info', ['info', 'warn', 'error']],
+    ['warn', ['warn', 'error']],
+    ['error', ['error']],
+  ])('com o mínimo %s, escreve só os níveis %j', (minimum, expected) => {
+    const spies = spyOnWriters();
+    const sink = consoleLogSink(minimum);
+    sink.write('info', 'linha info');
+    sink.write('warn', 'linha warn');
+    sink.write('error', 'linha error');
+    expect(writtenLevels(spies)).toEqual(expected);
+  });
+
+  it('escreve a linha como veio, no método do nível dela', () => {
+    const spies = spyOnWriters();
+    consoleLogSink('info').write('warn', '2026-11-27T15:25:46.276Z WARN [-] x sessionId=s');
+    expect(spies.warn).toHaveBeenCalledWith('2026-11-27T15:25:46.276Z WARN [-] x sessionId=s');
+  });
+});
