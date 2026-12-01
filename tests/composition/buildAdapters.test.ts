@@ -8,16 +8,23 @@ import { fetcherFake } from '@tests/fakes/fetcherFake';
 import { aPosition } from '@tests/support/factories/aPosition';
 import { aScene } from '@tests/support/factories/aScene';
 import { aSceneId } from '@tests/support/factories/aSceneId';
+import { aSceneJson } from '@tests/support/factories/aSceneJson';
 import { anActionId } from '@tests/support/factories/anActionId';
 import { jsonResponse } from '@tests/support/http/responses';
 import { outcomeOf } from '@tests/support/outcomeOf';
+import { plainScene } from '@tests/support/plainScene';
 
 const environment = (name: Environment['name']): Environment => ({
   name,
   apiUrl: 'http://api.test/v1',
 });
 
-const confirmed = { id: '7', step: 3, position: 2048 };
+const confirmed = aSceneJson({
+  title: 'Cena',
+  description: '',
+  recordDate: null,
+  recordLocation: '',
+});
 const scene = aScene({ id: aSceneId('7'), step: 3, position: aPosition(2048) });
 
 describe('composition · buildAdapters', () => {
@@ -25,8 +32,12 @@ describe('composition · buildAdapters', () => {
     const fetcher = fetcherFake(() => Promise.resolve(jsonResponse(confirmed)));
     const { saver } = buildAdapters(environment('test'), fetcher);
     const result = await saver.savePlacement(scene, anActionId('g-1'));
-    expect({ outcome: outcomeOf(result), calls: fetcher.calls.map(({ url }) => url) }).toEqual({
-      outcome: { value: scene },
+    const outcome = outcomeOf(result);
+    expect({
+      saved: 'value' in outcome && plainScene(outcome.value),
+      calls: fetcher.calls.map(({ url }) => url),
+    }).toEqual({
+      saved: plainScene(scene),
       calls: ['http://api.test/v1/scenes/7'],
     });
   });
