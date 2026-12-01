@@ -1,0 +1,10 @@
+import { type LogRecorder } from '@/domain/log/LogRecorder';
+import { type IdSource } from '@/domain/ports/IdSource';
+import { type ScenePlacementSaver } from '@/domain/ports/ScenePlacementSaver';
+
+/** Os adaptadores já construídos, que os casos de uso recebem pelas suas portas. */
+export interface Adapters {
+  readonly ids: IdSource;
+  readonly log: LogRecorder;
+  readonly saver: ScenePlacementSaver;
+}
