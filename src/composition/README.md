@@ -1,0 +1,127 @@
+# composition
+
+Raiz de composição: **o único lugar que instancia adaptadores e lê o ambiente**. Importa todas as
+outras camadas e as liga: escolhe, uma vez só, qual adaptador implementa cada porta e entrega os casos
+de uso prontos. Nenhuma regra mora aqui, e nenhum caso de uso lê o ambiente nem decide qual adaptador
+usar. É também a única camada que importa `infrastructure`, e a única que lê `import.meta`; os dois são
+verificados por teste (`dependencyRule` e `sideEffectsOnlyInInfrastructure`).
+
+## Propósito
+
+- **`environment/`** — o ambiente de execução. `readEnvironment` é o **único lugar que lê
+  `import.meta.env`**: confere o modo (`MODE`) e a URL da API (`VITE_API_URL`) e devolve um
+  `Environment`, ou `InvalidEnvironment` (`SFL-VAL-ENV-001`, com o nome da configuração recusada).
+  Falhar cedo é a validação: uma URL ausente não deixa a aplicação subir chamando `undefined`. A fonte
+  chega por parâmetro (`EnvironmentSource`), e o teste passa a que quiser. O modo vira um
+  `EnvironmentName` por uma tabela (`environmentByMode`), e a URL passa por `isApiBaseUrl`, que exige
+  `http` ou `https` e uma URL que o navegador interprete. `viteEnv.d.ts` dá tipo ao `import.meta.env`.
+- **`buildLogSinks`** — os destinos do log por ambiente, por tabela (`sinksByEnvironment`): no
+  desenvolvimento o console recebe `info` e acima, em produção só `warn` e acima, e nos testes nenhum.
+  Mudar de ambiente é mudar a tabela, e um ambiente novo no tipo quebra o build ali.
+- **`buildAdapters`** — constrói os adaptadores do ambiente: o `sinkLogRecorder` (com o relógio do
+  sistema, os destinos do ambiente e um `sessionId` gerado **uma vez**, igual em toda linha da carga da
+  página), o cliente HTTP (com a base da API, o prazo `HTTP_TIMEOUT_MS` de dez segundos, ponto de
+  partida a decidir com a medição, e o `Fetcher`), o `httpScenePlacementSaver` e o `randomIdSource`. O
+  `Fetcher` chega por parâmetro, para o teste trocar a rede. `browserFetcher` é o `fetch` do navegador,
+  chamado por uma função própria, porque o `fetch` chamado como método de outro objeto dá
+  `Illegal invocation`.
+- **`buildUseCases`** — monta os casos de uso com os adaptadores: cada um recebe só as portas de que
+  precisa. O resultado é um `UseCases`, o tipo que a apresentação conhecerá.
+- **`bootstrap`** — a inicialização: lê o ambiente, constrói os adaptadores e monta os casos de uso. Se
+  o ambiente não serve, devolve `InvalidEnvironment` sem construir nada.
+
+## Estrutura
+
+Convenção aplicada em toda a camada: **uma peça por arquivo, com o nome do arquivo**, sem `index.ts` e
+sem `export default`, e nenhum import sobe de pasta.
+
+Saída real de `tree src/composition --noreport`, com um comentário por arquivo. Regenere e cole aqui a
+cada PR que mudar a árvore:
+
+```text
+src/composition
+├── Adapters.ts                               # os adaptadores já construídos
+├── bootstrap.ts                              # lê o ambiente e monta os casos de uso
+├── browserFetcher.ts                         # o fetch do navegador, chamado por uma função própria
+├── buildAdapters.ts                          # registrador, cliente HTTP, gravador de cena e ids
+├── buildLogSinks.ts                          # os destinos do log do ambiente
+├── buildUseCases.ts                          # os adaptadores nas portas dos casos de uso
+├── environment                               # o ambiente de execução
+│   ├── environmentByMode.ts                  # o modo do Vite → o ambiente
+│   ├── EnvironmentName.ts                    # development, production ou test
+│   ├── EnvironmentSource.ts                  # o ambiente como o Vite o entrega
+│   ├── Environment.ts                        # o modo e a base da API, já conferidos
+│   ├── parseApiUrl.ts                        # VITE_API_URL: uma URL http ou https
+│   ├── parseEnvironmentName.ts               # MODE: um ambiente conhecido
+│   ├── readEnvironment.ts                    # o único lugar que lê import.meta.env
+│   ├── rule                                  # as regras da configuração
+│   │   ├── hasHttpScheme.ts                  # começa com http:// ou https://
+│   │   └── isApiBaseUrl.ts                   # uma base de API que o navegador interpreta
+│   └── viteEnv.d.ts                          # o tipo do import.meta.env
+├── HTTP_TIMEOUT_MS.ts                        # o prazo de cada requisição
+└── sinksByEnvironment.ts                     # a tabela de destinos por ambiente
+```
+
+## Exemplo de uso
+
+```ts
+// o ponto de entrada chama `bootstrap` uma vez e passa os casos de uso à interface
+const started = bootstrap();
+
+started.resolve(
+  (useCases) => render(useCases),
+  (error) => showConfigurationError(error.fieldErrors),
+);
+```
+
+## Dependências externas
+
+Nenhuma. Usa o que o navegador oferece (`fetch`, `URL`) e o que o Vite entrega (`import.meta.env`).
+
+## Testes
+
+Vitest, em `tests/composition/`, espelhando esta pasta, no ambiente `node`. Nada sai pela rede (o
+`Fetcher` é um `fetcherFake`, e o `fetch` global é trocado com `vi.stubGlobal`), e o `console` é
+espionado com `vi.spyOn`.
+
+### Executar
+
+```bash
+pnpm vitest run tests/composition tests/architecture
+```
+
+### Cobertura
+
+Ainda não há medição de cobertura por ferramenta. A garantia é por regra: `testsMirrorSource` exige que
+toda peça com valor em execução tenha o teste no mesmo caminho, e a tabela abaixo é o inventário.
+
+| Peça | Teste que a cobre |
+|---|---|
+| `environmentByMode`, `parseEnvironmentName` | os dois `*.test.ts` de mesmo nome (os três modos aceitos, e o desconhecido, o vazio, o número e `constructor` recusados com o campo `MODE`) |
+| `hasHttpScheme`, `isApiBaseUrl`, `parseApiUrl` | os três `*.test.ts` de mesmo nome (`http` e `https` aceitos, e o ausente, o sem esquema, o `ftp` e a URL que o navegador não interpreta recusados com o campo `VITE_API_URL`) |
+| `readEnvironment` | `readEnvironment.test.ts` (o modo e a URL lidos, a URL ausente e o modo desconhecido recusados, e a leitura do `import.meta.env` do teste quando não há fonte) |
+| `sinksByEnvironment`, `buildLogSinks` | os dois `*.test.ts` de mesmo nome (um destino no desenvolvimento e em produção e nenhum nos testes, e o que cada um deixa passar no console) |
+| `HTTP_TIMEOUT_MS`, `browserFetcher` | os dois `*.test.ts` de mesmo nome (o prazo, e a chamada do `fetch` global com a URL e as opções) |
+| `buildAdapters` | `buildAdapters.test.ts` (a gravação na base da API do ambiente, ids que não se repetem, o mesmo `sessionId` em toda linha e o carimbo do relógio do sistema) |
+| `buildUseCases` | `buildUseCases.test.ts` (o `moveScene` montado grava e registra pelas portas recebidas) |
+| `bootstrap` | `bootstrap.test.ts` (os casos de uso com um ambiente válido, o erro sem montar nada com um inválido, e o ambiente do Vite sem fonte) |
+| Estrutura da camada | os testes de `tests/architecture`, entre eles o `sideEffectsOnlyInInfrastructure` |
+
+Peças sem teste próprio, só de tipos, que o compilador confere e que cada peça que as usa exercita:
+
+| Peça sem teste próprio | Coberta junto de | Por quê |
+|---|---|---|
+| `Adapters`, `Environment`, `EnvironmentName`, `EnvironmentSource` | os testes de quem os recebe ou devolve | são formas de dados |
+| `viteEnv.d.ts` | `readEnvironment.test.ts` | é só a declaração do tipo do `import.meta.env` |
+
+## Evolução
+
+| PR | Mudança no contrato desta camada |
+|---|---|
+| #6 | Nasce a camada: `readEnvironment` (o modo e a URL da API, conferidos), `buildLogSinks` por tabela, `buildAdapters` (registrador com `sessionId`, cliente HTTP, gravador de cena e ids), `buildUseCases` e `bootstrap`. Ainda não há `AppRoot` nem a captura global de erros: dependem da apresentação. |
+
+## Histórico de mudanças internas
+
+```bash
+git log --oneline -- src/composition/
+```

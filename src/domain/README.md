@@ -54,7 +54,8 @@ e o cálculo de **onde uma cena solta fica**. Nenhum código de negócio usa `Da
 - **`errors/validation`** — `InvalidCalendarDate` (`SFL-VAL-DAT-001`), `RecordDateInPast`
   (`SFL-VAL-DAT-002`, com a mensagem presa ao campo `recordDate`), `InvalidPosition`
   (`SFL-VAL-POS-001`), `InvalidSceneId` (`SFL-VAL-SCN-001`), `InvalidStepId` (`SFL-VAL-STP-001`) e
-  `InvalidInstant` (`SFL-VAL-INS-001`). Nenhuma mensagem repete o valor recebido. Cada erro tem o tipo e a fábrica
+  `InvalidInstant` (`SFL-VAL-INS-001`) e `InvalidEnvironment` (`SFL-VAL-ENV-001`, com o nome da
+  configuração recusada em `fieldErrors`). Nenhuma mensagem repete o valor recebido. Cada erro tem o tipo e a fábrica
   `<tipo>Error`; o sufixo evita dois arquivos que só diferem na caixa, que não convivem em macOS nem
   em Windows. O código é um literal no formato `SFL-<CATEGORIA>-<ÁREA>-<SEQ>`.
 - **`step`** — o fluxo de uma cena. `StepId` é a união fechada de 1 a 5, e `stepIds` as lista na ordem.
@@ -179,6 +180,8 @@ src/domain
 │   └── validation                            # o dado informado não serve
 │       ├── invalidCalendarDateError.ts       # fábrica de InvalidCalendarDate
 │       ├── InvalidCalendarDate.ts            # SFL-VAL-DAT-001: não é uma data de calendário
+│       ├── invalidEnvironmentError.ts        # fábrica de InvalidEnvironment
+│       ├── InvalidEnvironment.ts             # SFL-VAL-ENV-001: a configuração do ambiente não serve
 │       ├── invalidInstantError.ts            # fábrica de InvalidInstant
 │       ├── InvalidInstant.ts                 # SFL-VAL-INS-001: não é um instante
 │       ├── invalidPositionError.ts           # fábrica de InvalidPosition
@@ -355,7 +358,7 @@ Atualize-a a cada PR que mudar a árvore.
 | `allOf`, `anyOf`, `requireThat` | os três `*.test.ts` de mesmo nome (lista vazia, parada na primeira regra que decide, a entrada ou o erro montado a partir dela) |
 | `makeBrand`, `Brand` | `makeBrand.test.ts` (o mesmo valor em execução, o tipo marcado, e a troca recusada pelo compilador) |
 | `canMove`, `nextStepsOf`, `stepIds`, `stepLabels`, `StepId` | os cinco `*.test.ts` de mesmo nome (a matriz do fluxo, uma entrada por etapa, a etapa 6 recusada no tipo) |
-| As doze fábricas de erro | `invalidTransitionError.test.ts`, `noRoomForPositionError.test.ts`, `invalidCalendarDateError.test.ts`, `recordDateInPastError.test.ts`, `invalidPositionError.test.ts`, `invalidInstantError.test.ts`, `invalidSceneIdError.test.ts`, `invalidStepIdError.test.ts`, `sceneNotFoundError.test.ts`, `networkFailureError.test.ts`, `unexpectedStatusError.test.ts`, `malformedResponseError.test.ts` (categoria, `kind`, código e mensagem; a de `recordDateInPast` presa a `recordDate`; a de `sceneNotFound` e a de `unexpectedStatus` não repetem o id nem o status na mensagem) |
+| As treze fábricas de erro | `invalidEnvironmentError.test.ts`, `invalidTransitionError.test.ts`, `noRoomForPositionError.test.ts`, `invalidCalendarDateError.test.ts`, `recordDateInPastError.test.ts`, `invalidPositionError.test.ts`, `invalidInstantError.test.ts`, `invalidSceneIdError.test.ts`, `invalidStepIdError.test.ts`, `sceneNotFoundError.test.ts`, `networkFailureError.test.ts`, `unexpectedStatusError.test.ts`, `malformedResponseError.test.ts` (categoria, `kind`, código e mensagem; a de `recordDateInPast` presa a `recordDate`; a de `sceneNotFound` e a de `unexpectedStatus` não repetem o id nem o status na mensagem) |
 | `isValidPosition`, `parsePosition`, `Position` | os três `*.test.ts` de mesmo nome (bordas dos inteiros seguros, fracionário, negativo, `NaN` e infinito) |
 | `POSITION_STEP`, `hasRoomBetween`, `gapAtSlot`, `positionBetween` | os quatro `*.test.ts` de mesmo nome (todos os encaixes de uma coluna, o ponto médio arredondado para baixo, `NoRoomForPosition` e `InvalidPosition`) |
 | `parseCalendarDate`, `CalendarDate`, `partsOf`, `monthLength`, `longMonths` | os cinco `*.test.ts` de mesmo nome (formato, dia que não existe, ano bissexto, meses de 30 e 31 dias) |
@@ -389,6 +392,7 @@ Peças sem teste próprio, só de tipos, que o compilador confere e que cada pe�
 | #3 | Acrescenta o vocabulário de log (`log`: `LogRecorder`, `LogField`, `logFieldOf`, `logAt`, `logLevelOf`), o gesto da pessoa (`action`: `ActionId` e `newActionId`) e a porta `IdSource`. `ScenePlacementSaver.savePlacement` passa a receber o `ActionId` do gesto. |
 | #4 | Acrescenta a leitura de um valor vindo de fora: `parseSceneId` e `parseStepId` (com `InvalidSceneId` e `InvalidStepId`, `stepById` e `isNonBlankText`) e as operações `mapError` e `fromAbsence` em `result`. |
 | #5 | Acrescenta o momento e quem o diz: `Instant` (texto ISO-8601 em UTC, com `parseInstant`, `InvalidInstant` e as regras de `time/instant/rule`) e a porta `InstantSource`. Acrescenta a ordem de gravidade dos níveis de log (`logLevelRank` e `isAtLeastLevel`), que os destinos usam para o corte. |
+| #6 | Acrescenta o erro de validação `InvalidEnvironment` (`SFL-VAL-ENV-001`), que a leitura do ambiente devolve quando a configuração falta ou não serve. |
 
 ## Histórico de mudanças internas
 

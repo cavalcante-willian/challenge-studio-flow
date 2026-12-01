@@ -1,0 +1,29 @@
+import { type Adapters } from '@/composition/Adapters';
+import { HTTP_TIMEOUT_MS } from '@/composition/HTTP_TIMEOUT_MS';
+import { buildLogSinks } from '@/composition/buildLogSinks';
+import { type Environment } from '@/composition/environment/Environment';
+import { type Fetcher } from '@/infrastructure/http/contract/Fetcher';
+import { createHttpClient } from '@/infrastructure/http/pipeline/createHttpClient';
+import { randomIdSource } from '@/infrastructure/id/randomIdSource';
+import { sinkLogRecorder } from '@/infrastructure/log/recorder/sinkLogRecorder';
+import { httpScenePlacementSaver } from '@/infrastructure/scene/httpScenePlacementSaver';
+import { systemInstantSource } from '@/infrastructure/time/systemInstantSource';
+
+/**
+ * Constrói os adaptadores do ambiente. O `sessionId` é gerado aqui, uma vez, e acompanha toda
+ * linha de log da carga da página. O `fetcher` chega por parâmetro para o teste trocar a rede.
+ */
+export const buildAdapters = (environment: Environment, fetcher: Fetcher): Adapters => {
+  const log = sinkLogRecorder({
+    instants: systemInstantSource,
+    sessionId: randomIdSource.next(),
+    sinks: buildLogSinks(environment.name),
+  });
+  const http = createHttpClient({
+    baseUrl: environment.apiUrl,
+    timeoutMs: HTTP_TIMEOUT_MS,
+    fetcher,
+    log,
+  });
+  return { ids: randomIdSource, log, saver: httpScenePlacementSaver(http) };
+};

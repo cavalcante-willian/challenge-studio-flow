@@ -79,6 +79,13 @@ domínio inteiro. É também o único lugar onde se captura exceção com `try/c
     destino que lança não derruba o gesto da pessoa nem impede os outros de receber, porque registrar é
     diagnóstico e a ação vale mais do que o seu registro.
 
+- **`id/`** — `randomIdSource`, o `IdSource` do navegador: um UUID v4 novo a cada chamada, com
+  `crypto.randomUUID`.
+- **`time/`** — `systemInstantSource`, o `InstantSource` do projeto e o **único código que usa `Date`**:
+  lê o relógio de parede e o devolve em UTC. Serve para carimbar eventos, e nunca para medir duração,
+  que é do relógio monotônico do cliente HTTP. `instantOrThrow` marca o texto como `Instant` e lança se
+  o relógio estiver acima do ano 275760, que `toISOString` escreve num formato que o `Instant` não aceita.
+
 ## Estrutura
 
 Convenção aplicada em toda a camada: **uma peça por arquivo, com o nome do arquivo**, e uma subpasta por
@@ -123,6 +130,8 @@ src/infrastructure
 │           ├── send.ts                       # o único passo que toca a rede
 │           ├── toTransportFailure.ts         # o que o fetch lançou, como falha de domínio
 │           └── TransportFailure.ts           # a falha e o tipo dela para o log
+├── id                                        # o gerador de identificadores
+│   └── randomIdSource.ts                     # IdSource com crypto.randomUUID
 ├── json                                      # leitores de campo do JSON
 │   ├── isRecord.ts                           # o valor é um objeto simples
 │   ├── numberFrom.ts                         # um campo como número, ou MalformedResponse
@@ -161,14 +170,17 @@ src/infrastructure
 │       ├── consoleLogSink.ts                 # escreve no console, do nível mínimo para cima
 │       └── consoleWriters.ts                 # o método do console de cada nível
 ├── README.md                                 # este arquivo
-└── scene                                     # o adaptador de cenas
-    ├── httpScenePlacementSaver.ts            # PATCH de step e position em /scenes/{id}
-    ├── positionFrom.ts                       # o campo position como Position
-    ├── sceneFromJson.ts                      # a borda de entrada: unknown → Scene validada
-    ├── sceneIdFrom.ts                        # o campo id como SceneId
-    ├── ScenePlacementPayload.ts              # o corpo do PATCH: step e position
-    ├── scenePlacementToJson.ts               # a borda de saída: Scene → corpo
-    └── stepFrom.ts                           # o campo step como StepId
+├── scene                                     # o adaptador de cenas
+│   ├── httpScenePlacementSaver.ts            # PATCH de step e position em /scenes/{id}
+│   ├── positionFrom.ts                       # o campo position como Position
+│   ├── sceneFromJson.ts                      # a borda de entrada: unknown → Scene validada
+│   ├── sceneIdFrom.ts                        # o campo id como SceneId
+│   ├── ScenePlacementPayload.ts              # o corpo do PATCH: step e position
+│   ├── scenePlacementToJson.ts               # a borda de saída: Scene → corpo
+│   └── stepFrom.ts                           # o campo step como StepId
+└── time                                      # o relógio de parede
+    ├── instantOrThrow.ts                     # marca o texto como Instant, ou lança
+    └── systemInstantSource.ts                # InstantSource com o relógio do sistema
 ```
 
 ## Exemplo de uso
@@ -241,6 +253,8 @@ Atualize-a a cada PR que mudar a árvore.
 | `levelLabel`, `LEVEL_WIDTH`, `NO_ACTION_ID`, `formatLogLine` | os quatro `*.test.ts` de mesmo nome (a linha do exemplo da documentação, sem campos, sem `actionId`, com segredo e com quebra de linha) |
 | `consoleWriters`, `consoleLogSink` | os dois `*.test.ts` de mesmo nome (cada nível no método de mesmo nome e só nele, e o corte por nível mínimo) |
 | `deliver`, `sinkLogRecorder` | os dois `*.test.ts` de mesmo nome (o instante e o `sessionId` acrescentados, a mesma linha em todos os destinos, o segredo mascarado e o destino que lança sem derrubar quem registra) |
+| `randomIdSource` | `randomIdSource.test.ts` (um UUID v4, e dois identificadores diferentes) |
+| `instantOrThrow`, `systemInstantSource` | os dois `*.test.ts` de mesmo nome (o instante no formato com milissegundos e `Z`, o relógio acompanhado a cada chamada, e o relógio fora da faixa que lança) |
 | Estrutura da camada | os testes de `tests/architecture`, entre eles o `sideEffectsOnlyInInfrastructure` |
 
 Peças sem teste próprio, só de tipos, que o compilador confere e que cada peça que as usa exercita:
@@ -257,6 +271,7 @@ Peças sem teste próprio, só de tipos, que o compilador confere e que cada pe�
 |---|---|
 | #4 | Nasce a camada: o cliente HTTP (`http/contract` e `http/pipeline`, com os sete passos por etapa), os leitores de JSON (`json`) e o adaptador `httpScenePlacementSaver` de `ScenePlacementSaver`, com a fronteira JSON ⇄ domínio (`scene`). |
 | #5 | Nasce `log`: o `sinkLogRecorder`, que implementa a porta `LogRecorder`, com a máscara por nome de campo e por padrão de texto, a linha única e o destino `consoleLogSink`, que escreve do nível mínimo para cima. O registro passa a ter destino, e o `consoleWriters` é o único arquivo do projeto que usa o `console`. |
+| #6 | Nascem `id` (`randomIdSource`, o `IdSource` com `crypto.randomUUID`) e `time` (`systemInstantSource`, o `InstantSource` e o único código que usa `Date`). |
 
 ## Histórico de mudanças internas
 
