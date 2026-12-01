@@ -53,8 +53,8 @@ e o cálculo de **onde uma cena solta fica**. Nenhum código de negócio usa `Da
   inteiro entre as vizinhas, e a coluna precisa ser renumerada).
 - **`errors/validation`** — `InvalidCalendarDate` (`SFL-VAL-DAT-001`), `RecordDateInPast`
   (`SFL-VAL-DAT-002`, com a mensagem presa ao campo `recordDate`), `InvalidPosition`
-  (`SFL-VAL-POS-001`), `InvalidSceneId` (`SFL-VAL-SCN-001`) e `InvalidStepId` (`SFL-VAL-STP-001`).
-  Nenhuma mensagem repete o valor recebido. Cada erro tem o tipo e a fábrica
+  (`SFL-VAL-POS-001`), `InvalidSceneId` (`SFL-VAL-SCN-001`), `InvalidStepId` (`SFL-VAL-STP-001`) e
+  `InvalidInstant` (`SFL-VAL-INS-001`). Nenhuma mensagem repete o valor recebido. Cada erro tem o tipo e a fábrica
   `<tipo>Error`; o sufixo evita dois arquivos que só diferem na caixa, que não convivem em macOS nem
   em Windows. O código é um literal no formato `SFL-<CATEGORIA>-<ÁREA>-<SEQ>`.
 - **`step`** — o fluxo de uma cena. `StepId` é a união fechada de 1 a 5, e `stepIds` as lista na ordem.
@@ -69,6 +69,17 @@ e o cálculo de **onde uma cena solta fica**. Nenhum código de negócio usa `Da
   como texto. `parseCalendarDate` é o único ponto de criação e confere o formato (`2025-6-5` é
   recusado) e a existência do dia (`2025-02-30` é recusado, `2024-02-29` é aceito). Cada exigência é
   uma regra com nome, e `monthLength` trata só fevereiro como caso à parte.
+- **`time/instant`** — um momento único. `Instant` é o texto ISO-8601 em UTC com milissegundos e o `Z`
+  (`2025-06-05T23:23:13.281Z`), com marca: não depende do fuso de quem olha, e com o formato fixo a
+  ordem alfabética é a cronológica. `parseInstant` é o único ponto de criação e confere o formato
+  (`2025-06-05T23:23:13Z`, sem os milissegundos, é recusado), a existência do dia (reaproveita a regra
+  de `CalendarDate`: `2025-02-30T…` é recusado) e a faixa da hora, do minuto e do segundo (`24:00` é
+  recusado). Cada exigência é uma regra com nome. O domínio não usa `Date`: o texto sai do relógio do
+  sistema, na borda.
+- **`time/ports`** — `InstantSource`, a porta de quem diz que momento é este: uma operação, `now()`. O
+  domínio não lê o relógio, e quem precisa do instante atual o pede a esta porta; no teste, um instante
+  fixo. É uma das duas operações do relógio previstas: a outra, o dia de hoje (`TodaySource`), e o
+  `Clock` que as compõe só nascem com quem as use.
 - **`scene`** — a cena. `Scene` é imutável e guarda o `id`, a `step` e a `position`: mudar a etapa ou a
   posição devolve outra cena. `SceneId` tem marca, e `parseSceneId` é o único ponto de criação: recusa
   o texto vazio ou só de espaços com `InvalidSceneId`. `placeScene` é a única forma de fazê-lo, e só aceita ficar na mesma
@@ -106,7 +117,9 @@ e o cálculo de **onde uma cena solta fica**. Nenhum código de negócio usa `Da
   dados vão em `LogField` nomeados (`logFieldOf`), nunca dentro de uma frase. `logAt` registra no nível
   dado, e `logLevelOf` escreve como tabela o nível de cada categoria de erro: uma recusa de regra é
   `info`, uma cena que sumiu é `warn`, uma falha do servidor é `error`. `LogLevel` tem só os níveis que
-  alguém emite hoje.
+  alguém emite hoje. `logLevelRank` dá a cada nível um número, da menor gravidade para a maior, e
+  `isAtLeastLevel` diz se um nível é tão grave quanto um mínimo: é o que permite a um destino do log
+  deixar passar só o que vale a partir de um nível.
 
 ## Estrutura
 
@@ -166,6 +179,8 @@ src/domain
 │   └── validation                            # o dado informado não serve
 │       ├── invalidCalendarDateError.ts       # fábrica de InvalidCalendarDate
 │       ├── InvalidCalendarDate.ts            # SFL-VAL-DAT-001: não é uma data de calendário
+│       ├── invalidInstantError.ts            # fábrica de InvalidInstant
+│       ├── InvalidInstant.ts                 # SFL-VAL-INS-001: não é um instante
 │       ├── invalidPositionError.ts           # fábrica de InvalidPosition
 │       ├── InvalidPosition.ts                # SFL-VAL-POS-001: não é uma posição
 │       ├── invalidSceneIdError.ts            # fábrica de InvalidSceneId
@@ -177,10 +192,12 @@ src/domain
 │       ├── ValidationErrorShape.ts           # fixa a categoria validation
 │       └── ValidationError.ts                # a união da categoria
 ├── log                                       # o vocabulário de log
+│   ├── isAtLeastLevel.ts                     # o nível é tão grave quanto o mínimo, ou mais
 │   ├── logAt.ts                              # registrar um evento no nível dado
 │   ├── logFieldOf.ts                         # o campo nomeado de um evento
 │   ├── LogField.ts                           # um dado do evento: nome e valor
 │   ├── logLevelOf.ts                         # categoria do erro → nível, como tabela
+│   ├── logLevelRank.ts                       # a gravidade de cada nível, como número
 │   ├── LogLevel.ts                           # info | warn | error
 │   └── LogRecorder.ts                        # a única operação que um adaptador implementa
 ├── ports                                     # contratos que o domínio exige do mundo de fora
@@ -242,22 +259,34 @@ src/domain
 │   ├── StepId.ts                             # a união fechada 1 | 2 | 3 | 4 | 5
 │   └── stepLabels.ts                         # o nome de cada etapa
 ├── time                                      # tempo
-│   └── calendarDate                          # o dia do calendário, sem Date
-│       ├── CalendarDate.ts                   # AAAA-MM-DD, com marca
-│       ├── DateParts.ts                      # ano, mês e dia como números
-│       ├── longMonths.ts                     # os meses de 31 dias
-│       ├── monthLength.ts                    # quantos dias tem o mês naquele ano
-│       ├── parseCalendarDate.ts              # o único ponto de criação de CalendarDate
-│       ├── partsOf.ts                        # separar o texto em ano, mês e dia
-│       └── rule                              # regras da data
-│           ├── divisibleBy.ts                # é múltiplo do divisor
-│           ├── hasCalendarFormat.ts          # tem o formato AAAA-MM-DD
-│           ├── hasDayInMonth.ts              # o dia existe naquele mês e ano
-│           ├── hasMonthInRange.ts            # o mês está entre 1 e 12
-│           ├── isCalendarDate.ts             # tem o formato e é um dia que existe
-│           ├── isExistingCalendarDay.ts      # o dia existe no calendário
-│           ├── isLeapYear.ts                 # o ano é bissexto
-│           └── notDivisibleBy.ts             # não é múltiplo do divisor
+│   ├── calendarDate                          # o dia do calendário, sem Date
+│   │   ├── CalendarDate.ts                   # AAAA-MM-DD, com marca
+│   │   ├── DateParts.ts                      # ano, mês e dia como números
+│   │   ├── longMonths.ts                     # os meses de 31 dias
+│   │   ├── monthLength.ts                    # quantos dias tem o mês naquele ano
+│   │   ├── parseCalendarDate.ts              # o único ponto de criação de CalendarDate
+│   │   ├── partsOf.ts                        # separar o texto em ano, mês e dia
+│   │   └── rule                              # regras da data
+│   │       ├── divisibleBy.ts                # é múltiplo do divisor
+│   │       ├── hasCalendarFormat.ts          # tem o formato AAAA-MM-DD
+│   │       ├── hasDayInMonth.ts              # o dia existe naquele mês e ano
+│   │       ├── hasMonthInRange.ts            # o mês está entre 1 e 12
+│   │       ├── isCalendarDate.ts             # tem o formato e é um dia que existe
+│   │       ├── isExistingCalendarDay.ts      # o dia existe no calendário
+│   │       ├── isLeapYear.ts                 # o ano é bissexto
+│   │       └── notDivisibleBy.ts             # não é múltiplo do divisor
+│   ├── instant                               # um momento único, em texto UTC, sem Date
+│   │   ├── Instant.ts                        # AAAA-MM-DDTHH:mm:ss.sssZ, com marca
+│   │   ├── parseInstant.ts                   # o único ponto de criação de Instant
+│   │   └── rule                              # regras do instante
+│   │       ├── hasExistingInstantDay.ts      # o dia da data existe no calendário
+│   │       ├── hasHourInRange.ts             # a hora vai de 00 a 23
+│   │       ├── hasInstantFormat.ts           # tem o formato AAAA-MM-DDTHH:mm:ss.sssZ
+│   │       ├── hasMinuteInRange.ts           # o minuto vai de 00 a 59
+│   │       ├── hasSecondInRange.ts           # o segundo vai de 00 a 59
+│   │       └── isInstant.ts                  # tem o formato e a data e a hora existem
+│   └── ports                                 # contratos do tempo
+│       └── InstantSource.ts                  # que momento é este: now()
 └── value                                     # tipos de marca
     ├── Brand.ts                              # a marca, só em tempo de compilação
     └── makeBrand.ts                          # o único ponto de asserção que cria um valor
@@ -319,12 +348,14 @@ Atualize-a a cada PR que mudar a árvore.
 | `newActionId`, `ActionId` | `newActionId.test.ts` (usa o identificador da porta, pede um novo a cada gesto, e o tipo recusa um texto solto) |
 | `logFieldOf`, `logAt`, `logLevelOf` | os três `*.test.ts` de mesmo nome (o nome e o valor separados, o nível dado e os campos na ordem, e uma entrada por categoria de erro, sem nenhuma a mais) |
 | `parseSceneId`, `isNonBlankText`, `parseStepId`, `stepById` | os quatro `*.test.ts` de mesmo nome (o texto vazio e só de espaços recusados, as cinco etapas aceitas, e a etapa 0, a 6, a fracionária e `NaN` recusadas) |
+| `logLevelRank`, `isAtLeastLevel` | os dois `*.test.ts` de mesmo nome (os níveis em ordem crescente de gravidade, uma entrada por nível, e todas as combinações de nível e mínimo) |
+| `parseInstant`, `isInstant` e as cinco regras de `time/instant/rule` | os sete `*.test.ts` de mesmo nome (o texto sem milissegundos, sem o `Z` ou com fuso recusado, `2025-02-30` e `2024-02-29`, e a hora 24, o minuto 60 e o segundo 60 recusados) |
 | `mapError`, `fromAbsence` | os dois `*.test.ts` de mesmo nome (o outro lado passa sem chamar a função; `0`, `""` e `false` são valores que existem, e só `undefined` é ausência) |
 | `mapResult`, `chainResult`, `chainResultAsync` | os três `*.test.ts` de mesmo nome (o erro passa sem chamar a transformação nem o próximo passo; a promessa resolve com a falha, e não rejeita) |
 | `allOf`, `anyOf`, `requireThat` | os três `*.test.ts` de mesmo nome (lista vazia, parada na primeira regra que decide, a entrada ou o erro montado a partir dela) |
 | `makeBrand`, `Brand` | `makeBrand.test.ts` (o mesmo valor em execução, o tipo marcado, e a troca recusada pelo compilador) |
 | `canMove`, `nextStepsOf`, `stepIds`, `stepLabels`, `StepId` | os cinco `*.test.ts` de mesmo nome (a matriz do fluxo, uma entrada por etapa, a etapa 6 recusada no tipo) |
-| As onze fábricas de erro | `invalidTransitionError.test.ts`, `noRoomForPositionError.test.ts`, `invalidCalendarDateError.test.ts`, `recordDateInPastError.test.ts`, `invalidPositionError.test.ts`, `invalidSceneIdError.test.ts`, `invalidStepIdError.test.ts`, `sceneNotFoundError.test.ts`, `networkFailureError.test.ts`, `unexpectedStatusError.test.ts`, `malformedResponseError.test.ts` (categoria, `kind`, código e mensagem; a de `recordDateInPast` presa a `recordDate`; a de `sceneNotFound` e a de `unexpectedStatus` não repetem o id nem o status na mensagem) |
+| As doze fábricas de erro | `invalidTransitionError.test.ts`, `noRoomForPositionError.test.ts`, `invalidCalendarDateError.test.ts`, `recordDateInPastError.test.ts`, `invalidPositionError.test.ts`, `invalidInstantError.test.ts`, `invalidSceneIdError.test.ts`, `invalidStepIdError.test.ts`, `sceneNotFoundError.test.ts`, `networkFailureError.test.ts`, `unexpectedStatusError.test.ts`, `malformedResponseError.test.ts` (categoria, `kind`, código e mensagem; a de `recordDateInPast` presa a `recordDate`; a de `sceneNotFound` e a de `unexpectedStatus` não repetem o id nem o status na mensagem) |
 | `isValidPosition`, `parsePosition`, `Position` | os três `*.test.ts` de mesmo nome (bordas dos inteiros seguros, fracionário, negativo, `NaN` e infinito) |
 | `POSITION_STEP`, `hasRoomBetween`, `gapAtSlot`, `positionBetween` | os quatro `*.test.ts` de mesmo nome (todos os encaixes de uma coluna, o ponto médio arredondado para baixo, `NoRoomForPosition` e `InvalidPosition`) |
 | `parseCalendarDate`, `CalendarDate`, `partsOf`, `monthLength`, `longMonths` | os cinco `*.test.ts` de mesmo nome (formato, dia que não existe, ano bissexto, meses de 30 e 31 dias) |
@@ -344,6 +375,7 @@ Peças sem teste próprio, só de tipos, que o compilador confere e que cada pe�
 | `Result`, `Rule` | `success.test.ts`, `failure.test.ts` e `requireThat.test.ts` | são interfaces; o único caminho até elas é `resolve` e a regra aplicada |
 | `DomainErrorShape`, `DomainError`, `ErrorCategory`, as quatro `*ErrorShape` e as quatro uniões de categoria (`RuleViolationError`, `ValidationError`, `NotFoundError`, `IntegrationError`) | os testes das fábricas de erro | só existem como contrato de uma variante, e cada variante os exercita |
 | `InvalidTransition`, `NoRoomForPosition`, `InvalidCalendarDate`, `RecordDateInPast`, `InvalidPosition`, `SceneNotFound`, `NetworkFailure`, `UnexpectedStatus`, `MalformedResponse` | o teste da fábrica de mesmo nome | o tipo é o que a fábrica devolve |
+| `InstantSource`, `Instant` | `sinkLogRecorder.test.ts`, em `tests/infrastructure`, com o fake `instantSourceFake` | são o contrato da porta e a forma do dado; o fake devolve os instantes que o teste escolhe |
 | `ScenePlacementSaver`, `SceneGatewayError`, `IdSource` | `createMoveScene.test.ts`, em `tests/application`, com os fakes `scenePlacementSaverFake` e `idSourceFake` | são o contrato da porta; o caso de uso que a consome prova o que cada falha dela faz e que o `ActionId` chega até ela |
 | `LogRecorder`, `LogField`, `LogLevel` | `logAt.test.ts` e `createMoveScene.test.ts`, com o fake `logRecorderFake` | são o contrato do log e as formas dos dados; o fake guarda os eventos e o teste os compara |
 | `Scene`, `SceneId`, `Column`, `Placement`, `DropTarget`, `MoveRequest`, `DateCheck`, `PositionGap`, `PositionError`, `DateParts` | os testes das peças que os recebem ou devolvem | são formas de dados, sem valor em execução |
@@ -356,6 +388,7 @@ Peças sem teste próprio, só de tipos, que o compilador confere e que cada pe�
 | #2 | Acrescenta as categorias `not-found` e `integration` (`SceneNotFound`, `NetworkFailure`, `UnexpectedStatus` e `MalformedResponse`), `chainResultAsync` em `result` e o pacote `ports`, com `ScenePlacementSaver`, a porta que grava a etapa e a posição de uma cena, e `SceneGatewayError`. |
 | #3 | Acrescenta o vocabulário de log (`log`: `LogRecorder`, `LogField`, `logFieldOf`, `logAt`, `logLevelOf`), o gesto da pessoa (`action`: `ActionId` e `newActionId`) e a porta `IdSource`. `ScenePlacementSaver.savePlacement` passa a receber o `ActionId` do gesto. |
 | #4 | Acrescenta a leitura de um valor vindo de fora: `parseSceneId` e `parseStepId` (com `InvalidSceneId` e `InvalidStepId`, `stepById` e `isNonBlankText`) e as operações `mapError` e `fromAbsence` em `result`. |
+| #5 | Acrescenta o momento e quem o diz: `Instant` (texto ISO-8601 em UTC, com `parseInstant`, `InvalidInstant` e as regras de `time/instant/rule`) e a porta `InstantSource`. Acrescenta a ordem de gravidade dos níveis de log (`logLevelRank` e `isAtLeastLevel`), que os destinos usam para o corte. |
 
 ## Histórico de mudanças internas
 

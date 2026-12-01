@@ -99,7 +99,7 @@ console.log('cena movida', scene, response);
 `actionId` entre colchetes (ou `-` quando a linha não tem uma ação), o evento e os
 campos em `chave=valor`.
 
-**A implementação** (`infrastructure/log/sinkLogRecorder`) é a **única** que
+**A implementação** (`infrastructure/log/recorder/sinkLogRecorder`) é a **única** que
 conhece os destinos: acrescenta o instante (vindo do `Clock`, em UTC) e o
 `sessionId`, **mascara** os campos (seção 4), monta a linha e a entrega a cada
 destino. **Nada de formato ou de destino é código de chamada.**
@@ -259,7 +259,7 @@ como se o dado fosse sensível. Três camadas, da mais forte à mais fraca:
    livre**:
 
    ```ts
-   // infrastructure/log/maskSecretPatterns.ts — só a forma conhecida; o resto passa
+   // infrastructure/log/mask/maskSecretPatterns.ts — só a forma conhecida; o resto passa
    // 'falhou ao chamar https://api.x/scenes?token=abc123&step=1'
    //   → 'falhou ao chamar https://api.x/scenes?token=***&step=1'
    // 'Authorization: Bearer aaa.bbb.ccc'  →  'Authorization: ***'

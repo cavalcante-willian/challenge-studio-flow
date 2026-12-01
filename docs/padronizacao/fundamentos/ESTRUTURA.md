@@ -183,10 +183,14 @@ domain/                                    # TypeScript puro: sem React, sem DOM
 │   │   ├── compareCalendarDates.ts
 │   │   ├── InvalidCalendarDate.ts
 │   │   └── rule/                          # hasCalendarFormat, isExistingCalendarDay, isLeapYear, divisibleBy…
+│   ├── instant/
+│   │   ├── Instant.ts                     # "AAAA-MM-DDTHH:mm:ss.sssZ" (UTC) num tipo de marca
+│   │   ├── parseInstant.ts                # o único ponto de criação
+│   │   └── rule/                          # hasInstantFormat, hasExistingInstantDay, hasHourInRange, hasMinuteInRange, hasSecondInRange, isInstant
 │   └── ports/
 │       ├── InstantSource.ts               # now(): Instant
-│       ├── TodaySource.ts                 # today(): CalendarDate
-│       └── Clock.ts                       # só compõe as duas operações
+│       ├── TodaySource.ts                 # today(): CalendarDate — só nasce com quem a use
+│       └── Clock.ts                       # só compõe as duas operações — idem
 ├── step/                                  # as etapas do fluxo
 │   ├── StepId.ts                          # união literal 1 | 2 | 3 | 4 | 5
 │   ├── stepIds.ts
@@ -242,6 +246,8 @@ domain/                                    # TypeScript puro: sem React, sem DOM
 │   ├── logFieldOf.ts                      # o campo nomeado; o sufixo evita colidir com LogField.ts em macOS e Windows
 │   ├── logAt.ts                           # registra no nível dado; uma função por nível só nasce com quem a use
 │   ├── logLevelOf.ts                      # a categoria do erro → o nível, como tabela
+│   ├── logLevelRank.ts                    # a gravidade de cada nível como número, para um destino cortar a partir de um mínimo
+│   ├── isAtLeastLevel.ts                  # o nível é tão grave quanto o mínimo, ou mais
 │   └── …
 └── ports/                                 # contratos — pasta única enquanto forem poucas
     ├── SceneFetcher.ts                    # papel: buscar as cenas
@@ -318,17 +324,27 @@ infrastructure/                            # implementa as portas de `domain`; c
 │   ├── scenePlacementToJson.ts            # Scene → corpo do PATCH de lugar (a borda de saída)
 │   └── ScenePlacementPayload.ts
 ├── production/                            # httpProductionFetcher, productionFromJson, httpProductionGateway
-├── log/
-│   ├── LogSink.ts                         # para onde o log vai (interno a esta camada)
-│   ├── consoleLogSink.ts                  # ÚNICO arquivo do projeto que usa `console`
-│   ├── memoryBufferSink.ts                # buffer circular das últimas linhas
-│   ├── maskSensitiveFields.ts             # máscara por nome de campo — runtime/OBSERVABILIDADE.md
-│   ├── sensitiveFieldNames.ts
-│   ├── maskSecretPatterns.ts              # rede de segurança por padrão: Bearer, JWT, ?token= — só formas lineares (sem ReDoS)
-│   ├── singleLine.ts                      # quebra de linha e controle viram `_` (injeção de log)
-│   ├── formatLogLine.ts                   # `instante NÍVEL [actionId] evento chave=valor…`
-│   ├── exportDiagnostics.ts               # o arquivo do "Baixar diagnóstico": cabeçalho + linhas já mascaradas
-│   └── sinkLogRecorder.ts                 # implementa LogRecorder: acrescenta instante e sessionId, mascara e entrega a TODOS os sinks
+├── log/                                   # uma subpasta por motivo de mudança — runtime/OBSERVABILIDADE.md
+│   ├── contract/
+│   │   └── LogSink.ts                     # para onde o log vai (interno a esta camada): write(level, line)
+│   ├── mask/                              # o que nunca pode sair
+│   │   ├── sensitiveFieldNames.ts         # a lista fechada de nomes, e isSensitiveName a consulta, sem diferenciar caixa nem - e _
+│   │   ├── maskSecretPatterns.ts          # rede de segurança por padrão: Bearer, JWT, ?token= — só formas lineares (sem ReDoS)
+│   │   └── secretPatterns.ts, SecretPattern.ts, MASKED_VALUE.ts
+│   ├── line/                              # o texto de uma linha
+│   │   ├── formatLogLine.ts               # `instante NÍVEL [actionId] evento chave=valor… sessionId=…`
+│   │   ├── singleLine.ts                  # quebra de linha e controle viram `_` (injeção de log)
+│   │   ├── maskedValueOf.ts               # o valor de um campo como vai à linha: mascarado e numa linha só
+│   │   └── valueTextOf.ts                 # só valor simples vira texto; objeto, lista e função são retidos ([omitted])
+│   ├── sink/                              # os destinos
+│   │   ├── consoleLogSink.ts              # escreve no console, do nível mínimo para cima
+│   │   ├── consoleWriters.ts              # ÚNICO arquivo do projeto que usa `console`
+│   │   └── memoryBufferSink.ts            # buffer circular das últimas linhas
+│   ├── recorder/
+│   │   ├── sinkLogRecorder.ts             # implementa LogRecorder: acrescenta instante e sessionId, mascara e entrega a TODOS os sinks
+│   │   └── deliver.ts                     # um destino que falha não derruba o gesto nem os outros
+│   └── diagnostics/
+│       └── exportDiagnostics.ts           # o arquivo do "Baixar diagnóstico": cabeçalho + linhas já mascaradas
 ├── time/
 │   ├── systemClock.ts                     # ÚNICO uso de `Date` do projeto
 │   ├── todayFromLocalParts.ts             # o "hoje" pelas partes locais — codigo/VALORES.md §6

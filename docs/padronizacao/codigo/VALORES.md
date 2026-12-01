@@ -128,7 +128,7 @@ O projeto distingue **dois** conceitos de tempo que o JavaScript funde num só
 
 ```ts
 // CORRETO — instante: um momento único, sem ambiguidade de fuso
-// domain/time/Instant.ts
+// domain/time/instant/Instant.ts
 export type Instant = Brand<string, 'Instant'>;
 
 // CORRETO — dia do calendário: gravar "no dia 15" é um dia, não um instante; não tem fuso
