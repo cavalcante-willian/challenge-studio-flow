@@ -3,44 +3,102 @@ import { describe, expect, it } from 'vitest';
 import { malformedResponseError } from '@/domain/errors/integration/malformedResponseError';
 import { sceneFromJson } from '@/infrastructure/scene/sceneFromJson';
 
+import { aSceneJson } from '@tests/support/factories/aSceneJson';
 import { outcomeOf } from '@tests/support/outcomeOf';
+import { plainScene } from '@tests/support/plainScene';
 
-const VALID = { id: '7', step: 3, position: 2048 };
+const read = (body: unknown): unknown => {
+  const outcome = outcomeOf(sceneFromJson(body));
+  return 'value' in outcome ? { value: plainScene(outcome.value) } : outcome;
+};
+
+const EXPECTED = {
+  id: '7',
+  title: 'A Chegada',
+  description: 'João chega à cidade',
+  step: 3,
+  position: 2048,
+  episode: 1,
+  recordDate: '2025-07-20',
+  recordLocation: 'Estúdio Central',
+};
 
 describe('infrastructure · scene · sceneFromJson', () => {
-  it('lê o corpo válido como uma cena', () => {
-    expect(outcomeOf(sceneFromJson(VALID))).toEqual({ value: VALID });
+  it('lê o corpo válido como uma cena, com o episódio já como número', () => {
+    expect(read(aSceneJson())).toEqual({ value: EXPECTED });
   });
 
   it('ignora os campos que o domínio não conhece, como columnId e version', () => {
-    const body = { ...VALID, columnId: 'column-1', version: 0.98, title: 'A Chegada' };
-    expect(outcomeOf(sceneFromJson(body))).toEqual({ value: VALID });
+    expect(read(aSceneJson({ columnId: 'column-1', version: 0.98, updatedAt: 'x' }))).toEqual({
+      value: EXPECTED,
+    });
   });
 
   it.each([
-    ['sem o id', { step: 3, position: 2048 }],
-    ['sem a etapa', { id: '7', position: 2048 }],
-    ['sem a posição', { id: '7', step: 3 }],
-    ['com o id vazio', { ...VALID, id: '' }],
-    ['com o id numérico', { ...VALID, id: 7 }],
-    ['com a etapa fora do fluxo', { ...VALID, step: 6 }],
-    ['com a etapa em texto', { ...VALID, step: '3' }],
-    ['com a posição negativa', { ...VALID, position: -1 }],
-    ['com a posição fracionária', { ...VALID, position: 1.5 }],
-    ['com a posição nula', { ...VALID, position: null }],
-  ])('devolve MalformedResponse quando o corpo vem %s', (_what, body) => {
-    expect(outcomeOf(sceneFromJson(body))).toEqual({ error: malformedResponseError() });
+    ['sem a descrição', { description: undefined }],
+    ['com a descrição nula', { description: null }],
+  ])('aceita o corpo %s como descrição vazia', (_what, change) => {
+    expect(read(aSceneJson(change))).toEqual({ value: { ...EXPECTED, description: '' } });
   });
 
-  it.each([null, undefined, [], [VALID], 'texto', 3])(
+  it.each([
+    ['sem a data', { recordDate: undefined }],
+    ['com a data nula', { recordDate: null }],
+    ['com a data vazia', { recordDate: '' }],
+  ])('aceita o corpo %s como cena sem data', (_what, change) => {
+    expect(read(aSceneJson(change))).toEqual({ value: { ...EXPECTED, recordDate: '' } });
+  });
+
+  it('aceita o corpo sem o local como local vazio', () => {
+    expect(read(aSceneJson({ recordLocation: undefined }))).toEqual({
+      value: { ...EXPECTED, recordLocation: '' },
+    });
+  });
+
+  it('tira os espaços das pontas do título', () => {
+    expect(read(aSceneJson({ title: '  A Chegada  ' }))).toEqual({ value: EXPECTED });
+  });
+
+  it.each([
+    ['sem o id', { id: undefined }],
+    ['sem a etapa', { step: undefined }],
+    ['sem a posição', { position: undefined }],
+    ['sem o título', { title: undefined }],
+    ['sem o episódio', { episode: undefined }],
+    ['com o id vazio', { id: '' }],
+    ['com o id numérico', { id: 7 }],
+    ['com a etapa fora do fluxo', { step: 6 }],
+    ['com a etapa em texto', { step: '3' }],
+    ['com a posição negativa', { position: -1 }],
+    ['com a posição fracionária', { position: 1.5 }],
+    ['com a posição nula', { position: null }],
+    ['com o título vazio', { title: '   ' }],
+    ['com o título nulo', { title: null }],
+    ['com o título longo demais', { title: 'a'.repeat(81) }],
+    ['com tabulação no título', { title: 'A\tChegada' }],
+    ['com o episódio numérico', { episode: 1 }],
+    ['com o episódio zero', { episode: '0' }],
+    ['com o episódio fracionário', { episode: '1.5' }],
+    ['com a data inexistente', { recordDate: '2025-02-30' }],
+    ['com a data em outro formato', { recordDate: '15/03/2000' }],
+    ['com a data numérica', { recordDate: 20250720 }],
+    ['com a descrição numérica', { description: 5 }],
+    ['com a descrição longa demais', { description: 'a'.repeat(501) }],
+    ['com o local numérico', { recordLocation: 5 }],
+    ['com o local longo demais', { recordLocation: 'a'.repeat(81) }],
+  ])('devolve MalformedResponse quando o corpo vem %s', (_what, change) => {
+    expect(read(aSceneJson(change))).toEqual({ error: malformedResponseError() });
+  });
+
+  it.each([null, undefined, [], [aSceneJson()], 'texto', 3])(
     'devolve MalformedResponse quando o corpo não é um objeto (%j)',
     (body) => {
-      expect(outcomeOf(sceneFromJson(body))).toEqual({ error: malformedResponseError() });
+      expect(read(body)).toEqual({ error: malformedResponseError() });
     },
   );
 
   it('não repete o corpo recebido no erro', () => {
-    const result = outcomeOf(sceneFromJson({ ...VALID, id: '', segredo: 'abc123' }));
-    expect(JSON.stringify(result)).not.toContain('abc123');
+    const result = JSON.stringify(read(aSceneJson({ id: '', segredo: 'abc123' })));
+    expect(result).not.toContain('abc123');
   });
 });

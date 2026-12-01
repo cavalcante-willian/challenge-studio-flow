@@ -12,11 +12,13 @@ import { httpClientFake } from '@tests/fakes/httpClientFake';
 import { aPosition } from '@tests/support/factories/aPosition';
 import { aScene } from '@tests/support/factories/aScene';
 import { aSceneId } from '@tests/support/factories/aSceneId';
+import { aSceneJson } from '@tests/support/factories/aSceneJson';
 import { anActionId } from '@tests/support/factories/anActionId';
 import { outcomeOf } from '@tests/support/outcomeOf';
+import { plainScene } from '@tests/support/plainScene';
 
 const scene = aScene({ id: aSceneId('7'), step: 3, position: aPosition(2048) });
-const CONFIRMED = { id: '7', step: 3, position: 2048 };
+const CONFIRMED = aSceneJson({ title: 'Cena' });
 
 describe('infrastructure · scene · httpScenePlacementSaver', () => {
   it('envia um PATCH em /scenes/{id} só com a etapa e a posição, e o gesto da pessoa', async () => {
@@ -43,8 +45,19 @@ describe('infrastructure · scene · httpScenePlacementSaver', () => {
 
   it('devolve a cena como o servidor a confirmou, já validada', async () => {
     const http = httpClientFake(() => success({ ...CONFIRMED, position: 3000, columnId: 'c-3' }));
-    const result = await httpScenePlacementSaver(http).savePlacement(scene, anActionId());
-    expect(outcomeOf(result)).toEqual({ value: { id: '7', step: 3, position: 3000 } });
+    const outcome = outcomeOf(
+      await httpScenePlacementSaver(http).savePlacement(scene, anActionId()),
+    );
+    expect('value' in outcome && plainScene(outcome.value)).toEqual({
+      id: '7',
+      title: 'Cena',
+      description: 'João chega à cidade',
+      step: 3,
+      position: 3000,
+      episode: 1,
+      recordDate: '2025-07-20',
+      recordLocation: 'Estúdio Central',
+    });
   });
 
   it('diz que um 404 é a cena que não existe mais, com o id da cena enviada', async () => {
@@ -54,7 +67,7 @@ describe('infrastructure · scene · httpScenePlacementSaver', () => {
   });
 
   it('devolve MalformedResponse quando a resposta não é uma cena válida', async () => {
-    const http = httpClientFake(() => success({ id: '7', step: 9, position: 2048 }));
+    const http = httpClientFake(() => success(aSceneJson({ step: 9 })));
     const result = await httpScenePlacementSaver(http).savePlacement(scene, anActionId());
     expect(outcomeOf(result)).toEqual({ error: malformedResponseError() });
   });

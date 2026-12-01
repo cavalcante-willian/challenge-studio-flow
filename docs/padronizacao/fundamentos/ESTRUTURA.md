@@ -202,13 +202,14 @@ domain/                                    # TypeScript puro: sem React, sem DOM
 │   ├── Scene.ts                           # a cena, imutável
 │   ├── placeScene.ts                      # a única forma de mudar a etapa ou a posição de uma cena
 │   ├── id/                                # SceneId, sceneId, InvalidSceneId
-│   ├── title/                             # SceneTitle, parseSceneTitle, InvalidSceneTitle
+│   ├── title/                             # SceneTitle, SCENE_TITLE_MAX_LENGTH, parseSceneTitle, rule/isSceneTitle
+│   ├── description/                       # SceneDescription (várias linhas, opcional), parseSceneDescription
 │   ├── episode/                           # EpisodeNumber, parseEpisodeNumber: texto da API → inteiro positivo
 │   ├── recordDate/
 │   │   ├── RecordDate.ts                  # interface com comportamento — codigo/CONDICIONAIS.md §8
 │   │   ├── scheduledRecordDate.ts
 │   │   └── unscheduledRecordDate.ts       # Null Object: a cena sem data
-│   ├── location/                          # RecordLocation e o Null Object da cena sem local
+│   ├── location/                          # RecordLocation (uma linha, opcional: o vazio vale), parseRecordLocation
 │   ├── position/                          # Position (chave de ordem ≥ 0, com espaçamento), parsePosition
 │   ├── draft/
 │   │   └── NewScene.ts                    # a cena ainda não gravada: sem id e sem posição
@@ -224,6 +225,8 @@ domain/                                    # TypeScript puro: sem React, sem DOM
 │       ├── Placement.ts
 │       ├── placeInSlot.ts                 # o lugar da cena num encaixe da coluna (o vão entre duas vizinhas)
 │       └── slotNextTo.ts                  # o encaixe de uma cena solta sobre outra
+├── text/
+│   └── rule/                              # regras de texto que os campos compartilham: hasNoControlCharacters, hasNoControlExceptNewline, isAtMostLength
 ├── production/
 │   ├── Production.ts
 │   ├── id/                                # ProductionId, productionId
@@ -320,7 +323,9 @@ infrastructure/                            # implementa as portas de `domain`; c
 │   ├── httpScenePlacementSaver.ts         # PATCH de step e position em /scenes/:id
 │   ├── httpSceneGateway.ts                # só compõe os adaptadores acima
 │   ├── sceneFromJson.ts                   # unknown → Scene validada (a borda de entrada)
+│   ├── sceneBoardFrom.ts, sceneDetailsFrom.ts         # o que o quadro precisa e o que a pessoa vê e edita
 │   ├── sceneIdFrom.ts, stepFrom.ts, positionFrom.ts   # cada campo do JSON → o tipo do domínio
+│   ├── titleFrom.ts, descriptionFrom.ts, episodeFrom.ts, recordDateFrom.ts, recordLocationFrom.ts
 │   ├── scenePlacementToJson.ts            # Scene → corpo do PATCH de lugar (a borda de saída)
 │   └── ScenePlacementPayload.ts
 ├── production/                            # httpProductionFetcher, productionFromJson, httpProductionGateway
