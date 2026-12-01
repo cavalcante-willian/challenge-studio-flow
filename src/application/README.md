@@ -36,6 +36,19 @@ caso.
   `error` para uma falha do servidor). O evento nunca leva a mensagem do erro, o corpo da resposta nem
   a cena inteira. Cada evento é uma peça só, `sceneMoved` e `sceneMoveRejected`.
 
+- **`scene/loadScenes`** — carregar uma página de cenas de uma coluna. A consulta (`ScenePageQuery`, do
+  domínio) traz a etapa, a página e o tamanho, e a paginação é do servidor: cada coluna pede a sua
+  página, e a lista nunca é buscada inteira. O caso de uso cria um `ActionId` por busca (pela porta
+  `IdSource`), pede a página à porta `SceneFetcher` e devolve a `ScenePage` (as cenas na ordem da
+  coluna e o total da coluna) como o servidor a entregou, ou a falha (`NetworkFailure`,
+  `UnexpectedStatus` ou `MalformedResponse`). Uma coluna vazia é uma página sem cenas e total zero, e
+  não um erro. O resultado é registrado **quando já é conhecido**, olhando-o sem alterá-lo, e **um
+  evento por busca, e não um por cena**: `scenes.loaded` (`info`), com o gesto, a coluna, quantas
+  cenas vieram e o total, e `scenes.load_failed`, no nível da categoria (uma falha do servidor é
+  `error`), com o gesto, a coluna, o código do erro e a categoria. Nenhum evento leva as cenas, a
+  mensagem do erro nem o corpo da resposta. Cada evento é uma peça só, `scenesLoaded` e
+  `scenesLoadFailed`.
+
 Na raiz, `UseCases` reúne os casos de uso numa só forma: é o que a composição entrega à interface, que
 conhece os tipos e nunca a construção.
 
@@ -55,6 +68,12 @@ cada PR que mudar a árvore:
 src/application
 ├── README.md                                 # este arquivo
 ├── scene                                     # os casos de uso sobre cenas
+│   ├── loadScenes                            # carregar uma página de cenas de uma coluna
+│   │   ├── createLoadScenes.ts               # a fábrica: recebe as portas, devolve a função pronta
+│   │   ├── LoadScenesDeps.ts                 # as portas: buscar, registrar o log e gerar o ActionId
+│   │   ├── LoadScenes.ts                     # o tipo da função do caso de uso
+│   │   ├── scenesLoaded.ts                   # o evento scenes.loaded: a página chegou
+│   │   └── scenesLoadFailed.ts               # o evento scenes.load_failed, no nível da categoria
 │   └── moveScene                             # mover para outra etapa ou reordenar na coluna
 │       ├── createMoveScene.ts                # a fábrica: recebe as portas, devolve a função pronta
 │       ├── MoveSceneCommand.ts               # a cena e o alvo da soltura
@@ -87,6 +106,21 @@ Se a etapa de destino não é a atual nem a seguinte, o mesmo código devolve o 
 (`SFL-REG-STP-001`) sem chamar o servidor. Se o servidor responde 404, devolve o `SceneNotFound`
 (`SFL-NEN-SCN-001`), e a interface sabe que precisa recarregar o quadro.
 
+```ts
+// `fetcher`, `log` e `ids` são adaptadores das portas; cada coluna pede a sua página
+const loadScenes = createLoadScenes({ fetcher, log, ids });
+
+const result = await loadScenes({ step: 2, page, size });
+
+result.resolve(
+  ({ scenes, total }) => showColumn(scenes, total),
+  (error) => showLoadError(error),
+);
+```
+
+A consulta traz `page` e `size` já validados (`parsePageNumber` e `parsePageSize`): um tamanho acima
+do teto é recusado por quem monta a consulta, e nunca chega à busca.
+
 ## Dependências externas
 
 Nenhuma. A camada usa só a linguagem e o `domain`. Não depende de React, do navegador, de `fetch` nem
@@ -117,6 +151,9 @@ Atualize-a a cada PR que mudar a árvore.
 | `createMoveScene` | `createMoveScene.test.ts` (avança para o fim da etapa seguinte, reordena na mesma etapa, devolve a cena como o servidor a confirmou, não altera a recebida; recusa pular e voltar etapa e a posição sem espaço **sem gravar nada**; devolve cada uma das quatro falhas do servidor; cria um `ActionId` por gesto e o entrega à gravação; registra um evento só por gesto, no nível certo, sem alterar o resultado) |
 | `sceneMoved` | `sceneMoved.test.ts` (o evento `scene.moved` em `info`, com o gesto, a cena e as duas etapas, e só esses campos) |
 | `sceneMoveRejected` | `sceneMoveRejected.test.ts` (o nível de cada uma das sete falhas, o código e a categoria, e sem a mensagem do erro nem o que ele guarda além do código) |
+| `createLoadScenes` | `createLoadScenes.test.ts` (devolve a página e o total como o servidor os entregou, passa a consulta inalterada, trata a coluna vazia como página sem cenas, devolve as falhas como vieram, cria um `ActionId` por busca e o entrega ao servidor, e registra um evento só por busca, sem alterar o resultado) |
+| `scenesLoaded` | `scenesLoaded.test.ts` (o evento `scenes.loaded` em `info`, com o gesto, a coluna, a contagem e o total, e nunca as cenas) |
+| `scenesLoadFailed` | `scenesLoadFailed.test.ts` (o nível de cada falha, o código e a categoria, e sem a mensagem do erro) |
 | Estrutura da camada | os testes de `tests/architecture`, que leem esta camada como as demais |
 
 Peças sem teste próprio, só de tipos, que o compilador confere e que o caso de uso exercita:
@@ -124,9 +161,10 @@ Peças sem teste próprio, só de tipos, que o compilador confere e que o caso d
 | Peça sem teste próprio | Coberta junto de | Por quê |
 |---|---|---|
 | `MoveScene`, `MoveSceneCommand`, `MoveSceneDeps`, `MoveSceneError` | `createMoveScene.test.ts` | são formas de dados e o tipo da função, sem valor em execução |
+| `LoadScenes`, `LoadScenesDeps` | `createLoadScenes.test.ts` | são o tipo da função e as portas, sem valor em execução |
 | `UseCases` | `buildUseCases.test.ts`, em `tests/composition` | é a forma do que a composição monta, sem valor em execução |
 
-Os fakes das portas (`scenePlacementSaverFake`, `logRecorderFake` e `idSourceFake`) ficam em
+Os fakes das portas (`scenePlacementSaverFake`, `sceneFetcherFake`, `logRecorderFake` e `idSourceFake`) ficam em
 `tests/fakes/` e guardam o que receberam, para o teste comparar.
 
 ## Evolução
@@ -136,6 +174,7 @@ Os fakes das portas (`scenePlacementSaverFake`, `logRecorderFake` e `idSourceFak
 | #2 | Nasce a camada, com o caso de uso `moveScene`: mover uma cena para outra etapa e reordená-la na coluna são a mesma operação, e ela grava pela porta `ScenePlacementSaver`, do domínio. |
 | #3 | O `moveScene` passa a receber também as portas `LogRecorder` e `IdSource`: cria um `ActionId` por gesto, entrega-o à gravação e registra o resultado quando ele é conhecido, com os eventos `scene.moved` e `scene.move_rejected`. |
 | #6 | Acrescenta `UseCases`, o tipo dos casos de uso já montados (por ora só `moveScene`), que a apresentação receberá pronto e que a composição constrói. |
+| #8 | Acrescenta o caso de uso `loadScenes`: busca uma página de cenas de uma coluna pela porta `SceneFetcher`, devolve a página com o total da coluna e registra um evento por busca (`scenes.loaded` e `scenes.load_failed`). Ainda não está em `UseCases`. |
 
 ## Histórico de mudanças internas
 

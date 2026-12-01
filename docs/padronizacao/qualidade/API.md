@@ -409,7 +409,7 @@ GET /scenes?productionId=1&step=2&_sort=position,id&_order=asc,asc&_page=1&_limi
 
 | Parâmetro | Significado | Regra |
 |---|---|---|
-| `productionId` | a produção do quadro | sempre presente |
+| `productionId` | a produção do quadro | só quando as cenas tiverem o campo: nos dados de partida elas não têm, e filtrar por ele devolveria uma lista vazia |
 | `step` | a coluna | `1` a `5` |
 | `_page` | a página, **base 1** | começa em 1 |
 | `_limit` | tamanho da página | padrão **20**, teto **100**; acima do teto, o cliente recusa antes de enviar |

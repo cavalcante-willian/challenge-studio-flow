@@ -209,6 +209,7 @@ domain/                                    # TypeScript puro: sem React, sem DOM
 │   │   ├── RecordDate.ts                  # interface com comportamento — codigo/CONDICIONAIS.md §8
 │   │   ├── scheduledRecordDate.ts
 │   │   └── unscheduledRecordDate.ts       # Null Object: a cena sem data
+│   ├── page/                              # ScenePageQuery (coluna, página, tamanho) e ScenePage (cenas e total da coluna)
 │   ├── location/                          # RecordLocation (uma linha, opcional: o vazio vale), parseRecordLocation
 │   ├── position/                          # Position (chave de ordem ≥ 0, com espaçamento), parsePosition
 │   ├── draft/
@@ -225,6 +226,9 @@ domain/                                    # TypeScript puro: sem React, sem DOM
 │       ├── Placement.ts
 │       ├── placeInSlot.ts                 # o lugar da cena num encaixe da coluna (o vão entre duas vizinhas)
 │       └── slotNextTo.ts                  # o encaixe de uma cena solta sobre outra
+├── page/                                  # a paginação: PageNumber, PageSize, TotalCount, MAX_PAGE_SIZE, DEFAULT_PAGE_SIZE e os `parse*`
+├── number/
+│   └── rule/                              # isNonNegativeSafeInteger
 ├── text/
 │   └── rule/                              # regras de texto que os campos compartilham: hasNoControlCharacters, hasNoControlExceptNewline, isAtMostLength
 ├── production/
