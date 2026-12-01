@@ -1,5 +1,6 @@
 import { failure } from '@/domain/result/failure';
 import { type HttpFailure } from '@/infrastructure/http/contract/HttpFailure';
+import { type HttpSuccess } from '@/infrastructure/http/contract/HttpSuccess';
 import { type Exchange } from '@/infrastructure/http/pipeline/Exchange';
 import { type HttpOutcome } from '@/infrastructure/http/pipeline/HttpOutcome';
 import { elapsedSince } from '@/infrastructure/http/pipeline/completion/elapsedSince';
@@ -14,5 +15,5 @@ export const onNoResponse = (exchange: Exchange, transport: TransportFailure): H
     transport.failureKind,
     elapsedSince(exchange.startedAt),
   );
-  return Promise.resolve(failure<HttpFailure, unknown>(transport.failure));
+  return Promise.resolve(failure<HttpFailure, HttpSuccess>(transport.failure));
 };
