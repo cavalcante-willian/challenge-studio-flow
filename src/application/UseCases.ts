@@ -1,0 +1,9 @@
+import { type MoveScene } from '@/application/scene/moveScene/MoveScene';
+
+/**
+ * Os casos de uso já montados, que a apresentação recebe prontos. Ela conhece só os tipos: quem os
+ * constrói, com os adaptadores, é a composição.
+ */
+export interface UseCases {
+  readonly moveScene: MoveScene;
+}
