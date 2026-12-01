@@ -1,0 +1,67 @@
+// @vitest-environment node
+import { describe, expect, it, vi } from 'vitest';
+
+import { buildAdapters } from '@/composition/buildAdapters';
+import { type Environment } from '@/composition/environment/Environment';
+
+import { fetcherFake } from '@tests/fakes/fetcherFake';
+import { aPosition } from '@tests/support/factories/aPosition';
+import { aScene } from '@tests/support/factories/aScene';
+import { aSceneId } from '@tests/support/factories/aSceneId';
+import { anActionId } from '@tests/support/factories/anActionId';
+import { jsonResponse } from '@tests/support/http/responses';
+import { outcomeOf } from '@tests/support/outcomeOf';
+
+const environment = (name: Environment['name']): Environment => ({
+  name,
+  apiUrl: 'http://api.test/v1',
+});
+
+const confirmed = { id: '7', step: 3, position: 2048 };
+const scene = aScene({ id: aSceneId('7'), step: 3, position: aPosition(2048) });
+
+describe('composition · buildAdapters', () => {
+  it('grava a cena na base da API do ambiente, com o prazo e sem credenciais', async () => {
+    const fetcher = fetcherFake(() => Promise.resolve(jsonResponse(confirmed)));
+    const { saver } = buildAdapters(environment('test'), fetcher);
+    const result = await saver.savePlacement(scene, anActionId('g-1'));
+    expect({ outcome: outcomeOf(result), calls: fetcher.calls.map(({ url }) => url) }).toEqual({
+      outcome: { value: scene },
+      calls: ['http://api.test/v1/scenes/7'],
+    });
+  });
+
+  it('entrega identificadores que não se repetem', () => {
+    const { ids } = buildAdapters(
+      environment('test'),
+      fetcherFake(() => Promise.reject(new Error())),
+    );
+    expect(ids.next()).not.toBe(ids.next());
+  });
+
+  it('põe o mesmo `sessionId` em toda linha de log da carga', () => {
+    const info = vi.spyOn(console, 'info').mockImplementation(() => undefined);
+    const { log } = buildAdapters(
+      environment('development'),
+      fetcherFake(() => Promise.reject(new Error())),
+    );
+    log.record('info', 'a.b', []);
+    log.record('info', 'c.d', []);
+    const sessions = info.mock.calls.map(([line]) => /sessionId=(\S+)$/.exec(String(line))?.[1]);
+    expect(new Set(sessions).size).toBe(1);
+    expect(sessions[0]).toMatch(/^[0-9a-f-]{36}$/);
+  });
+
+  it('carimba a linha com o relógio do sistema', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-11-27T15:25:46.276Z'));
+    const info = vi.spyOn(console, 'info').mockImplementation(() => undefined);
+    const { log } = buildAdapters(
+      environment('development'),
+      fetcherFake(() => Promise.reject(new Error())),
+    );
+    log.record('info', 'a.b', []);
+    vi.useRealTimers();
+    expect(String(info.mock.calls[0]?.[0])).toMatch(/^2026-11-27T15:25:46\.276Z INFO/);
+  });
+});
