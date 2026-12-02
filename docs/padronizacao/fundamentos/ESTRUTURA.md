@@ -202,6 +202,7 @@ domain/                                    # TypeScript puro: sem React, sem DOM
 │   ├── title/                             # SceneTitle, SCENE_TITLE_MAX_LENGTH, parseSceneTitle, rule/isSceneTitle
 │   ├── description/                       # SceneDescription (várias linhas, opcional), parseSceneDescription
 │   ├── episode/                           # EpisodeNumber, parseEpisodeNumber: texto da API → inteiro positivo
+│   ├── edit/                              # SceneChanges (só os campos editados), editScene, hasChanges, changedFieldNames
 │   ├── stamp/                             # Stamp (Null Object), recordedStamp, unrecordedStamp, parseStamp: `createdAt` e `updatedAt`, do sistema
 │   ├── page/                              # ScenePageQuery (coluna, página, tamanho) e ScenePage (cenas e total da coluna)
 │   ├── location/                          # RecordLocation (uma linha, opcional: o vazio vale), parseRecordLocation
@@ -289,7 +290,7 @@ application/                               # depende só de `domain`
 │   │   ├── createMoveScene.ts
 │   │   ├── sceneMoved.ts                  # evento `scene.moved`
 │   │   └── sceneMoveRejected.ts           # evento `scene.move_rejected`
-│   ├── updateScene/                       # editar título, descrição, data…
+│   ├── updateScene/                       # editar título, descrição, episódio e local; carimba o `updatedAt`
 │   └── createScene/                       # criar uma cena no quadro
 └── production/
     └── loadProductions/
@@ -824,7 +825,7 @@ fixa — aqui, pasta única enquanto forem poucas.
 // Domínio — define o contrato, uma operação por arquivo
 // domain/ports/SceneSaver.ts
 export interface SceneSaver {
-  save(scene: Scene): Promise<Result<Scene, SceneGatewayError>>;
+  saveEdit(edited: Scene, changes: SceneChanges, actionId: ActionId): Promise<Result<Scene, SceneGatewayError>>;
 }
 
 // domain/ports/SceneGateway.ts — só compõe: cada operação mora em seu arquivo
@@ -834,7 +835,7 @@ export interface SceneGateway
 // Infraestrutura — implementa o contrato usando `fetch`
 // infrastructure/scene/httpSceneSaver.ts
 export const httpSceneSaver = (http: HttpClient): SceneSaver => ({
-  save: (scene) => /* PATCH /scenes/:id; converte a resposta em Result */,
+  saveEdit: (edited, changes, actionId) => /* PATCH /scenes/:id só com `changes` e o `updatedAt`; converte a resposta em Result */,
 });
 ```
 
