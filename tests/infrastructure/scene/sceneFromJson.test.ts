@@ -21,6 +21,8 @@ const EXPECTED = {
   episode: 1,
   recordDate: '2025-07-20',
   recordLocation: 'Estúdio Central',
+  createdAt: '',
+  updatedAt: '',
 };
 
 describe('infrastructure · scene · sceneFromJson', () => {
@@ -29,9 +31,39 @@ describe('infrastructure · scene · sceneFromJson', () => {
   });
 
   it('ignora os campos que o domínio não conhece, como columnId e version', () => {
-    expect(read(aSceneJson({ columnId: 'column-1', version: 0.98, updatedAt: 'x' }))).toEqual({
+    expect(read(aSceneJson({ columnId: 'column-1', version: 0.98, extra: 'x' }))).toEqual({
       value: EXPECTED,
     });
+  });
+
+  it('lê os dois carimbos de tempo quando o servidor os guarda', () => {
+    const body = aSceneJson({
+      createdAt: '2026-01-02T03:04:05.006Z',
+      updatedAt: '2026-12-01T10:00:00.000Z',
+    });
+    expect(read(body)).toEqual({
+      value: {
+        ...EXPECTED,
+        createdAt: '2026-01-02T03:04:05.006Z',
+        updatedAt: '2026-12-01T10:00:00.000Z',
+      },
+    });
+  });
+
+  it.each([
+    ['sem os carimbos, como as cenas dos dados de partida', {}],
+    ['com os carimbos nulos', { createdAt: null, updatedAt: null }],
+    ['com os carimbos vazios', { createdAt: '', updatedAt: '' }],
+  ])('lê o corpo %s como cena nunca carimbada, sem inventar uma data', (_what, change) => {
+    expect(read(aSceneJson(change))).toEqual({ value: EXPECTED });
+  });
+
+  it.each([
+    ['com o carimbo de criação que não é um instante', { createdAt: 'ontem' }],
+    ['com o carimbo de atualização numérico', { updatedAt: 1764583200000 }],
+    ['com o carimbo sem os milissegundos', { updatedAt: '2026-12-01T10:00:00Z' }],
+  ])('devolve MalformedResponse quando o corpo vem %s', (_what, change) => {
+    expect(read(aSceneJson(change))).toEqual({ error: malformedResponseError() });
   });
 
   it.each([

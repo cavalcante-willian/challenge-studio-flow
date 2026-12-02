@@ -6,6 +6,7 @@ import { unexpectedStatusError } from '@/domain/errors/integration/unexpectedSta
 import { sceneNotFoundError } from '@/domain/errors/notFound/sceneNotFoundError';
 import { failure } from '@/domain/result/failure';
 import { success } from '@/domain/result/success';
+import { recordedStamp } from '@/domain/scene/stamp/recordedStamp';
 import { httpScenePlacementSaver } from '@/infrastructure/scene/httpScenePlacementSaver';
 
 import { httpClientFake } from '@tests/fakes/httpClientFake';
@@ -14,6 +15,7 @@ import { aScene } from '@tests/support/factories/aScene';
 import { aSceneId } from '@tests/support/factories/aSceneId';
 import { aSceneJson } from '@tests/support/factories/aSceneJson';
 import { anActionId } from '@tests/support/factories/anActionId';
+import { anInstant } from '@tests/support/factories/anInstant';
 import { outcomeOf } from '@tests/support/outcomeOf';
 import { plainScene } from '@tests/support/plainScene';
 
@@ -31,6 +33,21 @@ describe('infrastructure · scene · httpScenePlacementSaver', () => {
         body: { step: 3, position: 2048 },
         actionId: 'g-5',
       },
+    ]);
+  });
+
+  it('envia o carimbo da atualização, e não o de criação', async () => {
+    const stamped = aScene({
+      id: aSceneId('7'),
+      step: 3,
+      position: aPosition(2048),
+      createdAt: recordedStamp(anInstant('2026-01-02T03:04:05.006Z')),
+      updatedAt: recordedStamp(anInstant('2026-12-01T10:00:00.000Z')),
+    });
+    const http = httpClientFake(() => success(CONFIRMED));
+    await httpScenePlacementSaver(http).savePlacement(stamped, anActionId());
+    expect(http.requests.map(({ body }) => body)).toEqual([
+      { step: 3, position: 2048, updatedAt: '2026-12-01T10:00:00.000Z' },
     ]);
   });
 
@@ -57,6 +74,8 @@ describe('infrastructure · scene · httpScenePlacementSaver', () => {
       episode: 1,
       recordDate: '2025-07-20',
       recordLocation: 'Estúdio Central',
+      createdAt: '',
+      updatedAt: '',
     });
   });
 
