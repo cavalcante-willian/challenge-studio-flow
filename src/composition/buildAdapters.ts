@@ -28,6 +28,7 @@ export const buildAdapters = (environment: Environment, fetcher: Fetcher): Adapt
   });
   return {
     ids: randomIdSource,
+    instants: systemInstantSource,
     log,
     fetcher: httpSceneFetcher(http),
     saver: httpScenePlacementSaver(http),

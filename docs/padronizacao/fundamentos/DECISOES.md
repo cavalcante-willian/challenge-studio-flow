@@ -82,7 +82,7 @@ Origem: [`ERROS.md`](../qualidade/ERROS.md), [`VALIDACAO.md`](../qualidade/VALID
 | Validação **declarativa** (`sceneFieldRules` + `validateFields`) e um só formato de erro de campo | `if` por componente; biblioteca de formulários | a regra é dado, testável sem renderizar | Adotada |
 | Resposta da API lida como `unknown` e validada (`*FromJson`) | `as Scene[]` | o formato do servidor não vaza para a tela | Adotada |
 | `noValidate` e mensagens do projeto | balão nativo do navegador | mensagem em português, independente do idioma do navegador | Adotada |
-| Data de gravação recusada **só quando alterada** (`isRecordDateAcceptable`) | recusar sempre | a base de partida tem datas no passado; recusar sempre impediria editar | **Proposta** — aguarda confirmação |
+| **Sem data de gravação editável**: o `recordDate` do código inicial sai, e o seu lugar é dos carimbos `createdAt` e `updatedAt`, do sistema (seção 3) | manter o campo editável, recusando a data no passado só quando alterada (D6) ou sempre | o `recordDate` era a marcação de criação mal construída e deixada aberta à edição: uma data de criação que se escolhe não serve de registro histórico. Sem data a escolher, o B4 (não escolher data no passado) se cumpre por construção, e a regra D6 deixa de existir | Adotada |
 | **O último pedido vence** (`latestOnly`); **uma escrita por vez por cena** (`serialByKey`) | deixar a resposta mais lenta decidir | verificado: a resposta velha sobrescreve a nova | Adotada |
 | Mover e reordenar **otimistas com desfazer**; editar e criar **só após confirmar** | tudo otimista; tudo confirmado | o arrastar precisa seguir a mão; o modal tem estado "Salvando…" | **Proposta** — aguarda confirmação |
 | Estado **confirmado + pendentes** no reducer | restaurar o *snapshot*; `useOptimistic` | verificado: o *snapshot* desfaz o que é independente | Adotada |
@@ -102,6 +102,8 @@ Origem: [`API.md`](../qualidade/API.md).
 | Decidir o erro **pelo status**, sem depender do corpo | ler `response.json()` na falha | verificado: o 400 e o 500 do servidor são HTML, e o 500 vaza caminhos | Adotada |
 | Uma página **por coluna** (`step`, `_page`, `_limit`, `_sort=position,id`) | `GET /scenes` inteiro | o servidor oferece, sem biblioteca; o desempate evita pular itens | Adotada |
 | `credentials: 'omit'`; `X-Request-Id` em toda requisição | herdar o padrão | a ausência de credencial é explícita; o servidor não devolve o identificador, e o cliente não depende disso | Adotada |
+| **Dois carimbos de tempo** por cena, `createdAt` (a criação, gravado uma vez) e `updatedAt` (a última atualização, novo a cada alteração, inclusive mover), **controlados pelo sistema**: nenhum formulário os carrega, e nenhuma operação aceita um valor de fora | deixar a data de criação editável; um carimbo só | uma data de criação que se pode alterar não serve de registro histórico, e o carimbo da edição não pode apagar o da criação. O código inicial só grava `updatedAt`, com `Math.random()` no `version`, e em uma cena de cem | Adotada |
+| Cena **sem carimbo** (os dados de partida não os têm) lê o carimbo ausente como valor nulo, e não como uma data inventada | preencher `createdAt` com a data de hoje ou com a data de gravação | inventar a data de criação seria o registro duvidoso que a decisão acima evita | Adotada |
 | Dados: `position` e `productionId` **entram**; `columnId` e `version` **saem** de `api.json` | manter os campos do código inicial | `columnId` está incorreto em 95 de 100 cenas; `version` não tem significado | **Proposta** — aguarda confirmação |
 | `position` é uma **chave de ordem com espaçamento** (1024, 2048…); soltar uma cena grava o ponto médio entre as vizinhas, e o fim da coluna grava a última mais 1024 | índice denso (0, 1, 2…), que reescreve todas as cenas seguintes | uma escrita por movimento, porque o servidor não tem transação e N escritas deixam a coluna inconsistente se uma falhar; cada coluna é paginada, e as cenas seguintes podem nem estar carregadas | Adotada |
 | **Um único conjunto de dados compartilhado**, sem noção de usuário | `userId` enviado pelo cliente; um arquivo ou servidor por usuário | o enunciado não pede usuários, e um `userId` do cliente não isola nada; separar de verdade exige sessões no servidor | Adotada — ver [limitações](#8-limitações-conhecidas-do-desenho) |
@@ -175,7 +177,6 @@ Cada item tem uma **recomendação**; a confirmação é de quem decide o projet
 | Roteamento | **Atualizar** (≥ 7.18) ou **remover** `react-router-dom`? | Remover: há uma única rota, e todos os avisos de produção estão nele | [`SEGURANCA.md`](../qualidade/SEGURANCA.md#9-cadeia-de-suprimentos) |
 | Fonte | Autohospedar a fonte (`@fontsource-variable/inter`)? | Sim: o código inicial envia IP e `User-Agent` a um terceiro | [`SEGURANCA.md`](../qualidade/SEGURANCA.md#1-sem-telemetria-e-sem-terceiros) |
 | Temas | Dois temas por `prefers-color-scheme`, ou remover o claro? | Dois temas, com os tokens testados | [`INTERFACE.md`](../codigo/INTERFACE.md#5-estilo-tokens-variantes-e-tema) |
-| Data de gravação | Recusar só quando **alterada** (D6)? | Sim | [`VALIDACAO.md`](../qualidade/VALIDACAO.md) |
 | Otimismo | Otimista só para mover e reordenar? | Sim | [`ASSINCRONIA.md`](../runtime/ASSINCRONIA.md) |
 | Console | Produção só com `warn` e acima? | Sim | [`OBSERVABILIDADE.md`](../runtime/OBSERVABILIDADE.md) |
 | Identificador | O cliente gera o id da cena? | Sim (UUID) | [`API.md`](../qualidade/API.md) |
@@ -250,6 +251,7 @@ Limites **aceitos**, declarados para que ninguém os descubra em produção:
 | **Um único conjunto de dados, sem usuários** | todos veem e alteram as mesmas cenas; a última escrita vence | **camada de sessões de verdade**: identidade autenticada, dono gravado na cena e conferido pelo servidor a cada requisição ([`API.md`](../qualidade/API.md#um-conjunto-de-dados-nenhum-usuário--limitação-do-desenho)) |
 | API aberta, sem autenticação nem validação | qualquer cliente cria, altera e apaga | servidor real ([`SEGURANCA.md`](../qualidade/SEGURANCA.md)) |
 | Sem detecção de conflito entre abas ou pessoas | edição simultânea sobrescreve | versão ou `ETag` por cena, num servidor que a confira |
+| **Sem prazo nem agendamento das cenas** | uma cena não carrega um prazo, como numa tarefa agendada: o código inicial não tem o conceito, e ele não faz parte da migração | **melhoria futura**, depois de a migração do código inicial terminar: um campo próprio, distinto da data de gravação e dos carimbos de tempo |
 | Persistência em arquivo, sem transação | uma reinicialização no meio de uma escrita pode deixar o arquivo inconsistente (**não testado**) | banco de dados |
 
 Um `userId` escolhido pelo cliente **não** remove nenhuma delas: só organiza a

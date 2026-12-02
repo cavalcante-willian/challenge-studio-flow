@@ -88,11 +88,22 @@ e o cálculo de **onde uma cena solta fica**. Nenhum código de negócio usa `Da
   `Clock` que as compõe só nascem com quem as use.
 - **`scene`** — a cena. `Scene` é imutável e guarda o que a pessoa vê e edita (`title`, `description`,
   `episode`, `recordDate` e `recordLocation`) e o que o quadro precisa para ordená-la (`id`, `step` e
-  `position`): mudar a etapa ou a posição devolve outra cena. **Não guarda o `columnId`** que o servidor
-  devolve: a coluna é a etapa, e nos dados de partida as duas divergem em 95 das 100 cenas. Nem o
-  `version` e o `updatedAt`, que o código inicial gravava com `Math.random()`. `SceneId` tem marca, e `parseSceneId` é o único ponto de criação: recusa
-  o texto vazio ou só de espaços com `InvalidSceneId`. `placeScene` é a única forma de fazê-lo, e só aceita ficar na mesma
-  etapa (reordenar) ou avançar para a seguinte, devolvendo `InvalidTransition` no resto.
+  `position`) e os dois carimbos de tempo (`createdAt` e `updatedAt`): mudar a etapa ou a posição
+  devolve outra cena. **Não guarda o `columnId`** que o servidor devolve: a coluna é a etapa, e nos
+  dados de partida as duas divergem em 95 das 100 cenas. Nem o `version`, que o código inicial gravava
+  com `Math.random()`. `SceneId` tem marca, e `parseSceneId` é o único ponto de criação: recusa o texto
+  vazio ou só de espaços com `InvalidSceneId`. `placeScene` é a única forma de mudar o lugar de uma
+  cena, e só aceita ficar na mesma etapa (reordenar) ou avançar para a seguinte, devolvendo
+  `InvalidTransition` no resto. Mover é uma atualização: `placeScene` recebe o instante e o grava em
+  `updatedAt`, sem tocar o `createdAt`.
+- **`scene/stamp`** — os carimbos de tempo de uma cena. `createdAt` é o momento da criação, gravado
+  uma vez e nunca alterado; `updatedAt` é o da última atualização, novo a cada alteração. **São do
+  sistema:** nenhum formulário os carrega, e nenhuma operação aceita um valor de fora. Uma data de
+  criação que se pode editar não serve de registro histórico. `Stamp` é um Null Object, como a data de
+  gravação: `recordedStamp` guarda um instante, e `unrecordedStamp` é a cena nunca carimbada, como as
+  dos dados de partida, que não têm os dois campos. Em vez de inventar uma data de criação, o carimbo
+  ausente tem o texto vazio. `parseStamp` lê o texto de fora: o vazio é a cena nunca carimbada, e
+  qualquer outro texto precisa ser um instante (`InvalidInstant`), sem tirar espaços.
 - **`scene/title`, `scene/description`, `scene/location`** — os três textos da cena. Cada um tem o tipo
   com marca (`SceneTitle`, `SceneDescription`, `RecordLocation`), o limite em constante nomeada
   (`SCENE_TITLE_MAX_LENGTH`, 80; `DESCRIPTION_MAX_LENGTH`, 500; `RECORD_LOCATION_MAX_LENGTH`, 80,
@@ -133,8 +144,9 @@ e o cálculo de **onde uma cena solta fica**. Nenhum código de negócio usa `Da
   chama não precisa escolher entre eles com um `if`.
 - **`ports`** — os contratos que o domínio exige do mundo de fora; a infraestrutura os implementa, e a
   dependência aponta sempre para o domínio. Cada operação é um papel em seu arquivo.
-  `ScenePlacementSaver` grava a etapa e a posição de uma cena, e só elas: mover para outra etapa e
-  reordenar na coluna são a mesma escrita. Recebe o `ActionId` do gesto, e o adaptador devolve a cena
+  `ScenePlacementSaver` grava o lugar de uma cena (a etapa e a posição) e o carimbo da atualização, e
+  mais nada: o carimbo de criação nunca é reenviado. Mover para outra etapa e reordenar na coluna são
+  a mesma escrita. Recebe o `ActionId` do gesto, e o adaptador devolve a cena
   como o servidor a confirmou ou uma `SceneGatewayError` (`SceneNotFound` ou um erro de integração), e
   nunca lança. `SceneFetcher` busca **uma página** de cenas de uma coluna: recebe a consulta
   (`ScenePageQuery`) e o `ActionId`, e devolve a página (`ScenePage`) como o servidor a entregou, já na
@@ -325,7 +337,7 @@ src/domain
 │   ├── page                                  # a página de cenas de uma coluna
 │   │   ├── ScenePageQuery.ts                 # a coluna, a página e o tamanho
 │   │   └── ScenePage.ts                      # as cenas da página e o total da coluna
-│   ├── placeScene.ts                         # a única forma de mudar etapa ou posição
+│   ├── placeScene.ts                         # a única forma de mudar etapa ou posição, e carimbar
 │   ├── position                              # a posição na coluna
 │   │   ├── gapAtSlot.ts                      # o vão de um encaixe da coluna
 │   │   ├── parsePosition.ts                  # o único ponto de criação de Position
@@ -351,7 +363,12 @@ src/domain
 │   │   ├── MoveRequest.ts                    # de que etapa a cena sai e para qual vai
 │   │   ├── requireNotInThePast.ts            # a entrada ou RecordDateInPast
 │   │   └── requireValidMove.ts               # o pedido ou InvalidTransition
-│   ├── Scene.ts                              # o que a pessoa vê e edita, e o que ordena; imutável
+│   ├── Scene.ts                              # o que a pessoa vê e edita, o que ordena e os carimbos
+│   ├── stamp                                 # os carimbos de tempo, que são do sistema
+│   │   ├── parseStamp.ts                     # o texto vazio é a cena nunca carimbada
+│   │   ├── recordedStamp.ts                  # o carimbo de um momento que o sistema registrou
+│   │   ├── Stamp.ts                          # interface: asText
+│   │   └── unrecordedStamp.ts                # Null Object: a cena nunca carimbada
 │   └── title                                 # o título da cena
 │       ├── parseSceneTitle.ts                # o único ponto de criação de SceneTitle
 │       ├── rule                              # regras do título
@@ -484,7 +501,8 @@ Atualize-a a cada PR que mudar a árvore.
 | As oito regras de `time/calendarDate/rule` | os oito `*.test.ts` de mesmo nome (`2025-6-5`, `2025-02-30`, `1900-02-29` recusados; `2024-02-29` e `2000-02-29` aceitos) |
 | `compareScenes`, `isBefore` | `compareScenes.test.ts`, `isBefore.test.ts` (posição, desempate pelo id, `"10"` antes de `"2"`) |
 | `isSameStep`, `isImmediateNextStep`, `isAllowedMove`, `requireValidMove` | os quatro `*.test.ts` de mesmo nome (cada etapa; pular, voltar e sair da última recusados) |
-| `placeScene` | `placeScene.test.ts` (avança, reordena, reordena na última etapa, três recusas, a cena recebida não muda) |
+| `placeScene` | `placeScene.test.ts` (avança, reordena, reordena na última etapa, três recusas, a cena recebida não muda, e o `updatedAt` carimbado com o instante dado, trocando o anterior e deixando o `createdAt` como estava) |
+| `recordedStamp`, `unrecordedStamp`, `parseStamp` | os três `*.test.ts` de mesmo nome (o instante registrado como texto, o carimbo ausente como texto vazio sem inventar data, o vazio lido como a cena nunca carimbada, e o texto sem milissegundos, com fuso, com dia inexistente ou com espaço nas pontas recusado com `InvalidInstant`) |
 | `isNotInThePast`, `requireNotInThePast` | os dois `*.test.ts` de mesmo nome (hoje, futura, passada, viradas de mês e de ano) |
 | `othersInColumn`, `placeInSlot`, `isMovingDownWithin`, `slotNextTo` | os quatro `*.test.ts` de mesmo nome (cada encaixe, coluna vazia, subir, descer, vir de outra coluna) |
 | `columnDropTarget`, `sceneDropTarget` | os dois `*.test.ts` de mesmo nome (a posição final de cada caso, e `NoRoomForPosition` com as vizinhas coladas) |
@@ -516,6 +534,7 @@ Peças sem teste próprio, só de tipos, que o compilador confere e que cada pe�
 | #7 | A `Scene` passa a ter `title`, `description`, `episode`, `recordDate` e `recordLocation`, cada um com o seu tipo, o único ponto de criação (`parseSceneTitle`, `parseSceneDescription`, `parseEpisodeNumber`, `parseRecordDate`, `parseRecordLocation`) e o seu erro de validação. A data de gravação é um Null Object (`RecordDate`), e as regras de texto compartilhadas ficam em `text/rule`. |
 | #8 | Acrescenta a paginação (`page`: `PageNumber`, `PageSize`, `TotalCount`, o teto e o padrão do tamanho, e os erros `InvalidPageNumber`, `InvalidPageSize` e `InvalidTotalCount`), a consulta e a página de cenas (`scene/page`) e a porta `SceneFetcher`, que busca uma página de uma coluna. |
 | #9 | Acrescenta `collectResults` em `result`, que junta uma lista de resultados num só. |
+| #10 | A `Scene` passa a ter os carimbos `createdAt` e `updatedAt`, do sistema, com `Stamp` (Null Object), `recordedStamp`, `unrecordedStamp` e `parseStamp`. `placeScene` passa a receber o instante e a gravá-lo em `updatedAt`, o que muda a sua assinatura. O `ScenePlacementSaver` passa a gravar também o carimbo da atualização. |
 
 ## Histórico de mudanças internas
 

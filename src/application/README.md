@@ -22,7 +22,8 @@ caso.
   gestos, porque os dois são a mesma escrita: soltar sobre outra etapa e soltar noutro lugar da mesma
   coluna mudam a `step` e a `position` da cena. O pedido (`MoveSceneCommand`) traz a cena e o alvo da
   soltura (`DropTarget`, do domínio), e o alvo sabe calcular o lugar. Os passos, nesta ordem: calcular o
-  lugar, conferir com `placeScene` que o fluxo permite e gravar pela porta `ScenePlacementSaver`. O
+  lugar, conferir com `placeScene` que o fluxo permite, carimbando a atualização com o instante da
+  porta `InstantSource` (mover é atualizar), e gravar pela porta `ScenePlacementSaver`. O
   primeiro que falha encerra a operação, e **nada é gravado depois dele**: uma etapa pulada ou uma
   posição sem espaço nunca chegam ao servidor. A cena devolvida é a que o servidor confirmou, e é só a
   partir dela que o estado da interface deve mudar. `MoveSceneError` é a união das falhas possíveis:
@@ -77,7 +78,7 @@ src/application
 │   └── moveScene                             # mover para outra etapa ou reordenar na coluna
 │       ├── createMoveScene.ts                # a fábrica: recebe as portas, devolve a função pronta
 │       ├── MoveSceneCommand.ts               # a cena e o alvo da soltura
-│       ├── MoveSceneDeps.ts                  # as portas: gravar, registrar o log e gerar o ActionId
+│       ├── MoveSceneDeps.ts                  # as portas: gravar, registrar o log, gerar o ActionId e a hora
 │       ├── MoveSceneError.ts                 # a união das falhas possíveis
 │       ├── MoveScene.ts                      # o tipo da função do caso de uso
 │       ├── sceneMoved.ts                     # o evento scene.moved: o servidor confirmou
@@ -88,8 +89,8 @@ src/application
 ## Exemplo de uso
 
 ```ts
-// `saver`, `log` e `ids` são adaptadores das portas; a composição os escolhe uma vez só
-const moveScene = createMoveScene({ saver, log, ids });
+// `saver`, `log`, `ids` e `instants` são adaptadores das portas; a composição os escolhe uma vez só
+const moveScene = createMoveScene({ saver, log, ids, instants });
 
 const result = await moveScene({
   scene,
@@ -148,7 +149,7 @@ Atualize-a a cada PR que mudar a árvore.
 
 | Peça | Teste que a cobre |
 |---|---|
-| `createMoveScene` | `createMoveScene.test.ts` (avança para o fim da etapa seguinte, reordena na mesma etapa, devolve a cena como o servidor a confirmou, não altera a recebida; recusa pular e voltar etapa e a posição sem espaço **sem gravar nada**; devolve cada uma das quatro falhas do servidor; cria um `ActionId` por gesto e o entrega à gravação; registra um evento só por gesto, no nível certo, sem alterar o resultado) |
+| `createMoveScene` | `createMoveScene.test.ts` (carimba a atualização com o instante da porta e deixa o carimbo de criação, avança para o fim da etapa seguinte, reordena na mesma etapa, devolve a cena como o servidor a confirmou, não altera a recebida; recusa pular e voltar etapa e a posição sem espaço **sem gravar nada**; devolve cada uma das quatro falhas do servidor; cria um `ActionId` por gesto e o entrega à gravação; registra um evento só por gesto, no nível certo, sem alterar o resultado) |
 | `sceneMoved` | `sceneMoved.test.ts` (o evento `scene.moved` em `info`, com o gesto, a cena e as duas etapas, e só esses campos) |
 | `sceneMoveRejected` | `sceneMoveRejected.test.ts` (o nível de cada uma das sete falhas, o código e a categoria, e sem a mensagem do erro nem o que ele guarda além do código) |
 | `createLoadScenes` | `createLoadScenes.test.ts` (devolve a página e o total como o servidor os entregou, passa a consulta inalterada, trata a coluna vazia como página sem cenas, devolve as falhas como vieram, cria um `ActionId` por busca e o entrega ao servidor, e registra um evento só por busca, sem alterar o resultado) |
@@ -176,6 +177,7 @@ Os fakes das portas (`scenePlacementSaverFake`, `sceneFetcherFake`, `logRecorder
 | #6 | Acrescenta `UseCases`, o tipo dos casos de uso já montados (por ora só `moveScene`), que a apresentação receberá pronto e que a composição constrói. |
 | #8 | Acrescenta o caso de uso `loadScenes`: busca uma página de cenas de uma coluna pela porta `SceneFetcher`, devolve a página com o total da coluna e registra um evento por busca (`scenes.loaded` e `scenes.load_failed`). Ainda não está em `UseCases`. |
 | #9 | `UseCases` passa a ter o `loadScenes`, ao lado do `moveScene`: a composição o monta com o `httpSceneFetcher`. |
+| #10 | O `moveScene` passa a receber também a porta `InstantSource`: mover é uma atualização, e a cena gravada leva o instante em `updatedAt`. |
 
 ## Histórico de mudanças internas
 

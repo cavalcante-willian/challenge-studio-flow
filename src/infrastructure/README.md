@@ -60,10 +60,14 @@ domínio inteiro. É também o único lugar onde se captura exceção com `try/c
 - **`scene/`** — o adaptador de cenas e a fronteira entre o JSON e o domínio.
   `httpScenePlacementSaver` implementa `ScenePlacementSaver` com um `PATCH` em `/scenes/{id}` (`PUT`
   substituiria o registro inteiro e apagaria o que o corpo não traz), com o id codificado na rota. O
-  corpo é `ScenePlacementPayload`, só com `step` e `position`, montado por `scenePlacementToJson` sempre
-  na mesma ordem. A resposta só vira `Scene` em `sceneFromJson`, que junta duas leituras: `sceneBoardFrom`
-  (o que o quadro precisa: `id`, `step` e `position`) e `sceneDetailsFrom` (o que a pessoa vê e edita:
-  `title`, `description`, `episode`, `recordDate` e `recordLocation`). Cada campo tem o seu leitor, que
+  corpo é `ScenePlacementPayload`, com `step`, `position` e o carimbo da atualização (`updatedAt`),
+  porque mover também é atualizar, montado por `scenePlacementToJson` sempre na mesma ordem. O
+  carimbo de criação nunca vai: o servidor o guarda, e ele não muda. A resposta só vira `Scene` em
+  `sceneFromJson`, que junta três leituras: `sceneBoardFrom` (o que o quadro precisa: `id`, `step` e
+  `position`), `sceneDetailsFrom` (o que a pessoa vê e edita: `title`, `description`, `episode`,
+  `recordDate` e `recordLocation`) e `sceneStampsFrom` (os carimbos `createdAt` e `updatedAt`, lidos por
+  `stampFrom`: ausente, `null` ou vazio é a cena nunca carimbada, como as dos dados de partida, e um
+  texto que não é um instante é `MalformedResponse`). Cada campo tem o seu leitor, que
   usa o `parse*` do domínio (`sceneIdFrom`, `stepFrom`, `positionFrom`, `titleFrom`, `descriptionFrom`,
   `episodeFrom`, `recordDateFrom` e `recordLocationFrom`). Campo obrigatório ausente ou de tipo errado é
   `MalformedResponse`, e campo que o domínio não conhece (`columnId`, `version`, `updatedAt`) é
@@ -221,9 +225,11 @@ src/infrastructure
 │   ├── sceneIdFrom.ts                        # o campo id como SceneId
 │   ├── scenePageFrom.ts                      # a resposta da listagem: as cenas e o total
 │   ├── scenePageQueryToParams.ts             # a consulta da página, sempre na mesma ordem
-│   ├── ScenePlacementPayload.ts              # o corpo do PATCH: step e position
+│   ├── ScenePlacementPayload.ts              # o corpo do PATCH: step, position e updatedAt
 │   ├── scenePlacementToJson.ts               # a borda de saída: Scene → corpo
 │   ├── scenesFromJson.ts                     # a borda de entrada de uma lista de cenas
+│   ├── sceneStampsFrom.ts                    # os carimbos createdAt e updatedAt
+│   ├── stampFrom.ts                          # um carimbo de tempo: ausente é a cena nunca carimbada
 │   ├── stepFrom.ts                           # o campo step como StepId
 │   ├── titleFrom.ts                          # o campo title como SceneTitle
 │   ├── totalCountFrom.ts                     # o cabeçalho de total como TotalCount
@@ -241,7 +247,7 @@ const http = createHttpClient({ baseUrl, timeoutMs: 5000, fetcher: fetch, log })
 
 // o adaptador é o que o caso de uso recebe, no lugar da porta
 const saver = httpScenePlacementSaver(http);
-const moveScene = createMoveScene({ saver, log, ids });
+const moveScene = createMoveScene({ saver, log, ids, instants });
 ```
 
 Um `PATCH /scenes/7` que o servidor responde com 404 chega ao caso de uso como `SceneNotFound`, e um 500
@@ -300,6 +306,7 @@ Atualize-a a cada PR que mudar a árvore.
 | `isRecord`, `recordFrom`, `textFrom`, `numberFrom` | os quatro `*.test.ts` de mesmo nome (cada tipo aceito, e `null`, lista, texto e número recusados onde não servem) |
 | `ABSENT_VALUES`, `optionalTextFrom` | os dois `*.test.ts` de mesmo nome (`undefined` e `null` lidos como o texto vazio, o texto como veio, e número, booleano, lista e objeto recusados) |
 | `titleFrom`, `descriptionFrom`, `episodeFrom`, `recordDateFrom`, `recordLocationFrom` | os cinco `*.test.ts` de mesmo nome (o valor válido, o campo opcional ausente ou `null` como vazio, o episódio só como texto de inteiro positivo, a cena sem data, e o excesso, o controle e o tipo errado recusados com `MalformedResponse`) |
+| `stampFrom`, `sceneStampsFrom` | os dois `*.test.ts` de mesmo nome (o instante lido como carimbo registrado, o ausente, o `null` e o vazio como a cena nunca carimbada, e o número, a data sem hora e o instante sem milissegundos recusados com `MalformedResponse`) |
 | `sceneBoardFrom`, `sceneDetailsFrom` | os dois `*.test.ts` de mesmo nome (cada um lê só os seus campos, e cada campo inválido é `MalformedResponse`) |
 | `scenePlacementToJson`, `sceneIdFrom`, `stepFrom`, `positionFrom` | os quatro `*.test.ts` de mesmo nome (só `step` e `position`, na mesma ordem, e o campo ausente, vazio, fora do fluxo, negativo ou fracionário recusado) |
 | `sceneFromJson` | `sceneFromJson.test.ts` (a cena válida com o episódio já como número, os campos desconhecidos ignorados, a descrição, a data e o local ausentes ou nulos lidos como vazios, as pontas do título tiradas, vinte e seis corpos inválidos, e que o corpo recebido não vai ao erro) |
@@ -332,6 +339,7 @@ Peças sem teste próprio, só de tipos, que o compilador confere e que cada pe�
 | #6 | Nascem `id` (`randomIdSource`, o `IdSource` com `crypto.randomUUID`) e `time` (`systemInstantSource`, o `InstantSource` e o único código que usa `Date`). |
 | #7 | `sceneFromJson` passa a ler a cena inteira: `title`, `description`, `episode` (texto do servidor, que vira número), `recordDate` e `recordLocation`, com um leitor por campo e a leitura de campo opcional (`optionalTextFrom`). A descrição, a data e o local ausentes valem vazios. |
 | #9 | O cliente HTTP passa a ler: `HttpRequest` ganha o verbo `GET`, a consulta e o corpo `undefined`, e o `onNotFound` devolve qualquer `HttpFailure`. `HttpClient` passa a devolver `HttpSuccess` (o corpo e a leitura de um cabeçalho), o que muda o retorno de `request`. Nasce o `httpSceneFetcher`, que implementa `SceneFetcher` com um `GET` paginado em `/scenes` e lê o total de `X-Total-Count`, e os leitores `arrayFrom` e `countFrom`. |
+| #10 | `sceneFromJson` passa a ler os carimbos `createdAt` e `updatedAt` (`sceneStampsFrom` e `stampFrom`): ausentes valem a cena nunca carimbada. O `PATCH` de lugar passa a levar o `updatedAt`, e nunca o `createdAt`, e o `ScenePlacementPayload` ganha o campo. |
 
 ## Histórico de mudanças internas
 
