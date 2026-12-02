@@ -210,6 +210,7 @@ domain/                                    # TypeScript puro: sem React, sem DOM
 │   │   ├── RecordDate.ts                  # interface com comportamento — codigo/CONDICIONAIS.md §8
 │   │   ├── scheduledRecordDate.ts
 │   │   └── unscheduledRecordDate.ts       # Null Object: a cena sem data
+│   ├── stamp/                             # Stamp (Null Object), recordedStamp, unrecordedStamp, parseStamp: `createdAt` e `updatedAt`, do sistema
 │   ├── page/                              # ScenePageQuery (coluna, página, tamanho) e ScenePage (cenas e total da coluna)
 │   ├── location/                          # RecordLocation (uma linha, opcional: o vazio vale), parseRecordLocation
 │   ├── position/                          # Position (chave de ordem ≥ 0, com espaçamento), parsePosition
@@ -331,6 +332,7 @@ infrastructure/                            # implementa as portas de `domain`; c
 │   ├── sceneFromJson.ts                   # unknown → Scene validada (a borda de entrada)
 │   ├── scenesFromJson.ts, scenePageFrom.ts, totalCountFrom.ts   # a lista de cenas e o total do cabeçalho `X-Total-Count`
 │   ├── scenePageQueryToParams.ts          # a consulta de uma página, sempre na mesma ordem
+│   ├── sceneStampsFrom.ts, stampFrom.ts   # os carimbos `createdAt` e `updatedAt`: ausente é a cena nunca carimbada
 │   ├── sceneBoardFrom.ts, sceneDetailsFrom.ts         # o que o quadro precisa e o que a pessoa vê e edita
 │   ├── sceneIdFrom.ts, stepFrom.ts, positionFrom.ts   # cada campo do JSON → o tipo do domínio
 │   ├── titleFrom.ts, descriptionFrom.ts, episodeFrom.ts, recordDateFrom.ts, recordLocationFrom.ts

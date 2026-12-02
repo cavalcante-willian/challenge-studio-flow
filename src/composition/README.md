@@ -122,6 +122,7 @@ Peças sem teste próprio, só de tipos, que o compilador confere e que cada pe�
 |---|---|
 | #6 | Nasce a camada: `readEnvironment` (o modo e a URL da API, conferidos), `buildLogSinks` por tabela, `buildAdapters` (registrador com `sessionId`, cliente HTTP, gravador de cena e ids), `buildUseCases` e `bootstrap`. Ainda não há `AppRoot` nem a captura global de erros: dependem da apresentação. |
 | #9 | `buildAdapters` passa a entregar o `httpSceneFetcher` (`fetcher`), e `buildUseCases` monta o `loadScenes` com ele, ao lado do `moveScene`. |
+| #10 | `buildAdapters` passa a entregar o `systemInstantSource` (`instants`), e `buildUseCases` o dá ao `moveScene`, que carimba a atualização. |
 
 ## Histórico de mudanças internas
 
