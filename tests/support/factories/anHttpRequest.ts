@@ -8,6 +8,7 @@ import { anActionId } from '@tests/support/factories/anActionId';
 export const anHttpRequest = (overrides: Partial<HttpRequest> = {}): HttpRequest => ({
   method: 'PATCH',
   path: '/scenes/7',
+  query: {},
   body: { step: 3, position: 2048 },
   actionId: anActionId(),
   onNotFound: () => sceneNotFoundError(aSceneId('7')),

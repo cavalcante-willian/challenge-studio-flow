@@ -18,7 +18,7 @@ export const createHttpClient = (config: HttpClientConfig): HttpClient => ({
     const exchange = { log: config.log, request, startedAt: monotonicNow() };
     const sent = await send(
       config.fetcher,
-      buildUrl(config.baseUrl, request.path),
+      buildUrl(config.baseUrl, request.path, request.query),
       requestInit(request, config.timeoutMs),
     );
     return sent.resolve<HttpOutcome>(

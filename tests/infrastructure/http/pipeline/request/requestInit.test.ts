@@ -15,6 +15,11 @@ describe('infrastructure · http · pipeline · request · requestInit', () => {
     expect(init.body).toBe('{"step":3,"position":2048}');
   });
 
+  it('numa leitura, leva o verbo e nenhum corpo', () => {
+    const init = requestInit(anHttpRequest({ method: 'GET', body: undefined }), 5000);
+    expect(init).toMatchObject({ method: 'GET', body: undefined });
+  });
+
   it('não envia credencial', () => {
     expect(requestInit(anHttpRequest(), 5000).credentials).toBe('omit');
   });

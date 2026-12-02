@@ -16,9 +16,10 @@ export const httpScenePlacementSaver = (http: HttpClient): ScenePlacementSaver =
       .request({
         method: 'PATCH',
         path: `/scenes/${encodeURIComponent(scene.id)}`,
+        query: {},
         body: scenePlacementToJson(scene),
         actionId,
         onNotFound: () => sceneNotFoundError(scene.id),
       })
-      .then((result) => chainResult(result, sceneFromJson)),
+      .then((result) => chainResult(result, ({ body }) => sceneFromJson(body))),
 });

@@ -49,8 +49,8 @@ caso.
   mensagem do erro nem o corpo da resposta. Cada evento é uma peça só, `scenesLoaded` e
   `scenesLoadFailed`.
 
-Na raiz, `UseCases` reúne os casos de uso numa só forma: é o que a composição entrega à interface, que
-conhece os tipos e nunca a construção.
+Na raiz, `UseCases` reúne os casos de uso (`loadScenes` e `moveScene`) numa só forma: é o que a
+composição entrega à interface, que conhece os tipos e nunca a construção.
 
 ## Estrutura
 
@@ -175,6 +175,7 @@ Os fakes das portas (`scenePlacementSaverFake`, `sceneFetcherFake`, `logRecorder
 | #3 | O `moveScene` passa a receber também as portas `LogRecorder` e `IdSource`: cria um `ActionId` por gesto, entrega-o à gravação e registra o resultado quando ele é conhecido, com os eventos `scene.moved` e `scene.move_rejected`. |
 | #6 | Acrescenta `UseCases`, o tipo dos casos de uso já montados (por ora só `moveScene`), que a apresentação receberá pronto e que a composição constrói. |
 | #8 | Acrescenta o caso de uso `loadScenes`: busca uma página de cenas de uma coluna pela porta `SceneFetcher`, devolve a página com o total da coluna e registra um evento por busca (`scenes.loaded` e `scenes.load_failed`). Ainda não está em `UseCases`. |
+| #9 | `UseCases` passa a ter o `loadScenes`, ao lado do `moveScene`: a composição o monta com o `httpSceneFetcher`. |
 
 ## Histórico de mudanças internas
 

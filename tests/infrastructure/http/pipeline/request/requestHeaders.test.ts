@@ -16,6 +16,11 @@ describe('infrastructure · http · pipeline · request · requestHeaders', () =
     });
   });
 
+  it('não declara o formato do corpo quando não há corpo, como numa leitura', () => {
+    const headers = requestHeaders(anHttpRequest({ method: 'GET', body: undefined }));
+    expect(headers).toEqual({ Accept: 'application/json', 'X-Request-Id': 'gesto-1' });
+  });
+
   it('não leva credencial nem cabeçalho de autenticação', () => {
     const names = Object.keys(requestHeaders(anHttpRequest())).map((name) => name.toLowerCase());
     expect(names).not.toContain('authorization');

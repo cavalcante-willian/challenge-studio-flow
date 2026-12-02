@@ -9,7 +9,7 @@ import { onResponse } from '@/infrastructure/http/pipeline/onResponse';
 import { logRecorderFake } from '@tests/fakes/logRecorderFake';
 import { aSceneId } from '@tests/support/factories/aSceneId';
 import { anExchange } from '@tests/support/factories/anExchange';
-import { htmlResponse, jsonResponse } from '@tests/support/http/responses';
+import { htmlResponse, jsonResponse, jsonResponseWithHeaders } from '@tests/support/http/responses';
 import { outcomeOf } from '@tests/support/outcomeOf';
 
 const eventsOf = (log: ReturnType<typeof logRecorderFake>): string[] =>
@@ -20,7 +20,8 @@ describe('infrastructure · http · pipeline · onResponse', () => {
     vi.spyOn(performance, 'now').mockReturnValue(123);
     const log = logRecorderFake();
     const result = await onResponse(anExchange(log), jsonResponse({ id: '7', step: 3 }));
-    expect(outcomeOf(result)).toEqual({ value: { id: '7', step: 3 } });
+    const outcome = outcomeOf(result);
+    expect('value' in outcome && outcome.value.body).toEqual({ id: '7', step: 3 });
     expect(log.events).toEqual([
       {
         level: 'info',
@@ -34,6 +35,13 @@ describe('infrastructure · http · pipeline · onResponse', () => {
         },
       },
     ]);
+  });
+
+  it('entrega a leitura dos cabeçalhos junto do corpo', async () => {
+    const log = logRecorderFake();
+    const response = jsonResponseWithHeaders([], { 'X-Total-Count': '12' });
+    const outcome = outcomeOf(await onResponse(anExchange(log), response));
+    expect('value' in outcome && outcome.value.header('X-Total-Count')).toBe('12');
   });
 
   it('classifica o 404 pelo que a rota diz, e registra a conclusão em info', async () => {

@@ -21,12 +21,14 @@ verificados por teste (`dependencyRule` e `sideEffectsOnlyInInfrastructure`).
 - **`buildAdapters`** — constrói os adaptadores do ambiente: o `sinkLogRecorder` (com o relógio do
   sistema, os destinos do ambiente e um `sessionId` gerado **uma vez**, igual em toda linha da carga da
   página), o cliente HTTP (com a base da API, o prazo `HTTP_TIMEOUT_MS` de dez segundos, ponto de
-  partida a decidir com a medição, e o `Fetcher`), o `httpScenePlacementSaver` e o `randomIdSource`. O
+  partida a decidir com a medição, e o `Fetcher`), o `httpSceneFetcher`, o `httpScenePlacementSaver` e o
+  `randomIdSource`. O
   `Fetcher` chega por parâmetro, para o teste trocar a rede. `browserFetcher` é o `fetch` do navegador,
   chamado por uma função própria, porque o `fetch` chamado como método de outro objeto dá
   `Illegal invocation`.
 - **`buildUseCases`** — monta os casos de uso com os adaptadores: cada um recebe só as portas de que
-  precisa. O resultado é um `UseCases`, o tipo que a apresentação conhecerá.
+  precisa. O resultado é um `UseCases` com o `loadScenes` e o `moveScene`, o tipo que a apresentação
+  conhecerá.
 - **`bootstrap`** — a inicialização: lê o ambiente, constrói os adaptadores e monta os casos de uso. Se
   o ambiente não serve, devolve `InvalidEnvironment` sem construir nada.
 
@@ -102,8 +104,8 @@ toda peça com valor em execução tenha o teste no mesmo caminho, e a tabela ab
 | `readEnvironment` | `readEnvironment.test.ts` (o modo e a URL lidos, a URL ausente e o modo desconhecido recusados, e a leitura do `import.meta.env` do teste quando não há fonte) |
 | `sinksByEnvironment`, `buildLogSinks` | os dois `*.test.ts` de mesmo nome (um destino no desenvolvimento e em produção e nenhum nos testes, e o que cada um deixa passar no console) |
 | `HTTP_TIMEOUT_MS`, `browserFetcher` | os dois `*.test.ts` de mesmo nome (o prazo, e a chamada do `fetch` global com a URL e as opções) |
-| `buildAdapters` | `buildAdapters.test.ts` (a gravação na base da API do ambiente, ids que não se repetem, o mesmo `sessionId` em toda linha e o carimbo do relógio do sistema) |
-| `buildUseCases` | `buildUseCases.test.ts` (o `moveScene` montado grava e registra pelas portas recebidas) |
+| `buildAdapters` | `buildAdapters.test.ts` (a gravação e a busca de uma página na base da API do ambiente, ids que não se repetem, o mesmo `sessionId` em toda linha e o carimbo do relógio do sistema) |
+| `buildUseCases` | `buildUseCases.test.ts` (o `moveScene` montado grava e registra, e o `loadScenes` busca e registra, pelas portas recebidas) |
 | `bootstrap` | `bootstrap.test.ts` (os casos de uso com um ambiente válido, o erro sem montar nada com um inválido, e o ambiente do Vite sem fonte) |
 | Estrutura da camada | os testes de `tests/architecture`, entre eles o `sideEffectsOnlyInInfrastructure` |
 
@@ -119,6 +121,7 @@ Peças sem teste próprio, só de tipos, que o compilador confere e que cada pe�
 | PR | Mudança no contrato desta camada |
 |---|---|
 | #6 | Nasce a camada: `readEnvironment` (o modo e a URL da API, conferidos), `buildLogSinks` por tabela, `buildAdapters` (registrador com `sessionId`, cliente HTTP, gravador de cena e ids), `buildUseCases` e `bootstrap`. Ainda não há `AppRoot` nem a captura global de erros: dependem da apresentação. |
+| #9 | `buildAdapters` passa a entregar o `httpSceneFetcher` (`fetcher`), e `buildUseCases` monta o `loadScenes` com ele, ao lado do `moveScene`. |
 
 ## Histórico de mudanças internas
 

@@ -12,7 +12,7 @@ import { logRecorderFake } from '@tests/fakes/logRecorderFake';
 import { aSceneId } from '@tests/support/factories/aSceneId';
 import { anActionId } from '@tests/support/factories/anActionId';
 import { anHttpRequest } from '@tests/support/factories/anHttpRequest';
-import { htmlResponse, jsonResponse } from '@tests/support/http/responses';
+import { htmlResponse, jsonResponse, jsonResponseWithHeaders } from '@tests/support/http/responses';
 import { outcomeOf } from '@tests/support/outcomeOf';
 
 const BODY = { id: '7', step: 3, position: 2048 };
@@ -52,6 +52,26 @@ describe('infrastructure · http · pipeline · createHttpClient', () => {
       ]);
     });
 
+    it('numa leitura, leva a consulta na URL e não envia corpo nem formato de corpo', async () => {
+      const { fetcher, client } = setup(() => Promise.resolve(jsonResponse([])));
+      await client.request(
+        anHttpRequest({
+          method: 'GET',
+          path: '/scenes',
+          query: { step: '2', _page: '1' },
+          body: undefined,
+        }),
+      );
+      expect(fetcher.calls.map(({ url }) => url)).toEqual([
+        'http://localhost:3001/scenes?step=2&_page=1',
+      ]);
+      const inits = fetcher.calls.map(({ init }) => init);
+      expect(inits).toMatchObject([{ method: 'GET', body: undefined }]);
+      expect(inits.map(({ headers }) => headers)).not.toContainEqual(
+        expect.objectContaining({ 'Content-Type': expect.anything() as unknown }),
+      );
+    });
+
     it('põe um prazo em toda requisição', async () => {
       const { fetcher, client } = setup(() => Promise.resolve(jsonResponse(BODY)));
       await client.request(anHttpRequest());
@@ -62,7 +82,20 @@ describe('infrastructure · http · pipeline · createHttpClient', () => {
   describe('a resposta', () => {
     it('devolve o corpo como unknown quando o servidor responde 200', async () => {
       const { client } = setup(() => Promise.resolve(jsonResponse(BODY)));
-      expect(outcomeOf(await client.request(anHttpRequest()))).toEqual({ value: BODY });
+      const outcome = outcomeOf(await client.request(anHttpRequest()));
+      expect('value' in outcome && outcome.value.body).toEqual(BODY);
+    });
+
+    it('deixa ler um cabeçalho da resposta, e um que não veio é null', async () => {
+      const response = jsonResponseWithHeaders([], { 'X-Total-Count': '47' });
+      const { client } = setup(() => Promise.resolve(response));
+      const outcome = outcomeOf(await client.request(anHttpRequest()));
+      expect(
+        'value' in outcome && [
+          outcome.value.header('X-Total-Count'),
+          outcome.value.header('X-Outro'),
+        ],
+      ).toEqual(['47', null]);
     });
 
     it('devolve o que a rota diz que o 404 significa', async () => {

@@ -159,6 +159,7 @@ domain/                                    # TypeScript puro: sem React, sem DOM
 │   ├── failure.ts
 │   ├── mapResult.ts
 │   ├── chainResult.ts
+│   ├── collectResults.ts                  # uma lista de resultados vira um resultado: os valores, ou o primeiro erro
 │   └── fromAbsence.ts                     # o ponto único em que `undefined` é inspecionado
 ├── match/
 │   ├── Handlers.ts                        # uma entrada obrigatória por `kind` da união
@@ -309,7 +310,8 @@ infrastructure/                            # implementa as portas de `domain`; c
 ├── http/
 │   ├── contract/                          # o que os adaptadores veem do cliente
 │   │   ├── HttpClient.ts                  # o contrato do cliente interno: NUNCA lança, nem em rede, nem em 4xx/5xx
-│   │   ├── HttpRequest.ts                 # verbo, rota, corpo, o gesto e o que um 404 significa
+│   │   ├── HttpRequest.ts                 # verbo, rota, consulta, corpo, o gesto e o que um 404 significa
+│   │   ├── HttpSuccess.ts                 # o corpo como `unknown` e a leitura de um cabeçalho (o total de uma lista)
 │   │   ├── HttpFailure.ts, HttpClientConfig.ts, Fetcher.ts
 │   └── pipeline/                          # os 7 passos de qualidade/API.md §4, uma pasta por etapa
 │       ├── createHttpClient.ts            # só a ordem: mede, monta, envia e escolhe o ramo
@@ -327,6 +329,8 @@ infrastructure/                            # implementa as portas de `domain`; c
 │   ├── httpScenePlacementSaver.ts         # PATCH de step e position em /scenes/:id
 │   ├── httpSceneGateway.ts                # só compõe os adaptadores acima
 │   ├── sceneFromJson.ts                   # unknown → Scene validada (a borda de entrada)
+│   ├── scenesFromJson.ts, scenePageFrom.ts, totalCountFrom.ts   # a lista de cenas e o total do cabeçalho `X-Total-Count`
+│   ├── scenePageQueryToParams.ts          # a consulta de uma página, sempre na mesma ordem
 │   ├── sceneBoardFrom.ts, sceneDetailsFrom.ts         # o que o quadro precisa e o que a pessoa vê e edita
 │   ├── sceneIdFrom.ts, stepFrom.ts, positionFrom.ts   # cada campo do JSON → o tipo do domínio
 │   ├── titleFrom.ts, descriptionFrom.ts, episodeFrom.ts, recordDateFrom.ts, recordLocationFrom.ts
