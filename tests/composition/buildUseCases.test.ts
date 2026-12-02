@@ -9,40 +9,57 @@ import { instantSourceFake } from '@tests/fakes/instantSourceFake';
 import { logRecorderFake } from '@tests/fakes/logRecorderFake';
 import { sceneFetcherFake } from '@tests/fakes/sceneFetcherFake';
 import { scenePlacementSaverFake } from '@tests/fakes/scenePlacementSaverFake';
+import { sceneSaverFake } from '@tests/fakes/sceneSaverFake';
 import { aColumnOf } from '@tests/support/factories/aColumnOf';
 import { aScene } from '@tests/support/factories/aScene';
+import { aSceneChanges } from '@tests/support/factories/aSceneChanges';
 import { aScenePageQuery } from '@tests/support/factories/aScenePageQuery';
 import { anInstant } from '@tests/support/factories/anInstant';
 import { outcomeOf } from '@tests/support/outcomeOf';
 
 const setup = () => {
   const fetcher = sceneFetcherFake();
-  const saver = scenePlacementSaverFake();
+  const placementSaver = scenePlacementSaverFake();
+  const sceneSaver = sceneSaverFake();
   const log = logRecorderFake();
   return {
     fetcher,
-    saver,
+    placementSaver,
+    sceneSaver,
     log,
     useCases: buildUseCases({
       fetcher,
       ids: idSourceFake(),
       instants: instantSourceFake(anInstant('2026-12-01T10:00:00.000Z')),
       log,
-      saver,
+      placementSaver,
+      sceneSaver,
     }),
   };
 };
 
 describe('composition · buildUseCases', () => {
   it('monta o `moveScene` com as portas dos adaptadores', async () => {
-    const { saver, log, useCases } = setup();
+    const { placementSaver, sceneSaver, log, useCases } = setup();
     const scene = aScene({ step: 2 });
     const result = await useCases.moveScene({ scene, target: columnDropTarget(aColumnOf(3, [])) });
     expect({
       moved: 'value' in outcomeOf(result),
-      saved: saver.saved.length,
+      saved: placementSaver.saved.length,
+      edits: sceneSaver.saved.length,
       events: log.events.map(({ event }) => event),
-    }).toEqual({ moved: true, saved: 1, events: ['scene.moved'] });
+    }).toEqual({ moved: true, saved: 1, edits: 0, events: ['scene.moved'] });
+  });
+
+  it('monta o `updateScene` com as portas dos adaptadores, e só ele usa a de edição', async () => {
+    const { placementSaver, sceneSaver, log, useCases } = setup();
+    const result = await useCases.updateScene({ scene: aScene(), changes: aSceneChanges() });
+    expect({
+      updated: 'value' in outcomeOf(result),
+      edits: sceneSaver.saved.length,
+      placements: placementSaver.saved.length,
+      events: log.events.map(({ event }) => event),
+    }).toEqual({ updated: true, edits: 1, placements: 0, events: ['scene.updated'] });
   });
 
   it('monta o `loadScenes` com as portas dos adaptadores', async () => {

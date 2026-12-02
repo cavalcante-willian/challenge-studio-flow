@@ -7,6 +7,7 @@ import { type Environment } from '@/composition/environment/Environment';
 import { fetcherFake } from '@tests/fakes/fetcherFake';
 import { aPosition } from '@tests/support/factories/aPosition';
 import { aScene } from '@tests/support/factories/aScene';
+import { aSceneChanges } from '@tests/support/factories/aSceneChanges';
 import { aSceneId } from '@tests/support/factories/aSceneId';
 import { aSceneJson } from '@tests/support/factories/aSceneJson';
 import { aScenePageQuery } from '@tests/support/factories/aScenePageQuery';
@@ -31,8 +32,8 @@ const QUERY = 'step=2&_sort=position%2Cid&_order=asc%2Casc&_page=1&_limit=20';
 describe('composition · buildAdapters', () => {
   it('grava a cena na base da API do ambiente, com o prazo e sem credenciais', async () => {
     const fetcher = fetcherFake(() => Promise.resolve(jsonResponse(confirmed)));
-    const { saver } = buildAdapters(environment('test'), fetcher);
-    const result = await saver.savePlacement(scene, anActionId('g-1'));
+    const { placementSaver } = buildAdapters(environment('test'), fetcher);
+    const result = await placementSaver.savePlacement(scene, anActionId('g-1'));
     const outcome = outcomeOf(result);
     expect({
       saved: 'value' in outcome && plainScene(outcome.value),
@@ -41,6 +42,16 @@ describe('composition · buildAdapters', () => {
       saved: plainScene(scene),
       calls: ['http://api.test/v1/scenes/7'],
     });
+  });
+
+  it('grava a edição na base da API do ambiente, só com os campos editados', async () => {
+    const fetcher = fetcherFake(() => Promise.resolve(jsonResponse(confirmed)));
+    const { sceneSaver } = buildAdapters(environment('test'), fetcher);
+    const result = await sceneSaver.saveEdit(scene, aSceneChanges(), anActionId('g-2'));
+    expect({
+      saved: 'value' in outcomeOf(result),
+      calls: fetcher.calls.map(({ url, init }) => [url, init.method]),
+    }).toEqual({ saved: true, calls: [['http://api.test/v1/scenes/7', 'PATCH']] });
   });
 
   it('busca uma página de cenas na base da API, com o total do cabeçalho', async () => {
