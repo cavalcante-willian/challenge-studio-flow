@@ -9,8 +9,9 @@ import { aPosition } from '@tests/support/factories/aPosition';
 import { aScene } from '@tests/support/factories/aScene';
 import { aSceneId } from '@tests/support/factories/aSceneId';
 import { aSceneJson } from '@tests/support/factories/aSceneJson';
+import { aScenePageQuery } from '@tests/support/factories/aScenePageQuery';
 import { anActionId } from '@tests/support/factories/anActionId';
-import { jsonResponse } from '@tests/support/http/responses';
+import { jsonResponse, jsonResponseWithHeaders } from '@tests/support/http/responses';
 import { outcomeOf } from '@tests/support/outcomeOf';
 import { plainScene } from '@tests/support/plainScene';
 
@@ -26,6 +27,7 @@ const confirmed = aSceneJson({
   recordLocation: '',
 });
 const scene = aScene({ id: aSceneId('7'), step: 3, position: aPosition(2048) });
+const QUERY = 'step=2&_sort=position%2Cid&_order=asc%2Casc&_page=1&_limit=20';
 
 describe('composition · buildAdapters', () => {
   it('grava a cena na base da API do ambiente, com o prazo e sem credenciais', async () => {
@@ -39,6 +41,24 @@ describe('composition · buildAdapters', () => {
     }).toEqual({
       saved: plainScene(scene),
       calls: ['http://api.test/v1/scenes/7'],
+    });
+  });
+
+  it('busca uma página de cenas na base da API, com o total do cabeçalho', async () => {
+    const fetcher = fetcherFake(() =>
+      Promise.resolve(jsonResponseWithHeaders([confirmed], { 'X-Total-Count': '9' })),
+    );
+    const adapters = buildAdapters(environment('test'), fetcher);
+    const result = await adapters.fetcher.fetchPage(aScenePageQuery(), anActionId());
+    expect({
+      page: result.resolve(
+        ({ scenes, total }) => [scenes.length, total],
+        () => [],
+      ),
+      urls: fetcher.calls.map(({ url }) => url),
+    }).toEqual({
+      page: [1, 9],
+      urls: [`http://api.test/v1/scenes?${QUERY}`],
     });
   });
 
