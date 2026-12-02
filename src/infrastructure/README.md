@@ -16,18 +16,23 @@ domínio inteiro. É também o único lugar onde se captura exceção com `try/c
 - **`http/`** — o cliente HTTP, que nunca lança: toda saída é um `Result`. Está dividido em dois
   níveis, e cada pasta muda por um motivo próprio.
   - **`http/contract`** — o que os adaptadores veem do cliente. `HttpClient` tem uma única operação,
-    `request`. `HttpRequest` é o que um adaptador pede: o verbo, a rota relativa à base, o corpo, o
-    `ActionId` do gesto e o que um **404 significa nesta rota** (`onNotFound`), porque só a rota sabe
-    de que recurso se trata. `HttpFailure` é o que o cliente devolve, `HttpClientConfig` é o que a
+    `request`. `HttpRequest` é o que um adaptador pede: o verbo (`GET` ou `PATCH`), a rota relativa à
+    base, a consulta, o corpo (`undefined` numa leitura), o `ActionId` do gesto e o que um **404
+    significa nesta rota** (`onNotFound`), porque só a rota sabe o que ele quer dizer: numa rota de
+    recurso, a cena que sumiu; numa listagem, um status inesperado. `HttpSuccess` é o que o cliente
+    devolve de uma resposta de sucesso: o corpo como `unknown` e a leitura de um cabeçalho, porque há
+    dado que só vem nele (o total de uma lista). `HttpFailure` é a falha que o cliente devolve, `HttpClientConfig` é o que a
     composição lhe entrega (a base da API, o prazo, o `Fetcher` e o log) e `Fetcher` é a função que
     envia pela rede, com a forma do `fetch`, de modo que o teste a troca por uma resposta que ele
     escolhe.
   - **`http/pipeline`** — os sete passos da requisição, **nesta ordem**, que é parte do contrato.
     `createHttpClient` só declara a ordem: mede o tempo, monta a URL e as opções, envia e segue pelo
     ramo em que houve resposta (`onResponse`) ou pelo em que não houve (`onNoResponse`).
-    - **`request/`** (passos 1 a 3): `buildUrl` junta a base e a rota com `URL`, e nunca por
-      concatenação de texto, preservando o caminho da base (`/v1`); `requestHeaders` envia o `ActionId`
-      como `X-Request-Id`; `requestInit` leva o verbo, o corpo em JSON, `credentials: 'omit'` e um
+    - **`request/`** (passos 1 a 3): `buildUrl` junta a base, a rota e a consulta com `URL`, e nunca por
+      concatenação de texto, preservando o caminho da base (`/v1`) e codificando cada parâmetro, na
+      ordem em que vêm; `requestHeaders` envia o `ActionId` como `X-Request-Id`, e `contentTypeHeader`
+      declara o formato do corpo só quando há corpo, para uma leitura não declarar um corpo que não
+      existe; `requestInit` leva o verbo, o corpo em JSON, `credentials: 'omit'` e um
       prazo (`AbortSignal.timeout`).
     - **`transport/`** (passo 4): `send` é o único passo que toca a rede e converte a rejeição do
       `fetch` em falha de domínio. `toTransportFailure` e `isTimeout` distinguem o prazo estourado da
@@ -36,14 +41,19 @@ domínio inteiro. É também o único lugar onde se captura exceção com `try/c
       que a rota diz (`failureByStatus`), e qualquer outro status de erro é `UnexpectedStatus`
       (`failureFor`). Isso importa porque o 400 e o 500 do servidor do desafio respondem HTML, e o 500
       traz a pilha com caminhos de arquivo: classificar primeiro evita um erro de sintaxe do JSON, e o
-      corpo de erro nunca é lido. `readBody` lê só o corpo de sucesso, como `unknown`.
+      corpo de erro nunca é lido. `readBody` lê só o corpo de sucesso, como `unknown`, e `successOf` o
+      entrega junto da leitura dos cabeçalhos da resposta.
     - **`completion/`** (passo 7): `httpRequestCompleted` (`http.request_completed`, `info` ou `error`
       se o status é 5xx), `httpRequestFailed` (`http.request_failed`, `error`) e `observeBody`, que
       registra o corpo malformado sem alterar o resultado. A duração vem do relógio monotônico
       (`monotonicNow` e `elapsedSince`), e nunca da diferença entre dois `Date.now()`. Nenhum evento leva o
       corpo da requisição nem o da resposta.
-- **`json/`** — os leitores de campo do JSON (`recordFrom`, `textFrom`, `optionalTextFrom` e
-  `numberFrom`), que servem a qualquer adaptador: devolvem o valor ou `MalformedResponse`.
+- **`json/`** — os leitores de campo do JSON (`recordFrom`, `arrayFrom`, `textFrom`,
+  `optionalTextFrom`, `numberFrom` e `countFrom`), que servem a qualquer adaptador: devolvem o valor
+  ou `MalformedResponse`. `arrayFrom` lê uma lista, e cada item continua `unknown`. `countFrom` lê um
+  texto de algarismos, como o de um cabeçalho, como número: o texto vazio, o com sinal, o com ponto e
+  o em notação científica são recusados (`isDigitsOnly`), porque `Number("")` seria zero e um total
+  que não foi enviado não pode virar zero.
   `optionalTextFrom` lê o campo opcional: ausente e `null` significam o mesmo, "sem valor", e viram o
   texto vazio. Ficam fora de `http/` porque ler JSON
   não é falar com a rede.
@@ -60,6 +70,16 @@ domínio inteiro. É também o único lugar onde se captura exceção com `try/c
   ignorado. O `episode` chega como **texto** (`"10"`), como o contrato manda, e um número no JSON é
   recusado. A descrição, a data e o local são opcionais: ausentes ou `null` valem o mesmo que vazios, e
   a data vazia é a cena sem data.
+
+  `httpSceneFetcher` implementa `SceneFetcher` com um `GET` em `/scenes`. A paginação é do servidor:
+  `scenePageQueryToParams` monta a consulta sempre na mesma ordem (a etapa, a ordenação por posição
+  com desempate pelo id, a página e o limite), com o campo e o sentido fixos, e nunca a partir de
+  texto de fora. O limite vai sempre, para nunca depender do padrão do servidor. Um 404 numa listagem
+  é um status inesperado, e não uma cena que sumiu. A resposta vira `ScenePage` em `scenePageFrom`:
+  `scenesFromJson` lê o corpo como uma lista de cenas (uma cena inválida torna a página inteira
+  `MalformedResponse`, e ela não é entregue pela metade), e `totalCountFrom` lê o total do cabeçalho
+  `X-Total-Count` (`TOTAL_COUNT_HEADER`). Sem o cabeçalho, ou com um valor que não é um inteiro não
+  negativo, a resposta é `MalformedResponse`, porque o contador da coluna mentiria.
 - **`log/`** — o destino do log: implementa a porta `LogRecorder` do domínio, que é a única superfície
   que o resto do código vê, e é o único lugar que conhece o `console`. Cada pasta muda por um motivo.
   - **`log/contract`** — `LogSink`, o destino de uma linha já pronta: uma operação, `write(level, line)`.
@@ -111,7 +131,8 @@ src/infrastructure
 │   │   ├── HttpClientConfig.ts               # base, prazo, fetcher e log
 │   │   ├── HttpClient.ts                     # a única operação: request
 │   │   ├── HttpFailure.ts                    # integração ou recurso que sumiu
-│   │   └── HttpRequest.ts                    # verbo, rota, corpo, gesto e o que um 404 significa
+│   │   ├── HttpRequest.ts                    # verbo, rota, consulta, corpo, gesto e o 404
+│   │   └── HttpSuccess.ts                    # o corpo como unknown e a leitura de um cabeçalho
 │   └── pipeline                              # os sete passos, por etapa
 │       ├── completion                        # passo 7: registrar a conclusão
 │       │   ├── elapsedSince.ts               # quanto tempo passou, pelo relógio monotônico
@@ -121,18 +142,20 @@ src/infrastructure
 │       │   └── observeBody.ts                # registra o corpo malformado, sem alterar o resultado
 │       ├── createHttpClient.ts               # só a ordem dos passos
 │       ├── Exchange.ts                       # log, pedido e hora de início de uma requisição
-│       ├── HttpOutcome.ts                    # o desfecho: o corpo como unknown, ou a falha
+│       ├── HttpOutcome.ts                    # o desfecho: a resposta de sucesso, ou a falha
 │       ├── onNoResponse.ts                   # o ramo sem resposta
 │       ├── onResponse.ts                     # o ramo com resposta: registra, classifica e lê
 │       ├── request                           # passos 1 a 3: montar a requisição
-│       │   ├── buildUrl.ts                   # base e rota com URL, sem concatenar texto
+│       │   ├── buildUrl.ts                   # base, rota e consulta com URL, sem concatenar texto
+│       │   ├── contentTypeHeader.ts          # o formato do corpo, só quando há corpo
 │       │   ├── requestHeaders.ts             # Accept, Content-Type e X-Request-Id
 │       │   └── requestInit.ts                # verbo, corpo, credenciais e prazo
 │       ├── response                          # passos 5 e 6: classificar e ler o corpo
 │       │   ├── classify.ts                   # decide pelo status, antes de olhar o corpo
 │       │   ├── failureByStatus.ts            # o que cada status de erro significa, como dado
 │       │   ├── failureFor.ts                 # a falha de um status, ou UnexpectedStatus
-│       │   └── readBody.ts                   # o corpo de sucesso como unknown
+│       │   ├── readBody.ts                   # o corpo de sucesso como unknown
+│       │   └── successOf.ts                  # o sucesso: o corpo e a leitura dos cabeçalhos
 │       └── transport                         # passo 4: enviar
 │           ├── isTimeout.ts                  # foi o prazo que estourou?
 │           ├── send.ts                       # o único passo que toca a rede
@@ -142,10 +165,14 @@ src/infrastructure
 │   └── randomIdSource.ts                     # IdSource com crypto.randomUUID
 ├── json                                      # leitores de campo do JSON
 │   ├── ABSENT_VALUES.ts                      # o que um campo opcional vale quando não veio
+│   ├── arrayFrom.ts                          # o JSON como lista, ou MalformedResponse
+│   ├── countFrom.ts                          # um texto de algarismos como número
 │   ├── isRecord.ts                           # o valor é um objeto simples
 │   ├── numberFrom.ts                         # um campo como número, ou MalformedResponse
 │   ├── optionalTextFrom.ts                   # um campo opcional como texto: ausente ou null é vazio
 │   ├── recordFrom.ts                         # o JSON como objeto, ou MalformedResponse
+│   ├── rule                                  # regras de leitura
+│   │   └── isDigitsOnly.ts                   # só algarismos, de um a quinze
 │   └── textFrom.ts                           # um campo como texto, ou MalformedResponse
 ├── log                                       # o destino do log
 │   ├── contract                              # o que um destino é
@@ -183,6 +210,7 @@ src/infrastructure
 ├── scene                                     # o adaptador de cenas
 │   ├── descriptionFrom.ts                    # o campo description como SceneDescription
 │   ├── episodeFrom.ts                        # o campo episode: texto do servidor → EpisodeNumber
+│   ├── httpSceneFetcher.ts                   # GET de uma página em /scenes
 │   ├── httpScenePlacementSaver.ts            # PATCH de step e position em /scenes/{id}
 │   ├── positionFrom.ts                       # o campo position como Position
 │   ├── recordDateFrom.ts                     # o campo recordDate como RecordDate
@@ -191,10 +219,15 @@ src/infrastructure
 │   ├── sceneDetailsFrom.ts                   # o que a pessoa vê e edita
 │   ├── sceneFromJson.ts                      # a borda de entrada: unknown → Scene validada
 │   ├── sceneIdFrom.ts                        # o campo id como SceneId
+│   ├── scenePageFrom.ts                      # a resposta da listagem: as cenas e o total
+│   ├── scenePageQueryToParams.ts             # a consulta da página, sempre na mesma ordem
 │   ├── ScenePlacementPayload.ts              # o corpo do PATCH: step e position
 │   ├── scenePlacementToJson.ts               # a borda de saída: Scene → corpo
+│   ├── scenesFromJson.ts                     # a borda de entrada de uma lista de cenas
 │   ├── stepFrom.ts                           # o campo step como StepId
-│   └── titleFrom.ts                          # o campo title como SceneTitle
+│   ├── titleFrom.ts                          # o campo title como SceneTitle
+│   ├── totalCountFrom.ts                     # o cabeçalho de total como TotalCount
+│   └── TOTAL_COUNT_HEADER.ts                 # o nome do cabeçalho: X-Total-Count
 └── time                                      # o relógio de parede
     ├── instantOrThrow.ts                     # marca o texto como Instant, ou lança
     └── systemInstantSource.ts                # InstantSource com o relógio do sistema
@@ -235,7 +268,9 @@ Vitest, sem dependência nova. Os testes **não** moram aqui: ficam em `tests/in
 espelhando estes pacotes, e rodam no ambiente `node`, onde `Response` e `AbortSignal.timeout` são os de
 verdade. Nada sai pela rede: o `fetch` é trocado por `fetcherFake`, e o cliente, nos testes dos
 adaptadores, por `httpClientFake`; os dois guardam o que receberam. As respostas de teste
-(`jsonResponse` e `htmlResponse`, esta com o começo de uma pilha) ficam em `tests/support/http/`. No
+(`jsonResponse`, `jsonResponseWithHeaders` e `htmlResponse`, esta com o começo de uma pilha) ficam em
+`tests/support/http/`. O `httpClientFake` responde o corpo que o teste manda e os cabeçalhos que ele
+declara, e um cabeçalho que não declarou é ausente. No
 log, `logSinkFake` guarda as linhas que recebeu e `instantSourceFake` devolve os instantes que o teste
 escolhe; o `console` é espionado com `vi.spyOn`, e nunca escrito de verdade.
 
@@ -255,9 +290,12 @@ Atualize-a a cada PR que mudar a árvore.
 |---|---|
 | `createHttpClient` | `createHttpClient.test.ts`, o pipeline inteiro contra o `fetcherFake`: a URL, o verbo, os cabeçalhos, o corpo e o prazo que saem; 200, 404, 500 e 400 em HTML, corpo malformado, rede e prazo; que **nunca rejeita**; e o log de cada caso, sem o corpo |
 | `onResponse`, `onNoResponse` | os dois `*.test.ts` de mesmo nome (a conclusão registrada, a duração, e **classificar antes de ler**: o 500 em HTML não tem o corpo lido) |
-| `buildUrl`, `requestHeaders`, `requestInit` | os três `*.test.ts` de mesmo nome (base com e sem caminho, barras, segmento já codificado, `X-Request-Id`, sem credencial, prazo que dispara com `TimeoutError`) |
+| `buildUrl`, `contentTypeHeader`, `requestHeaders`, `requestInit` | os quatro `*.test.ts` de mesmo nome (base com e sem caminho, barras, segmento já codificado, a consulta codificada na ordem em que vem, o corpo vazio que não declara formato, `X-Request-Id`, sem credencial, prazo que dispara com `TimeoutError`) |
 | `send`, `toTransportFailure`, `isTimeout` | os três `*.test.ts` de mesmo nome (a resposta passa como veio, o status não importa, a rejeição vira falha de transporte, e prazo e rede se distinguem) |
-| `classify`, `failureByStatus`, `failureFor`, `readBody` | os quatro `*.test.ts` de mesmo nome (só o 404 tem significado próprio, todo outro status é `UnexpectedStatus` com o status, e um corpo que não é JSON ou está vazio é `MalformedResponse`) |
+| `classify`, `failureByStatus`, `failureFor`, `readBody`, `successOf` | os cinco `*.test.ts` de mesmo nome (só o 404 tem significado próprio, todo outro status é `UnexpectedStatus` com o status, um corpo que não é JSON ou está vazio é `MalformedResponse`, e o cabeçalho lido sem diferenciar a caixa, ou `null` se não veio) |
+| `arrayFrom`, `isDigitsOnly`, `countFrom` | os três `*.test.ts` de mesmo nome (a lista como veio, e o objeto, o `null` e o texto recusados; só algarismos de um a quinze, e o vazio, o sinal, o ponto e a notação científica recusados, sem `Number("")` virar zero) |
+| `totalCountFrom`, `TOTAL_COUNT_HEADER`, `scenesFromJson`, `scenePageFrom`, `scenePageQueryToParams` | os cinco `*.test.ts` de mesmo nome (o total do cabeçalho, e o ausente ou inválido recusado; a lista de cenas na ordem, a coluna vazia que não é erro e a cena inválida que derruba a página inteira; o total que não sai do tamanho da página; e a consulta na ordem fixa, com o limite sempre presente) |
+| `httpSceneFetcher` | `httpSceneFetcher.test.ts` (o `GET` em `/scenes` com a consulta, sem corpo e com o gesto, a página lida com o total, o 404 como `UnexpectedStatus`, o total ausente como `MalformedResponse` e as falhas do cliente repassadas) |
 | `httpRequestCompleted`, `httpRequestFailed`, `observeBody`, `elapsedSince`, `monotonicNow` | os cinco `*.test.ts` de mesmo nome (o nível por status, os campos combinados e **só** eles, e o relógio monotônico, que não depende do `Date`) |
 | `isRecord`, `recordFrom`, `textFrom`, `numberFrom` | os quatro `*.test.ts` de mesmo nome (cada tipo aceito, e `null`, lista, texto e número recusados onde não servem) |
 | `ABSENT_VALUES`, `optionalTextFrom` | os dois `*.test.ts` de mesmo nome (`undefined` e `null` lidos como o texto vazio, o texto como veio, e número, booleano, lista e objeto recusados) |
@@ -281,7 +319,7 @@ Peças sem teste próprio, só de tipos, que o compilador confere e que cada pe�
 
 | Peça sem teste próprio | Coberta junto de | Por quê |
 |---|---|---|
-| `HttpClient`, `HttpRequest`, `HttpFailure`, `HttpClientConfig`, `Fetcher` | `createHttpClient.test.ts` e `httpScenePlacementSaver.test.ts` | são o contrato e as formas dos dados, sem valor em execução |
+| `HttpClient`, `HttpRequest`, `HttpSuccess`, `HttpFailure`, `HttpClientConfig`, `Fetcher` | `createHttpClient.test.ts`, `httpScenePlacementSaver.test.ts` e `httpSceneFetcher.test.ts` | são o contrato e as formas dos dados, sem valor em execução |
 | `Exchange`, `HttpOutcome`, `TransportFailure`, `ScenePlacementPayload` | os testes de quem os recebe ou devolve | são formas de dados |
 | `LogSink`, `SecretPattern`, `LogLineParts`, `SinkLogRecorderConfig` | os testes de quem os recebe ou devolve | são o contrato e as formas dos dados |
 
@@ -293,6 +331,7 @@ Peças sem teste próprio, só de tipos, que o compilador confere e que cada pe�
 | #5 | Nasce `log`: o `sinkLogRecorder`, que implementa a porta `LogRecorder`, com a máscara por nome de campo e por padrão de texto, a linha única e o destino `consoleLogSink`, que escreve do nível mínimo para cima. O registro passa a ter destino, e o `consoleWriters` é o único arquivo do projeto que usa o `console`. |
 | #6 | Nascem `id` (`randomIdSource`, o `IdSource` com `crypto.randomUUID`) e `time` (`systemInstantSource`, o `InstantSource` e o único código que usa `Date`). |
 | #7 | `sceneFromJson` passa a ler a cena inteira: `title`, `description`, `episode` (texto do servidor, que vira número), `recordDate` e `recordLocation`, com um leitor por campo e a leitura de campo opcional (`optionalTextFrom`). A descrição, a data e o local ausentes valem vazios. |
+| #9 | O cliente HTTP passa a ler: `HttpRequest` ganha o verbo `GET`, a consulta e o corpo `undefined`, e o `onNotFound` devolve qualquer `HttpFailure`. `HttpClient` passa a devolver `HttpSuccess` (o corpo e a leitura de um cabeçalho), o que muda o retorno de `request`. Nasce o `httpSceneFetcher`, que implementa `SceneFetcher` com um `GET` paginado em `/scenes` e lê o total de `X-Total-Count`, e os leitores `arrayFrom` e `countFrom`. |
 
 ## Histórico de mudanças internas
 

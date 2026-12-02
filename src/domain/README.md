@@ -31,6 +31,9 @@ e o cálculo de **onde uma cena solta fica**. Nenhum código de negócio usa `Da
   são escritos em cima de `resolve`, cada um em seu arquivo, e deixam o outro lado passar sem executar o
   que vem depois. `fromAbsence` é o único ponto do projeto em que `undefined` é inspecionado: converte
   uma consulta que pode não achar nada (`Map.get`) em `Result`, e quem a recebe nunca vê a ausência.
+  `collectResults` junta uma lista de resultados num só: a lista dos valores, na mesma ordem, se todos
+  tiveram sucesso, ou o primeiro erro. A lista vazia é um sucesso com a lista vazia, e é o que lê uma
+  página de cenas.
 - **`rule`** — as regras de negócio como função. `Rule<A>` recebe a entrada e diz se ela atende; dar
   nome à regra evita que a mesma condição exista em dois lugares. `allOf` e `anyOf` as compõem, e
   `requireThat` as transforma num passo que devolve a própria entrada ou o erro tipado montado a partir
@@ -281,6 +284,7 @@ src/domain
 ├── result                                    # o resultado de quem pode falhar
 │   ├── chainResultAsync.ts                   # encadear um passo assíncrono que pode falhar
 │   ├── chainResult.ts                        # encadear um passo que também pode falhar
+│   ├── collectResults.ts                     # juntar uma lista de resultados num só
 │   ├── failure.ts                            # variante de falha: só resolve
 │   ├── fromAbsence.ts                        # a ausência de uma consulta vira erro tipado
 │   ├── mapError.ts                           # transformar o erro, sem tocar o sucesso
@@ -460,6 +464,7 @@ Atualize-a a cada PR que mudar a árvore.
 | `logLevelRank`, `isAtLeastLevel` | os dois `*.test.ts` de mesmo nome (os níveis em ordem crescente de gravidade, uma entrada por nível, e todas as combinações de nível e mínimo) |
 | `parseInstant`, `isInstant` e as cinco regras de `time/instant/rule` | os sete `*.test.ts` de mesmo nome (o texto sem milissegundos, sem o `Z` ou com fuso recusado, `2025-02-30` e `2024-02-29`, e a hora 24, o minuto 60 e o segundo 60 recusados) |
 | `mapError`, `fromAbsence` | os dois `*.test.ts` de mesmo nome (o outro lado passa sem chamar a função; `0`, `""` e `false` são valores que existem, e só `undefined` é ausência) |
+| `collectResults` | `collectResults.test.ts` (os valores na mesma ordem, a lista vazia como sucesso, o primeiro erro quando algum falhou, e a lista recebida intacta) |
 | `mapResult`, `chainResult`, `chainResultAsync` | os três `*.test.ts` de mesmo nome (o erro passa sem chamar a transformação nem o próximo passo; a promessa resolve com a falha, e não rejeita) |
 | `allOf`, `anyOf`, `requireThat` | os três `*.test.ts` de mesmo nome (lista vazia, parada na primeira regra que decide, a entrada ou o erro montado a partir dela) |
 | `makeBrand`, `Brand` | `makeBrand.test.ts` (o mesmo valor em execução, o tipo marcado, e a troca recusada pelo compilador) |
@@ -510,6 +515,7 @@ Peças sem teste próprio, só de tipos, que o compilador confere e que cada pe�
 | #6 | Acrescenta o erro de validação `InvalidEnvironment` (`SFL-VAL-ENV-001`), que a leitura do ambiente devolve quando a configuração falta ou não serve. |
 | #7 | A `Scene` passa a ter `title`, `description`, `episode`, `recordDate` e `recordLocation`, cada um com o seu tipo, o único ponto de criação (`parseSceneTitle`, `parseSceneDescription`, `parseEpisodeNumber`, `parseRecordDate`, `parseRecordLocation`) e o seu erro de validação. A data de gravação é um Null Object (`RecordDate`), e as regras de texto compartilhadas ficam em `text/rule`. |
 | #8 | Acrescenta a paginação (`page`: `PageNumber`, `PageSize`, `TotalCount`, o teto e o padrão do tamanho, e os erros `InvalidPageNumber`, `InvalidPageSize` e `InvalidTotalCount`), a consulta e a página de cenas (`scene/page`) e a porta `SceneFetcher`, que busca uma página de uma coluna. |
+| #9 | Acrescenta `collectResults` em `result`, que junta uma lista de resultados num só. |
 
 ## Histórico de mudanças internas
 
