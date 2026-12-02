@@ -1,5 +1,6 @@
 import { type LoadScenes } from '@/application/scene/loadScenes/LoadScenes';
 import { type MoveScene } from '@/application/scene/moveScene/MoveScene';
+import { type UpdateScene } from '@/application/scene/updateScene/UpdateScene';
 
 /**
  * Os casos de uso já montados, que a apresentação recebe prontos. Ela conhece só os tipos: quem os
@@ -8,4 +9,5 @@ import { type MoveScene } from '@/application/scene/moveScene/MoveScene';
 export interface UseCases {
   readonly loadScenes: LoadScenes;
   readonly moveScene: MoveScene;
+  readonly updateScene: UpdateScene;
 }

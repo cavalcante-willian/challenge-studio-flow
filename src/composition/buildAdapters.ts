@@ -8,6 +8,7 @@ import { randomIdSource } from '@/infrastructure/id/randomIdSource';
 import { sinkLogRecorder } from '@/infrastructure/log/recorder/sinkLogRecorder';
 import { httpSceneFetcher } from '@/infrastructure/scene/httpSceneFetcher';
 import { httpScenePlacementSaver } from '@/infrastructure/scene/httpScenePlacementSaver';
+import { httpSceneSaver } from '@/infrastructure/scene/httpSceneSaver';
 import { systemInstantSource } from '@/infrastructure/time/systemInstantSource';
 
 /**
@@ -31,6 +32,7 @@ export const buildAdapters = (environment: Environment, fetcher: Fetcher): Adapt
     instants: systemInstantSource,
     log,
     fetcher: httpSceneFetcher(http),
-    saver: httpScenePlacementSaver(http),
+    placementSaver: httpScenePlacementSaver(http),
+    sceneSaver: httpSceneSaver(http),
   };
 };
