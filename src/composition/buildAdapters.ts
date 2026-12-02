@@ -6,6 +6,7 @@ import { type Fetcher } from '@/infrastructure/http/contract/Fetcher';
 import { createHttpClient } from '@/infrastructure/http/pipeline/createHttpClient';
 import { randomIdSource } from '@/infrastructure/id/randomIdSource';
 import { sinkLogRecorder } from '@/infrastructure/log/recorder/sinkLogRecorder';
+import { httpSceneFetcher } from '@/infrastructure/scene/httpSceneFetcher';
 import { httpScenePlacementSaver } from '@/infrastructure/scene/httpScenePlacementSaver';
 import { systemInstantSource } from '@/infrastructure/time/systemInstantSource';
 
@@ -25,5 +26,10 @@ export const buildAdapters = (environment: Environment, fetcher: Fetcher): Adapt
     fetcher,
     log,
   });
-  return { ids: randomIdSource, log, saver: httpScenePlacementSaver(http) };
+  return {
+    ids: randomIdSource,
+    log,
+    fetcher: httpSceneFetcher(http),
+    saver: httpScenePlacementSaver(http),
+  };
 };

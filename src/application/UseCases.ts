@@ -1,3 +1,4 @@
+import { type LoadScenes } from '@/application/scene/loadScenes/LoadScenes';
 import { type MoveScene } from '@/application/scene/moveScene/MoveScene';
 
 /**
@@ -5,5 +6,6 @@ import { type MoveScene } from '@/application/scene/moveScene/MoveScene';
  * constrói, com os adaptadores, é a composição.
  */
 export interface UseCases {
+  readonly loadScenes: LoadScenes;
   readonly moveScene: MoveScene;
 }
