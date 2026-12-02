@@ -65,7 +65,7 @@ caso.
   categoria e os nomes dos campos. Nenhum evento leva os valores, a mensagem do erro nem o corpo da
   resposta. Cada evento é uma peça só, `sceneUpdated` e `sceneUpdateRejected`.
 
-Na raiz, `UseCases` reúne os casos de uso (`loadScenes` e `moveScene`) numa só forma: é o que a
+Na raiz, `UseCases` reúne os casos de uso (`loadScenes`, `moveScene` e `updateScene`) numa só forma: é o que a
 composição entrega à interface, que conhece os tipos e nunca a construção.
 
 ## Estrutura
@@ -204,6 +204,7 @@ Os fakes das portas (`scenePlacementSaverFake`, `sceneSaverFake`, `sceneFetcherF
 | #9 | `UseCases` passa a ter o `loadScenes`, ao lado do `moveScene`: a composição o monta com o `httpSceneFetcher`. |
 | #10 | O `moveScene` passa a receber também a porta `InstantSource`: mover é uma atualização, e a cena gravada leva o instante em `updatedAt`. |
 | #12 | Acrescenta o caso de uso `updateScene`: edita título, descrição, episódio e local pela porta `SceneSaver`, carimba o `updatedAt` e registra um evento por edição (`scene.updated` e `scene.update_rejected`). Ainda não está em `UseCases`. |
+| #13 | O `updateScene` entra em `UseCases`, e a composição o monta com o `httpSceneSaver`. |
 
 ## Histórico de mudanças internas
 
