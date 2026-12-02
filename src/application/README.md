@@ -50,6 +50,21 @@ caso.
   mensagem do erro nem o corpo da resposta. Cada evento é uma peça só, `scenesLoaded` e
   `scenesLoadFailed`.
 
+- **`scene/updateScene`** — editar os campos de uma cena (título, descrição, episódio e local) e
+  gravar. O pedido (`UpdateSceneCommand`) traz a cena e o que a pessoa mudou (`SceneChanges`, do
+  domínio), já com valores do domínio: a leitura e a validação do texto digitado vêm antes. Não há
+  carimbo nem lugar no pedido: o `updatedAt` é do sistema, e a etapa e a posição mudam por
+  `moveScene`. Os passos: aplicar a edição com `editScene`, carimbando a atualização com o instante
+  da porta `InstantSource`, e gravar pela porta `SceneSaver`. Uma edição sem nenhum campo devolve a
+  cena como está, sem gravar, sem carimbar, sem registrar e sem gastar um `ActionId`. A cena
+  devolvida é a que o servidor confirmou, ou a falha (`SceneNotFound`, `NetworkFailure`,
+  `UnexpectedStatus` ou `MalformedResponse`), e é só a partir dela que o estado da interface deve
+  mudar. O resultado é registrado **quando já é conhecido**: `scene.updated` (`info`), com o gesto, a
+  cena e os **nomes** dos campos alterados, e `scene.update_rejected`, no nível da categoria do erro
+  (uma cena que sumiu é `warn`, uma falha do servidor é `error`), com o gesto, a cena, o código, a
+  categoria e os nomes dos campos. Nenhum evento leva os valores, a mensagem do erro nem o corpo da
+  resposta. Cada evento é uma peça só, `sceneUpdated` e `sceneUpdateRejected`.
+
 Na raiz, `UseCases` reúne os casos de uso (`loadScenes` e `moveScene`) numa só forma: é o que a
 composição entrega à interface, que conhece os tipos e nunca a construção.
 
@@ -75,14 +90,21 @@ src/application
 │   │   ├── LoadScenes.ts                     # o tipo da função do caso de uso
 │   │   ├── scenesLoaded.ts                   # o evento scenes.loaded: a página chegou
 │   │   └── scenesLoadFailed.ts               # o evento scenes.load_failed, no nível da categoria
-│   └── moveScene                             # mover para outra etapa ou reordenar na coluna
-│       ├── createMoveScene.ts                # a fábrica: recebe as portas, devolve a função pronta
-│       ├── MoveSceneCommand.ts               # a cena e o alvo da soltura
-│       ├── MoveSceneDeps.ts                  # as portas: gravar, registrar o log, gerar o ActionId e a hora
-│       ├── MoveSceneError.ts                 # a união das falhas possíveis
-│       ├── MoveScene.ts                      # o tipo da função do caso de uso
-│       ├── sceneMoved.ts                     # o evento scene.moved: o servidor confirmou
-│       └── sceneMoveRejected.ts              # o evento scene.move_rejected, no nível da categoria
+│   ├── moveScene                             # mover para outra etapa ou reordenar na coluna
+│   │   ├── createMoveScene.ts                # a fábrica: recebe as portas, devolve a função pronta
+│   │   ├── MoveSceneCommand.ts               # a cena e o alvo da soltura
+│   │   ├── MoveSceneDeps.ts                  # as portas: gravar, registrar o log, gerar o ActionId e a hora
+│   │   ├── MoveSceneError.ts                 # a união das falhas possíveis
+│   │   ├── MoveScene.ts                      # o tipo da função do caso de uso
+│   │   ├── sceneMoved.ts                     # o evento scene.moved: o servidor confirmou
+│   │   └── sceneMoveRejected.ts              # o evento scene.move_rejected, no nível da categoria
+│   └── updateScene                           # editar título, descrição, episódio e local
+│       ├── createUpdateScene.ts              # a fábrica: recebe as portas, devolve a função pronta
+│       ├── sceneUpdated.ts                   # o evento scene.updated: o servidor confirmou
+│       ├── sceneUpdateRejected.ts            # o evento scene.update_rejected, no nível da categoria
+│       ├── UpdateSceneCommand.ts             # a cena e o que a pessoa mudou
+│       ├── UpdateSceneDeps.ts                # as portas: gravar, registrar o log, gerar o ActionId e a hora
+│       └── UpdateScene.ts                    # o tipo da função do caso de uso
 └── UseCases.ts                               # os casos de uso já montados, que a apresentação recebe
 ```
 
@@ -154,6 +176,8 @@ Atualize-a a cada PR que mudar a árvore.
 | `sceneMoveRejected` | `sceneMoveRejected.test.ts` (o nível de cada uma das sete falhas, o código e a categoria, e sem a mensagem do erro nem o que ele guarda além do código) |
 | `createLoadScenes` | `createLoadScenes.test.ts` (devolve a página e o total como o servidor os entregou, passa a consulta inalterada, trata a coluna vazia como página sem cenas, devolve as falhas como vieram, cria um `ActionId` por busca e o entrega ao servidor, e registra um evento só por busca, sem alterar o resultado) |
 | `scenesLoaded` | `scenesLoaded.test.ts` (o evento `scenes.loaded` em `info`, com o gesto, a coluna, a contagem e o total, e nunca as cenas) |
+| `createUpdateScene` | `createUpdateScene.test.ts` (grava a cena com os campos novos e o carimbo da atualização, entrega à porta o que a edição muda, deixa o carimbo de criação, a etapa e a posição, devolve a cena como o servidor a confirmou, e não altera a recebida; a edição vazia não grava, não carimba, não registra e não gasta um `ActionId`; devolve cada falha do servidor como veio; cria um `ActionId` por edição; e registra um evento só, no nível certo, sem os valores) |
+| `sceneUpdated`, `sceneUpdateRejected` | os dois `*.test.ts` de mesmo nome (o evento com o gesto, a cena e os nomes dos campos em ordem alfabética, o nível de cada falha, e nunca os valores, a mensagem do erro nem o corpo) |
 | `scenesLoadFailed` | `scenesLoadFailed.test.ts` (o nível de cada falha, o código e a categoria, e sem a mensagem do erro) |
 | Estrutura da camada | os testes de `tests/architecture`, que leem esta camada como as demais |
 
@@ -162,10 +186,11 @@ Peças sem teste próprio, só de tipos, que o compilador confere e que o caso d
 | Peça sem teste próprio | Coberta junto de | Por quê |
 |---|---|---|
 | `MoveScene`, `MoveSceneCommand`, `MoveSceneDeps`, `MoveSceneError` | `createMoveScene.test.ts` | são formas de dados e o tipo da função, sem valor em execução |
+| `UpdateScene`, `UpdateSceneCommand`, `UpdateSceneDeps` | `createUpdateScene.test.ts` | são o tipo da função, o pedido e as portas, sem valor em execução |
 | `LoadScenes`, `LoadScenesDeps` | `createLoadScenes.test.ts` | são o tipo da função e as portas, sem valor em execução |
 | `UseCases` | `buildUseCases.test.ts`, em `tests/composition` | é a forma do que a composição monta, sem valor em execução |
 
-Os fakes das portas (`scenePlacementSaverFake`, `sceneFetcherFake`, `logRecorderFake` e `idSourceFake`) ficam em
+Os fakes das portas (`scenePlacementSaverFake`, `sceneSaverFake`, `sceneFetcherFake`, `logRecorderFake`, `instantSourceFake` e `idSourceFake`) ficam em
 `tests/fakes/` e guardam o que receberam, para o teste comparar.
 
 ## Evolução
@@ -178,6 +203,7 @@ Os fakes das portas (`scenePlacementSaverFake`, `sceneFetcherFake`, `logRecorder
 | #8 | Acrescenta o caso de uso `loadScenes`: busca uma página de cenas de uma coluna pela porta `SceneFetcher`, devolve a página com o total da coluna e registra um evento por busca (`scenes.loaded` e `scenes.load_failed`). Ainda não está em `UseCases`. |
 | #9 | `UseCases` passa a ter o `loadScenes`, ao lado do `moveScene`: a composição o monta com o `httpSceneFetcher`. |
 | #10 | O `moveScene` passa a receber também a porta `InstantSource`: mover é uma atualização, e a cena gravada leva o instante em `updatedAt`. |
+| #12 | Acrescenta o caso de uso `updateScene`: edita título, descrição, episódio e local pela porta `SceneSaver`, carimba o `updatedAt` e registra um evento por edição (`scene.updated` e `scene.update_rejected`). Ainda não está em `UseCases`. |
 
 ## Histórico de mudanças internas
 

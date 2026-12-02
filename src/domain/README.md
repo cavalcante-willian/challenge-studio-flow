@@ -97,6 +97,15 @@ e o cálculo de **onde uma cena solta fica**. Nenhum código de negócio usa `Da
   cena, e só aceita ficar na mesma etapa (reordenar) ou avançar para a seguinte, devolvendo
   `InvalidTransition` no resto. Mover é uma atualização: `placeScene` recebe o instante e o grava em
   `updatedAt`, sem tocar o `createdAt`.
+- **`scene/edit`** — a edição dos campos de uma cena. `SceneChanges` é o que uma edição muda: só
+  título, descrição, episódio e local, e só os que a pessoa mudou. Um campo ausente não é tocado, e
+  `undefined` não é um valor (`exactOptionalPropertyTypes`, ligado no `tsconfig`). Não há `id`, etapa,
+  posição nem carimbos: o lugar muda por `placeScene`, e os carimbos são do sistema. `editScene` é a
+  única forma de editar: devolve a cena com os campos novos e o `updatedAt` com o instante dado, sem
+  tocar o `createdAt`, o lugar nem a identidade, e sem alterar a cena recebida. `hasChanges` diz se a
+  edição muda algum campo, porque uma edição vazia não tem o que gravar nem o que carimbar, e
+  `changedFieldNames` diz os **nomes** dos campos (em ordem alfabética), que é tudo o que um log pode
+  dizer de uma edição.
 - **`scene/stamp`** — os carimbos de tempo de uma cena. `createdAt` é o momento da criação, gravado
   uma vez e nunca alterado; `updatedAt` é o da última atualização, novo a cada alteração. **São do
   sistema:** nenhum formulário os carrega, e nenhuma operação aceita um valor de fora. Uma data de
@@ -147,7 +156,10 @@ e o cálculo de **onde uma cena solta fica**. Nenhum código de negócio usa `Da
   (`ScenePageQuery`) e o `ActionId`, e devolve a página (`ScenePage`) como o servidor a entregou, já na
   ordem da coluna, ou uma `SceneGatewayError`. A paginação é do servidor, e o adaptador nunca busca a
   lista inteira para cortar na memória. Ler não muda nada, e por isso repetir a busca é seguro.
-  `IdSource` gera identificadores: o domínio não sorteia nada.
+  `SceneSaver` grava a edição dos campos de uma cena: recebe a cena já editada, o que a edição muda
+  (`SceneChanges`) e o `ActionId`, e o adaptador envia só esses campos e o carimbo da atualização, e
+  devolve a cena como o servidor a confirmou ou uma `SceneGatewayError`. Nunca reenvia o lugar nem o
+  carimbo de criação. `IdSource` gera identificadores: o domínio não sorteia nada.
 - **`page`** — o vocabulário da paginação. `PageNumber` é a página, a partir de 1; `PageSize` é quantos
   itens cabem nela, de 1 até `MAX_PAGE_SIZE` (100); e `TotalCount` é quantos itens a lista inteira tem,
   inclusive zero. Cada um tem marca e um único ponto de criação (`parsePageNumber`, `parsePageSize` e
@@ -282,7 +294,8 @@ src/domain
 │   ├── IdSource.ts                           # gerar identificadores
 │   ├── SceneFetcher.ts                       # buscar uma página de cenas de uma coluna
 │   ├── SceneGatewayError.ts                  # SceneNotFound | erro de integração
-│   └── ScenePlacementSaver.ts                # gravar a etapa e a posição de uma cena
+│   ├── ScenePlacementSaver.ts                # gravar a etapa, a posição e o carimbo de uma cena
+│   └── SceneSaver.ts                         # gravar a edição dos campos de uma cena
 ├── README.md                                 # este arquivo
 ├── result                                    # o resultado de quem pode falhar
 │   ├── chainResultAsync.ts                   # encadear um passo assíncrono que pode falhar
@@ -306,6 +319,12 @@ src/domain
 │   │   ├── rule                              # regras da descrição
 │   │   │   └── isSceneDescription.ts         # cabe no limite e só tem a quebra de linha como controle
 │   │   └── SceneDescription.ts               # texto de várias linhas, com marca
+│   ├── edit                                  # a edição dos campos de uma cena
+│   │   ├── changedFieldNames.ts              # os nomes dos campos que a edição muda
+│   │   ├── editScene.ts                      # a única forma de editar: os campos e o updatedAt
+│   │   ├── rule                              # regras da edição
+│   │   │   └── hasChanges.ts                 # a edição muda algum campo
+│   │   └── SceneChanges.ts                   # o que uma edição muda: só os campos editados
 │   ├── episode                               # o episódio da cena
 │   │   ├── EpisodeNumber.ts                  # inteiro positivo, com marca
 │   │   ├── parseEpisodeNumber.ts             # o único ponto de criação: o texto do servidor vira número
@@ -479,6 +498,7 @@ Atualize-a a cada PR que mudar a árvore.
 | As oito regras de `time/calendarDate/rule` | os oito `*.test.ts` de mesmo nome (`2025-6-5`, `2025-02-30`, `1900-02-29` recusados; `2024-02-29` e `2000-02-29` aceitos) |
 | `compareScenes`, `isBefore` | `compareScenes.test.ts`, `isBefore.test.ts` (posição, desempate pelo id, `"10"` antes de `"2"`) |
 | `isSameStep`, `isImmediateNextStep`, `isAllowedMove`, `requireValidMove` | os quatro `*.test.ts` de mesmo nome (cada etapa; pular, voltar e sair da última recusados) |
+| `hasChanges`, `changedFieldNames`, `editScene` | os três `*.test.ts` de mesmo nome (a edição vazia recusada e o texto vazio contado como valor, os nomes em ordem alfabética e sem valores, e a edição que troca só os campos dados, carimba o `updatedAt`, deixa o `createdAt`, o lugar e a identidade, e não altera a cena recebida) |
 | `placeScene` | `placeScene.test.ts` (avança, reordena, reordena na última etapa, três recusas, a cena recebida não muda, e o `updatedAt` carimbado com o instante dado, trocando o anterior e deixando o `createdAt` como estava) |
 | `recordedStamp`, `unrecordedStamp`, `parseStamp` | os três `*.test.ts` de mesmo nome (o instante registrado como texto, o carimbo ausente como texto vazio sem inventar data, o vazio lido como a cena nunca carimbada, e o texto sem milissegundos, com fuso, com dia inexistente ou com espaço nas pontas recusado com `InvalidInstant`) |
 | `othersInColumn`, `placeInSlot`, `isMovingDownWithin`, `slotNextTo` | os quatro `*.test.ts` de mesmo nome (cada encaixe, coluna vazia, subir, descer, vir de outra coluna) |
@@ -493,6 +513,7 @@ Peças sem teste próprio, só de tipos, que o compilador confere e que cada pe�
 | `DomainErrorShape`, `DomainError`, `ErrorCategory`, as quatro `*ErrorShape` e as quatro uniões de categoria (`RuleViolationError`, `ValidationError`, `NotFoundError`, `IntegrationError`) | os testes das fábricas de erro | só existem como contrato de uma variante, e cada variante os exercita |
 | `InvalidTransition`, `NoRoomForPosition`, `InvalidPosition`, `SceneNotFound`, `NetworkFailure`, `UnexpectedStatus`, `MalformedResponse` | o teste da fábrica de mesmo nome | o tipo é o que a fábrica devolve |
 | `InstantSource`, `Instant` | `sinkLogRecorder.test.ts`, em `tests/infrastructure`, com o fake `instantSourceFake` | são o contrato da porta e a forma do dado; o fake devolve os instantes que o teste escolhe |
+| `SceneSaver`, `SceneChanges` | `createUpdateScene.test.ts`, em `tests/application`, com o fake `sceneSaverFake` | são o contrato da porta e a forma dos dados; o caso de uso prova que a edição chega à porta com o que ela muda e o `ActionId`, e o que cada falha dela faz |
 | `ScenePlacementSaver`, `SceneGatewayError`, `IdSource` | `createMoveScene.test.ts`, em `tests/application`, com os fakes `scenePlacementSaverFake` e `idSourceFake` | são o contrato da porta; o caso de uso que a consome prova o que cada falha dela faz e que o `ActionId` chega até ela |
 | `SceneFetcher`, `ScenePageQuery`, `ScenePage`, `PageNumber`, `PageSize`, `TotalCount` | `createLoadScenes.test.ts`, em `tests/application`, com o fake `sceneFetcherFake` | são o contrato da porta e as formas dos dados; o caso de uso prova que a consulta chega inalterada, que o `ActionId` a acompanha e o que cada falha faz |
 | `LogRecorder`, `LogField`, `LogLevel` | `logAt.test.ts` e `createMoveScene.test.ts`, com o fake `logRecorderFake` | são o contrato do log e as formas dos dados; o fake guarda os eventos e o teste os compara |
@@ -513,6 +534,7 @@ Peças sem teste próprio, só de tipos, que o compilador confere e que cada pe�
 | #9 | Acrescenta `collectResults` em `result`, que junta uma lista de resultados num só. |
 | #10 | A `Scene` passa a ter os carimbos `createdAt` e `updatedAt`, do sistema, com `Stamp` (Null Object), `recordedStamp`, `unrecordedStamp` e `parseStamp`. `placeScene` passa a receber o instante e a gravá-lo em `updatedAt`, o que muda a sua assinatura. O `ScenePlacementSaver` passa a gravar também o carimbo da atualização. |
 | #11 | Sai a data de gravação editável: a `Scene` perde o `recordDate`, e saem `RecordDate`, `parseRecordDate`, as regras do B4 (`DateCheck`, `isNotInThePast`, `requireNotInThePast`) e os erros `RecordDateInPast` e `InvalidCalendarDate`. Saem também o tipo `CalendarDate` e o `parseCalendarDate`, que só o `recordDate` usava. Ficam as regras de `time/calendarDate`, que o `Instant` usa. |
+| #12 | Acrescenta a edição dos campos de uma cena (`scene/edit`: `SceneChanges`, `editScene`, `hasChanges` e `changedFieldNames`) e a porta `SceneSaver`, que grava a edição. Passam a valer `noUncheckedIndexedAccess` e `exactOptionalPropertyTypes`, que os documentos já mandavam ligar e o `tsconfig` não ligava. |
 
 ## Histórico de mudanças internas
 
