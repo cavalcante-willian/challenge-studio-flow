@@ -26,6 +26,22 @@ describe('infrastructure · http · pipeline · request · buildUrl', () => {
     );
   });
 
+  it('acrescenta a consulta, na ordem em que vem', () => {
+    expect(buildUrl('http://localhost:3001', '/scenes', { step: '2', _page: '1' })).toBe(
+      'http://localhost:3001/scenes?step=2&_page=1',
+    );
+  });
+
+  it('codifica o valor de um parâmetro, e não o deixa mudar a rota', () => {
+    expect(buildUrl('http://localhost:3001', '/scenes', { q: 'a&b=c d' })).toBe(
+      'http://localhost:3001/scenes?q=a%26b%3Dc+d',
+    );
+  });
+
+  it('não leva consulta quando não há parâmetros', () => {
+    expect(buildUrl('http://localhost:3001', '/scenes', {})).toBe('http://localhost:3001/scenes');
+  });
+
   it('mantém um segmento já codificado, sem codificar de novo', () => {
     expect(buildUrl('http://localhost:3001', '/scenes/a%2Fb')).toBe(
       'http://localhost:3001/scenes/a%2Fb',
