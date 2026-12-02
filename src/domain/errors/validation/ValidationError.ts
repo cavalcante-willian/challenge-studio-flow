@@ -1,4 +1,3 @@
-import { type InvalidCalendarDate } from '@/domain/errors/validation/InvalidCalendarDate';
 import { type InvalidDescription } from '@/domain/errors/validation/InvalidDescription';
 import { type InvalidEnvironment } from '@/domain/errors/validation/InvalidEnvironment';
 import { type InvalidEpisodeNumber } from '@/domain/errors/validation/InvalidEpisodeNumber';
@@ -11,11 +10,9 @@ import { type InvalidSceneId } from '@/domain/errors/validation/InvalidSceneId';
 import { type InvalidSceneTitle } from '@/domain/errors/validation/InvalidSceneTitle';
 import { type InvalidStepId } from '@/domain/errors/validation/InvalidStepId';
 import { type InvalidTotalCount } from '@/domain/errors/validation/InvalidTotalCount';
-import { type RecordDateInPast } from '@/domain/errors/validation/RecordDateInPast';
 
 /** Todos os erros de validação. Um caso novo da categoria entra só nesta união. */
 export type ValidationError =
-  | InvalidCalendarDate
   | InvalidDescription
   | InvalidEnvironment
   | InvalidEpisodeNumber
@@ -27,5 +24,4 @@ export type ValidationError =
   | InvalidSceneId
   | InvalidSceneTitle
   | InvalidStepId
-  | InvalidTotalCount
-  | RecordDateInPast;
+  | InvalidTotalCount;
