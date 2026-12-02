@@ -23,7 +23,6 @@ const environment = (name: Environment['name']): Environment => ({
 const confirmed = aSceneJson({
   title: 'Cena',
   description: '',
-  recordDate: null,
   recordLocation: '',
 });
 const scene = aScene({ id: aSceneId('7'), step: 3, position: aPosition(2048) });

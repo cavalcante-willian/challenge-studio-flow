@@ -72,7 +72,6 @@ describe('infrastructure · scene · httpScenePlacementSaver', () => {
       step: 3,
       position: 3000,
       episode: 1,
-      recordDate: '2025-07-20',
       recordLocation: 'Estúdio Central',
       createdAt: '',
       updatedAt: '',
