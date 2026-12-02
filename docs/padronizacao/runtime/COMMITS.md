@@ -284,8 +284,8 @@ português, porque aparece no changelog para humanos lerem.
 o rodapé:
 
 - **Os dados:** `api.json` ganha `position` e `productionId` e perde `columnId` e
-  `version`; o formato da data passa pelo tipo `CalendarDate`
-  ([`API.md`](../qualidade/API.md)).
+  `version`, e o `recordDate` vira `createdAt`, um instante do sistema, lido pelo tipo
+  `Stamp` ([`API.md`](../qualidade/API.md)).
 - **O contrato com o servidor:** o verbo de escrita passa de `PUT` (que substitui o
   registro) para `PATCH` (que o mescla), e a paginação passa a ser por coluna.
 

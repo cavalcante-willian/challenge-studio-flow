@@ -178,11 +178,7 @@ domain/                                    # TypeScript puro: sem React, sem DOM
 │   └── …
 ├── time/
 │   ├── Instant.ts                         # texto ISO-8601 em UTC — codigo/VALORES.md §1
-│   ├── calendarDate/
-│   │   ├── CalendarDate.ts                # "AAAA-MM-DD" num tipo de marca
-│   │   ├── parseCalendarDate.ts           # o único ponto de criação
-│   │   ├── compareCalendarDates.ts
-│   │   ├── InvalidCalendarDate.ts
+│   ├── calendarDate/                      # só as regras do dia do calendário, que o `Instant` usa: não há tipo de data civil
 │   │   └── rule/                          # hasCalendarFormat, isExistingCalendarDay, isLeapYear, divisibleBy…
 │   ├── instant/
 │   │   ├── Instant.ts                     # "AAAA-MM-DDTHH:mm:ss.sssZ" (UTC) num tipo de marca
@@ -190,7 +186,7 @@ domain/                                    # TypeScript puro: sem React, sem DOM
 │   │   └── rule/                          # hasInstantFormat, hasExistingInstantDay, hasHourInRange, hasMinuteInRange, hasSecondInRange, isInstant
 │   └── ports/
 │       ├── InstantSource.ts               # now(): Instant
-│       ├── TodaySource.ts                 # today(): CalendarDate — só nasce com quem a use
+│       ├── TodaySource.ts                 # o dia de hoje — só nasce com quem a use (hoje ninguém: a data de gravação saiu)
 │       └── Clock.ts                       # só compõe as duas operações — idem
 ├── step/                                  # as etapas do fluxo
 │   ├── StepId.ts                          # união literal 1 | 2 | 3 | 4 | 5
@@ -206,17 +202,13 @@ domain/                                    # TypeScript puro: sem React, sem DOM
 │   ├── title/                             # SceneTitle, SCENE_TITLE_MAX_LENGTH, parseSceneTitle, rule/isSceneTitle
 │   ├── description/                       # SceneDescription (várias linhas, opcional), parseSceneDescription
 │   ├── episode/                           # EpisodeNumber, parseEpisodeNumber: texto da API → inteiro positivo
-│   ├── recordDate/
-│   │   ├── RecordDate.ts                  # interface com comportamento — codigo/CONDICIONAIS.md §8
-│   │   ├── scheduledRecordDate.ts
-│   │   └── unscheduledRecordDate.ts       # Null Object: a cena sem data
 │   ├── stamp/                             # Stamp (Null Object), recordedStamp, unrecordedStamp, parseStamp: `createdAt` e `updatedAt`, do sistema
 │   ├── page/                              # ScenePageQuery (coluna, página, tamanho) e ScenePage (cenas e total da coluna)
 │   ├── location/                          # RecordLocation (uma linha, opcional: o vazio vale), parseRecordLocation
 │   ├── position/                          # Position (chave de ordem ≥ 0, com espaçamento), parsePosition
 │   ├── draft/
 │   │   └── NewScene.ts                    # a cena ainda não gravada: sem id e sem posição
-│   └── rule/                              # isImmediateNextStep, isNotInThePast, isNotFinished, canMoveScene, MoveRequest, DateCheck
+│   └── rule/                              # isImmediateNextStep, isNotFinished, canMoveScene, MoveRequest
 ├── board/
 │   ├── Board.ts
 │   ├── groupScenesByStep.ts               # uma passada, não uma por coluna — qualidade/PERFORMANCE.md
@@ -243,7 +235,7 @@ domain/                                    # TypeScript puro: sem React, sem DOM
 │   ├── notFound/                          # SceneNotFound, ProductionNotFound
 │   ├── ruleViolation/                     # InvalidTransition, SceneAlreadyFinished, RejectedByServer
 │   ├── conflict/                          # Conflict (versão divergente)
-│   ├── validation/                        # ValidationError, RecordDateInPast, TitleRequired… (carregam `fieldErrors`)
+│   ├── validation/                        # ValidationError, InvalidSceneTitle, InvalidEpisodeNumber… (carregam `fieldErrors`)
 │   └── integration/                       # NetworkFailure, UnexpectedStatus, MalformedResponse
 ├── action/
 │   ├── ActionId.ts                        # o identificador de um gesto da pessoa — runtime/OBSERVABILIDADE.md
@@ -335,7 +327,7 @@ infrastructure/                            # implementa as portas de `domain`; c
 │   ├── sceneStampsFrom.ts, stampFrom.ts   # os carimbos `createdAt` e `updatedAt`: ausente é a cena nunca carimbada
 │   ├── sceneBoardFrom.ts, sceneDetailsFrom.ts         # o que o quadro precisa e o que a pessoa vê e edita
 │   ├── sceneIdFrom.ts, stepFrom.ts, positionFrom.ts   # cada campo do JSON → o tipo do domínio
-│   ├── titleFrom.ts, descriptionFrom.ts, episodeFrom.ts, recordDateFrom.ts, recordLocationFrom.ts
+│   ├── titleFrom.ts, descriptionFrom.ts, episodeFrom.ts, recordLocationFrom.ts
 │   ├── scenePlacementToJson.ts            # Scene → corpo do PATCH de lugar (a borda de saída)
 │   └── ScenePlacementPayload.ts
 ├── production/                            # httpProductionFetcher, productionFromJson, httpProductionGateway
@@ -362,9 +354,7 @@ infrastructure/                            # implementa as portas de `domain`; c
 │       └── exportDiagnostics.ts           # o arquivo do "Baixar diagnóstico": cabeçalho + linhas já mascaradas
 ├── time/
 │   ├── instantOrThrow.ts                  # marca o texto do relógio como `Instant`
-│   ├── systemInstantSource.ts             # ÚNICO uso de `Date` do projeto; `systemClock` (o `Clock` inteiro) nasce com quem use o "hoje"
-│   ├── todayFromLocalParts.ts             # o "hoje" pelas partes locais — codigo/VALORES.md §6
-│   └── instantFromDate.ts
+│   └── systemInstantSource.ts             # ÚNICO uso de `Date` do projeto — codigo/VALORES.md §6; um `Clock` com o "hoje" só nasce com quem o use
 ├── id/
 │   └── randomIdSource.ts                  # `crypto.randomUUID`
 └── browser/
@@ -421,10 +411,10 @@ presentation/                              # React, estilos e eventos do navegad
 ├── scene/
 │   ├── card/                              # SceneCard.tsx, SceneCardProps.ts
 │   ├── detail/                            # o modal de detalhes: UM por tela, não um por cena
-│   ├── form/                              # um campo por arquivo: SceneTitleField, RecordDateField…
+│   ├── form/                              # um campo por arquivo: SceneTitleField, EpisodeField…
 │   └── create/                            # a criação de cena
 ├── production/                            # ProductionPicker, useProductions, useSelection
-├── format/                                # formatCalendarDate, formatInstant — apresentação, sem `Date` — codigo/VALORES.md §6.5
+├── format/                                # formatInstant — apresentação, sem `Date`: mostra os carimbos da cena
 └── styles/                                # global.css, theme.css — arquivos de estilo, fora da regra de export
 ```
 
@@ -456,13 +446,13 @@ tem regra, não instancia adaptador, não lê o ambiente.
 tests/                                     # espelha `src/`, pasta a pasta, fora de `src/`
 ├── domain/
 │   ├── step/canMove.test.ts
-│   ├── time/calendarDate/parseCalendarDate.test.ts
+│   ├── time/instant/parseInstant.test.ts
 │   └── …                                  # um arquivo de teste por arquivo de produção
 ├── application/
 │   └── scene/moveScene/createMoveScene.test.ts
 ├── infrastructure/
 │   ├── http/httpClient.test.ts            # contra o contrato HTTP (servidor simulado)
-│   └── time/todayFromLocalParts.test.ts   # rodado em mais de um fuso
+│   └── time/systemInstantSource.test.ts   # com o relógio falso do Vitest
 ├── presentation/
 │   ├── board/BoardColumn.test.tsx
 │   └── scene/detail/…
@@ -759,14 +749,14 @@ hook mora com o conceito que ele serve (`presentation/board/useBoard.ts`).
 domain/scene/
 ├── Scene.ts
 ├── placeScene.ts
-└── formatCalendarDate.ts      ← formatação é apresentação, não regra da cena
+└── formatInstant.ts           ← formatação é apresentação, não regra da cena
 
 // CORRETO — a fronteira da subpasta segue o motivo de mudar
 domain/scene/
 ├── Scene.ts
 └── placeScene.ts
 presentation/format/
-└── formatCalendarDate.ts
+└── formatInstant.ts
 ```
 
 **Por quê:** alterações de negócio tocam arquivos próximos uns dos outros,

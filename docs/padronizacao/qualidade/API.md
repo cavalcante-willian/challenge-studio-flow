@@ -308,16 +308,20 @@ por tipo, nunca decidida em cada adaptador.
 | `step` | inteiro de 1 a 5 | `StepId` |
 | `position` | inteiro ≥ 0, chave de ordem dentro da coluna (com espaçamento; não é índice) | `Position` |
 | `episode` | **texto** de um inteiro positivo (`"10"`) | `EpisodeNumber` |
-| `recordDate` | `AAAA-MM-DD`, com zeros, **ou ausente/`null`** (sem data) | `CalendarDate` ou o Null Object `unscheduledRecordDate` |
-| `updatedAt` | ISO-8601 em UTC, com `Z` | `Instant` |
+| `createdAt`, `updatedAt` | ISO-8601 em UTC, com milissegundos e `Z`, **ou ausente/`null`** (a cena nunca carimbada) | `Stamp` (`recordedStamp` ou o Null Object `unrecordedStamp`) |
 | Texto (`title`, `description`, `recordLocation`) | UTF-8, sem normalização do servidor | `SceneTitle`, … |
 
 - **Nomes em camelCase**, como já são.
 - **Datas** nunca em formato local e nunca com fuso implícito
   ([`VALORES.md`](../codigo/VALORES.md#1-datas-e-horas)).
-- **Ausente e `null` significam o mesmo**: "sem data". O servidor aceita `null`
-  (verificado), e o cliente o lê como o Null Object. **Para limpar uma data**, o
-  `PATCH` envia `recordDate: null`; **para não mexer**, omite o campo.
+- **Os carimbos são do sistema.** O cliente envia o `updatedAt`, vindo da
+  `InstantSource`, a cada atualização, e **nunca** o `createdAt`: o servidor o
+  guarda, e ele não muda. Nenhum formulário os carrega. O `recordDate` do código
+  inicial não é lido nem enviado: era a marcação de criação deixada aberta à
+  edição, e o campo é ignorado como qualquer outro desconhecido.
+- **Ausente e `null` significam o mesmo**: "nunca carimbada". O servidor aceita
+  `null` (verificado), e o cliente o lê como o Null Object. **Para não mexer** num
+  campo, o `PATCH` omite o campo.
 - **Campo desconhecido na resposta é ignorado**; campo obrigatório ausente ou
   de tipo errado é `MalformedResponse`. **Na saída**, só os campos conhecidos.
 - **Coleção sempre como array**, mesmo vazia: a página fora do intervalo devolve
@@ -385,7 +389,7 @@ um histórico invisível.
 - **`GET` nunca altera estado**, e o cliente nunca usa `GET` para gravar.
 - **Nunca `PUT` para edição parcial.** Verificado: um `PUT` com `{"title":"…"}`
   deixa o registro só com `title` e `id` — **apaga** `step`, `episode`,
-  `recordDate` e o resto. A edição é `PATCH`.
+  `recordLocation` e o resto. A edição é `PATCH`.
 - **Nunca `POST` em rota de item** (`/scenes/{id}`): é `404`. Quem criou o bug no
   código inicial foi exatamente isso.
 - **A criação responde 201, e o cliente usa o corpo da resposta**, não o que

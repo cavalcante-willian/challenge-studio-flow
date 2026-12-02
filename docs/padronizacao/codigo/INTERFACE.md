@@ -414,7 +414,7 @@ export const Field = ({ label, hints, errors, children }: FieldProps) => {
   [`CONDICIONAIS.md`](CONDICIONAIS.md)), e a lista vem **do domínio**, não de uma
   tabela repetida na tela.
 - **`autoComplete`, `inputMode` e `type` corretos** em cada campo
-  (`type="date"` para a data de gravação).
+  (`inputMode="numeric"` para o episódio).
 - **Um clique de "Salvar" só envia uma vez**: o botão **não duplica** o envio, e o
   caso de uso é seguro por si
   ([`ASSINCRONIA.md`](../runtime/ASSINCRONIA.md#4-ordem-das-escritas-e-duplo-envio)).
@@ -552,7 +552,7 @@ export const sceneDetailCopy = {
 - **Capitalização de frase** ("Detalhes da cena"), sem CAIXA ALTA no texto (a
   transformação visual é do estilo, e o leitor de tela lê o texto como está).
 - **Datas e números** formatados pela apresentação
-  ([`VALORES.md`](VALORES.md#65-exibir-sem-passar-por-date)), em `pt-BR`.
+  ([`VALORES.md`](VALORES.md#66-exibir-o-instante-com-intl)), em `pt-BR`.
 - **Sem jargão técnico** ("erro 500", "payload", "JSON"): o texto é para quem usa.
 - **Se houver um segundo idioma**, a tabela de textos vira a fronteira da tradução
   — e a decisão entra em [`DECISOES.md`](../fundamentos/DECISOES.md) (e muda a regra

@@ -91,10 +91,10 @@ A cobertura é priorizada pela **superfície de risco** — onde um erro silenci
 
 | Prioridade | Área | Motivo |
 |---|---|---|
-| **Crítica** | `canMove`, `placeScene` e os casos de uso `moveScene`/`updateScene` (a transição só para a etapa seguinte; a data de gravação) | são as regras do README; erro aqui corrompe o quadro |
+| **Crítica** | `canMove`, `placeScene` e os casos de uso `moveScene`/`updateScene` (a transição só para a etapa seguinte; o carimbo da atualização) | são as regras do README; erro aqui corrompe o quadro |
 | **Crítica** | Falha de gravação: a tela **não** reflete o que o servidor recusou | o defeito mais grave do código inicial |
 | **Crítica** | `httpClient` e os adaptadores de cena (status, rede, resposta malformada, verbo certo) | a fronteira com um sistema que não controlamos |
-| **Crítica** | Datas civis e o "hoje" (`parseCalendarDate`, `todayFromLocalParts`, em mais de um fuso) | o defeito que só aparece para quem está atrás do UTC |
+| **Crítica** | O instante e os carimbos (`parseInstant`, `placeScene`, `systemInstantSource`) | o defeito de data do código inicial, e um carimbo que só o sistema escreve |
 | **Alta** | Reordenação e criação de cena (posição, persistência, rollback) | as duas funcionalidades novas |
 | **Alta** | `validateFields`, regras de campo e `sceneFromJson` | primeira linha de defesa |
 | **Alta** | Corrida de respostas e cancelamento ([`ASSINCRONIA.md`](../runtime/ASSINCRONIA.md)) | controles que falham em silêncio |
@@ -326,7 +326,7 @@ peça própria — e, neste projeto, **toda** função é uma peça com arquivo 
 ```tsx
 // CORRETO — papel, rótulo e texto; sobrevive a qualquer refatoração
 await userEvent.click(screen.getByRole('button', { name: 'Salvar' }));
-expect(await screen.findByRole('alert')).toHaveTextContent('a data de gravação não pode estar no passado');
+expect(await screen.findByRole('alert')).toHaveTextContent('Informe um título de até 80 caracteres, sem caracteres de controle.');
 
 // ERRADO — classe de estilo, estrutura do DOM, estado interno
 expect(container.querySelector('.text-red-500')).toBeTruthy();
@@ -360,7 +360,7 @@ nunca carregados de arquivos externos, nunca de dump de uma API real.
 
 ```ts
 // CORRETO — a fábrica tem valores válidos por padrão; o teste declara só a diferença
-const scene = aScene({ step: 2, recordDate: aDate('2099-01-01') });
+const scene = aScene({ step: 2, createdAt: recordedStamp(anInstant('2026-01-02T03:04:05.006Z')) });
 
 // ERRADO — fixture misteriosa vinda de fora
 const scene = JSON.parse(readFileSync('cena-valida.json', 'utf8'));   // de onde veio? o que contém?
@@ -489,7 +489,7 @@ do desafio**.
 | Mover cena só para a **etapa imediatamente seguinte**; não voltar nem pular | `canMove` (matriz de todas as combinações), `placeScene`, `createMoveScene` e o reducer do quadro |
 | O campo de status do modal mostra **apenas o próximo status válido** | `SceneDetailModal`: as opções são só a etapa atual e a seguinte; na última etapa, nenhuma seguinte |
 | A coluna **não pisca** ao arrastar sobre a coluna de origem | `BoardColumn` não tem estado próprio: a mesma entrada produz sempre a mesma saída; a regra é `canMove` (ver o limite visual na seção 3) |
-| **Não aceitar data de gravação no passado**; igual ou posterior a hoje | `isRecordDateAcceptable` e o modal (ver a decisão abaixo) |
+| **Não aceitar data de gravação no passado** | não há data de gravação a escolher: o `recordDate` saiu, e `createdAt` e `updatedAt` são do sistema; `placeScene`, `createMoveScene` e o modal provam que nenhum carimbo vem do formulário (ver a decisão abaixo) |
 | Falha de API: **mensagem clara e nenhuma atualização como se persistida** | `SceneDetailModal` e `createUpdateScene`: com 404, aparece o `alert`, o modal continua aberto e o quadro não muda |
 | Performance com **listas grandes** | `boardRenders`: mover uma cena não renderiza de novo as outras |
 | **Criar cena** no quadro | `createCreateScene` e o formulário: nasce na primeira etapa, persiste, e a falha não a deixa na tela |
@@ -514,11 +514,13 @@ do desafio**.
 - **Ambiguidade vira decisão registrada, e o teste cobre a decisão.** Onde o
   README é omisso, a escolha fica documentada e testada, em vez de deduzida do
   código antigo. Exemplos:
-  - **Data de gravação de uma cena antiga:** o código inicial permitia qualquer
-    data; todas as 100 cenas de partida estão no passado. A decisão é recusar
-    **só** a data **alterada** para o passado ([`VALIDACAO.md`](VALIDACAO.md#8-validação-de-estado-no-caso-de-uso)),
-    e um teste fixa os dois lados: a data não alterada passa, a nova no passado
-    é recusada.
+  - **Data de gravação:** o código inicial a deixava editável, e todas as 100
+    cenas de partida estão no passado. A decisão é que não há data de gravação a
+    escolher: o campo era a marcação da criação aberta à edição, e saiu
+    ([`VALIDACAO.md`](VALIDACAO.md#8-validação-de-estado-no-caso-de-uso)). Os
+    testes fixam o que o substitui: `createdAt` e `updatedAt` vêm da
+    `InstantSource`, o `moveScene` carimba a atualização e deixa o `createdAt`, e
+    nenhum comando carrega um carimbo.
   - **Onde nasce a cena criada:** na primeira etapa, ao fim da coluna.
 - **Onde o código inicial contradiz o README**, vale o README: o `POST` no
   modal, que o servidor recusa, é o defeito; a regra é "a tela não mostra como
@@ -660,8 +662,8 @@ até passar".
 
 | Fonte | Exemplo | Antídoto |
 |---|---|---|
-| Relógio real | `new Date()` no caso de uso | `clockFake` injetado |
-| **Fuso horário** | "hoje" que muda de dia às 21:00 em São Paulo | testes de data rodam em `UTC` **e** em fuso atrás do UTC ([`VALORES.md`](../codigo/VALORES.md#68-testes-que-fixam-esta-seção)) |
+| Relógio real | `new Date()` no caso de uso | `instantSourceFake` injetado |
+| **Fuso horário** | um dia que muda às 21:00 em São Paulo | testes que leem a hora local rodam em `UTC` **e** em fuso atrás do UTC ([`VALORES.md`](../codigo/VALORES.md#67-testes-que-fixam-esta-seção)) |
 | Estado compartilhado entre testes | dois testes alterando a mesma cena do servidor | cópia dos dados reiniciada por teste |
 | Ordem de execução | só passa na ordem do arquivo | a suíte também roda com `--sequence.shuffle` |
 | Rede e serviços externos | — | não há; o servidor é em processo |
@@ -759,10 +761,9 @@ muda o que a coluna "Documento" descreve atualiza o teste no mesmo PR.
 | fábrica de erro — código literal | `ERROS.md` §8 | uma fábrica com código diferente do tipo **não compila** | Tipo |
 | `fromAbsence`, `requireThat` | `CONDICIONAIS.md` §7 e §5 | os dois únicos guards do projeto fazem o que dizem | Unitário |
 | `canMove` (matriz completa) | README, B1 | só a etapa imediatamente seguinte é aceita | Unitário |
-| `parseCalendarDate` | `VALORES.md` §6 | recusa `2025-6-5` e `2025-02-30`; aceita `2024-02-29` | Unitário |
-| `isRecordDateAcceptable` | `VALIDACAO.md` §8 | data não alterada passa; nova no passado é recusada; hoje é aceito | Unitário |
-| `todayFromLocalParts` em **dois fusos** | `VALORES.md` §6.8 | 23:30 de 15/06 em São Paulo é `2025-06-15`, não `2025-06-16` | Integração |
-| `formatCalendarDate` em **dois fusos** | `VALORES.md` §6.5 | `2025-01-01` vira `01/01/2025` sob qualquer fuso | Unitário |
+| `parseInstant` | `VALORES.md` §6 | recusa `2025-06-05T23:23:13Z` e `2025-02-30T…`; aceita `2024-02-29T…` | Unitário |
+| `placeScene` | `VALORES.md` §6.5 | carimba o `updatedAt` com o instante dado e deixa o `createdAt` como estava | Unitário |
+| `systemInstantSource` | `VALORES.md` §6.4 | devolve o relógio em UTC, com milissegundos e `Z`, a cada chamada | Unitário |
 | `validateFields` | `VALIDACAO.md` §4 e §6 | todos os erros de uma vez, na ordem da tabela, sem o valor digitado | Unitário |
 | `sceneFromJson` | `VALIDACAO.md` §2 e §9 | recusa `step: "banana"` e `step: 99`; ignora campo desconhecido; recusa campo obrigatório ausente | Unitário |
 | `httpClient` nunca lança | `ERROS.md` §3 | rede indisponível, 404, 409, 5xx e corpo inválido viram `failure` | Integração |
@@ -771,7 +772,7 @@ muda o que a coluna "Documento" descreve atualiza o teste no mesmo PR.
 | `captureGlobalErrors` | `ERROS.md` §3 | erro de `window` e promessa rejeitada viram evento crítico | Integração |
 | `AppErrorBoundary` | `ERROS.md` §3 | erro de renderização mostra a recuperação; erro de event handler **não** a aciona e chega ao `window` | Componente |
 | Modal: só a próxima etapa | README, B2 | a lista de etapas oferece a atual e a seguinte | Componente |
-| Modal: data no passado | README, B4 | recusa **sem chamar a API**, com `alert` junto ao campo | Componente |
+| Modal: sem data de gravação | README, B4 | o modal não tem campo de data, e salvar não envia nenhum carimbo escolhido | Componente |
 | Modal: falha da API | README, B5 | com 404, mostra o `alert`, mantém o modal aberto e **não** atualiza o quadro | Componente |
 | `BoardColumn` sem estado | README, B3 | a mesma entrada produz a mesma saída | Componente |
 | `useScenes` — corrida | `TESTES.md` §13 | a resposta mais recente vale, qualquer que seja a ordem de chegada | Assíncrono |

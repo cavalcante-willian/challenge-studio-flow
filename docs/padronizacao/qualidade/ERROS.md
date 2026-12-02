@@ -155,7 +155,7 @@ quando um tipo novo de falha aparecer):
 | Não encontrado | `not-found` | informa e **recarrega** os dados | `SceneNotFound`, `ProductionNotFound` |
 | Violação de regra | `rule-violation` | recusa a ação, sem alarde (é resultado esperado) | `InvalidTransition`, `SceneAlreadyFinished`, `RejectedByServer` |
 | Conflito | `conflict` | informa e **recarrega** os dados | `VersionConflict` |
-| Validação | `validation` | mostra a mensagem junto ao campo | `TitleRequired`, `RecordDateInPast` |
+| Validação | `validation` | mostra a mensagem junto ao campo | `InvalidSceneTitle`, `InvalidEpisodeNumber` |
 | Integração | `integration` | informa, permite **tentar de novo** | `NetworkFailure`, `UnexpectedStatus`, `MalformedResponse` |
 
 O **comportamento por categoria é dado** (nível 1 de

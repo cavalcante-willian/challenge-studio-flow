@@ -113,7 +113,7 @@ campo certo). Ela **nunca** é controle de segurança: quem controla o navegador
 - **A saída é escapada pelo React.** Todo texto renderizado pelo caminho normal
   (`{valor}`) é tratado como texto, nunca como HTML. As exceções estão proibidas
   (seção 7).
-- **O formato é declarado, não presumido**: data (`parseCalendarDate`), número
+- **O formato é declarado, não presumido**: instante (`parseInstant`), número
   (`parseEpisodeNumber`), conjunto fechado (`step` de 1 a 5).
 - **O tamanho de todo texto é limitado** (`maxLength` e a regra da tabela): um
   título de 50 milhões de caracteres não pode travar a interface nem ser

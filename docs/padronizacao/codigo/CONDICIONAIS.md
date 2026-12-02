@@ -475,15 +475,19 @@ export const anyOf =
 // domain/scene/rule/isImmediateNextStep.ts
 export const isImmediateNextStep: Rule<MoveRequest> = ({ from, to }) => canMove(from, to);
 
-// domain/scene/rule/isNotInThePast.ts
-export const isNotInThePast: Rule<DateCheck> = ({ date, today }) => date >= today;
+// domain/scene/title/rule/isSceneTitle.ts — a composição de regras tem nome
+export const isSceneTitle = allOf<string>([
+  isNonBlankText,
+  isAtMostLength(SCENE_TITLE_MAX_LENGTH),
+  hasNoControlCharacters,
+]);
 
 // domain/scene/rule/canMoveScene.ts — a composição também tem nome
 export const canMoveScene = allOf<MoveRequest>([isImmediateNextStep, isNotFinished]);
 
 // ERRADO — condição muda inline; quem lê precisa decodificar a fórmula toda vez,
 // e a mesma fórmula reaparece copiada no modal e no arrastar
-if (from + 1 === to && from !== 5 && scene.recordDate >= today && !scene.locked) {
+if (from + 1 === to && from !== 5 && scene.title.trim() !== '' && !scene.locked) {
   /* ... */
 }
 ```
@@ -537,7 +541,7 @@ export const moveSceneSteps: readonly PipelineStep<MoveContext, MoveSceneError>[
 // ERRADO — cada etapa escondida num if; o leitor precisa executar a função
 // mentalmente para descobrir a ordem e o que acontece quando algo falha
 if (validateStep) { /* ... */ }
-if (scene.recordDate >= today) { /* ... */ }
+if (scene.episode > 0) { /* ... */ }
 if (config.persist) { /* ... */ }
 ```
 
@@ -597,29 +601,26 @@ export const failureKindOfWrong = (status: number): string => {
 
 ```ts
 // CORRETO — a ausência já sabe se comportar; zero checagem espalhada
-// domain/scene/recordDate/RecordDate.ts
-export interface RecordDate {
-  isBefore(day: string): boolean;
+// domain/scene/stamp/Stamp.ts
+export interface Stamp {
   asText(): string;
 }
 
-// domain/scene/recordDate/scheduledRecordDate.ts
-export const scheduledRecordDate = (date: string): RecordDate => ({
-  isBefore: (day) => date < day,
-  asText: () => date,
+// domain/scene/stamp/recordedStamp.ts
+export const recordedStamp = (instant: Instant): Stamp => ({
+  asText: () => instant,
 });
 
-// domain/scene/recordDate/unscheduledRecordDate.ts — a cena sem data não está "no passado" nem "no futuro"
-export const unscheduledRecordDate: RecordDate = {
-  isBefore: () => false,
+// domain/scene/stamp/unrecordedStamp.ts — a cena nunca carimbada não tem data inventada
+export const unrecordedStamp: Stamp = {
   asText: () => '',
 };
 
 // uso — linha reta, sem if
-const isLate = scene.recordDate.isBefore(today);
+const shown = scene.updatedAt.asText();
 
 // ERRADO — cada chamador repete a mesma bifurcação
-const isLateWrong = scene.recordDate !== undefined && scene.recordDate < today;
+const shownWrong = scene.updatedAt !== undefined ? scene.updatedAt : '';
 ```
 
 O mesmo vale para a interface: um **componente nulo** (`NoErrorMessage`,
@@ -645,17 +646,17 @@ export const sortScenes = (
   compare: (a: Scene, b: Scene) => number,
 ): readonly Scene[] => [...scenes].sort(compare);
 
-// domain/scene/compareByRecordDate.ts, compareByTitle.ts — um critério por arquivo
+// domain/scene/compareByEpisode.ts, compareByTitle.ts — um critério por arquivo
 // composition/… — a escolha vive em um lugar só, por tabela (nível 1), sem default silencioso
 export const comparatorByOrder: Record<SceneOrder, SceneComparator> = {
   title: compareByTitle,
-  recordDate: compareByRecordDate,
+  episode: compareByEpisode,
 };
 
 // ERRADO — a função pergunta, e cada pergunta nova edita a função
 export const sortScenesWrong = (scenes: Scene[], order: string): Scene[] => {
   if (order === 'title') return [...scenes].sort((a, b) => a.title.localeCompare(b.title));
-  if (order === 'date') return [...scenes].sort((a, b) => a.recordDate.localeCompare(b.recordDate));
+  if (order === 'episode') return [...scenes].sort((a, b) => a.episode - b.episode);
   return scenes;
 };
 ```
@@ -684,18 +685,17 @@ export const sceneFieldRules: Record<EditableSceneField, readonly FieldRule[]> =
   title: [required, maxLength(120)],
   description: [maxLength(500)],
   episode: [required],
-  recordDate: [required, notInThePast],
   recordLocation: [maxLength(120)],
 };
 
-// presentation/scene/form/RecordDateField.tsx — o navegador também recebe a regra
-// <input type="date" required min={today} />
+// presentation/scene/form/TitleField.tsx — o navegador também recebe a regra
+// <input type="text" required maxLength={SCENE_TITLE_MAX_LENGTH} />
 
 // ERRADO — guard manual repetido em todo lugar que recebe a mesma entrada
 export const saveWrong = (scene: SceneForm) => {
   if (!scene.title) throw new Error('title');
   if (scene.title.length > 120) throw new Error('title');
-  if (!scene.recordDate) throw new Error('date');
+  if (!scene.episode) throw new Error('episode');
 };
 ```
 
@@ -812,12 +812,12 @@ export const SceneCardWrong = ({ scene, error, isSaving }: Props) => (
   <div>
     {error && <p role="alert">{error}</p>}
     {isSaving ? <Spinner /> : <SaveButton />}
-    {scene.recordDate && <DateBadge date={scene.recordDate} />}
+    {scene.updatedAt && <StampBadge stamp={scene.updatedAt} />}
   </div>
 );
 
 // CORRETO — nenhum condicional: a lista de mensagens é vazia ou tem um item (renderiza 0 ou 1 alerta),
-// o botão vem de uma tabela por estado, e a data tem Null Object (nível 8)
+// o botão vem de uma tabela por estado, e o carimbo tem Null Object (nível 8)
 // presentation/scene/SceneCard.tsx
 export const SceneCard = ({ scene, messages, savingState }: Props) => {
   const Action = actionBySavingState[savingState]; // Record<SavingState, ComponentType>
@@ -825,7 +825,7 @@ export const SceneCard = ({ scene, messages, savingState }: Props) => {
     <div>
       <ErrorMessages messages={messages} />
       <Action />
-      <DateBadge date={scene.recordDate} />
+      <StampBadge stamp={scene.updatedAt} />
     </div>
   );
 };
