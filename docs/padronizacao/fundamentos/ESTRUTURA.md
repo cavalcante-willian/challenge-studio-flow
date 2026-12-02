@@ -318,7 +318,7 @@ infrastructure/                            # implementa as portas de `domain`; c
 │   └── isRecord.ts, recordFrom.ts, textFrom.ts, numberFrom.ts
 ├── scene/
 │   ├── httpSceneFetcher.ts                # um adaptador por papel da porta
-│   ├── httpSceneSaver.ts                  # PATCH em /scenes/:id
+│   ├── httpSceneSaver.ts                  # PATCH dos campos editados, em texto, em /scenes/:id
 │   ├── httpSceneCreator.ts
 │   ├── httpScenePlacementSaver.ts         # PATCH de step e position em /scenes/:id
 │   ├── httpSceneGateway.ts                # só compõe os adaptadores acima
@@ -432,7 +432,7 @@ composition/                               # ÚNICO lugar que instancia adaptado
 │   ├── rule/                              # hasHttpScheme, isApiBaseUrl
 │   └── readEnvironment.ts                 # ÚNICO lugar com `import.meta.env`
 ├── buildLogSinks.ts                       # os sinks por ambiente, por tabela (`sinksByEnvironment`) — codigo/CONDICIONAIS.md
-├── buildAdapters.ts                       # registrador, cliente HTTP, httpScenePlacementSaver, systemInstantSource, randomIdSource…
+├── buildAdapters.ts                       # registrador, cliente HTTP, httpScenePlacementSaver, httpSceneSaver, systemInstantSource, randomIdSource…
 ├── buildUseCases.ts                       # adaptadores + fábricas dos casos de uso → UseCases
 ├── bootstrap.ts                           # instala a captura global de erros e monta tudo
 └── AppRoot.tsx                            # providers + App; o que `main.tsx` renderiza

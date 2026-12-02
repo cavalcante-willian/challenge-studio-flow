@@ -62,7 +62,11 @@ domínio inteiro. É também o único lugar onde se captura exceção com `try/c
   substituiria o registro inteiro e apagaria o que o corpo não traz), com o id codificado na rota. O
   corpo é `ScenePlacementPayload`, com `step`, `position` e o carimbo da atualização (`updatedAt`),
   porque mover também é atualizar, montado por `scenePlacementToJson` sempre na mesma ordem. O
-  carimbo de criação nunca vai: o servidor o guarda, e ele não muda. A resposta só vira `Scene` em
+  carimbo de criação nunca vai: o servidor o guarda, e ele não muda. `httpSceneSaver` implementa
+  `SceneSaver` com o mesmo `PATCH`, mas o corpo, `SceneEditPayload`, traz **só os campos da edição**
+  e o `updatedAt`, montado por `sceneEditToJson`: a etapa e a posição nunca vão numa edição, para ela
+  não sobrescrever um lugar que outro gesto acabou de gravar. Todo campo vai como **texto**, como o
+  contrato o guarda: o episódio é o número `2` no domínio e `"2"` no JSON. A resposta só vira `Scene` em
   `sceneFromJson`, que junta três leituras: `sceneBoardFrom` (o que o quadro precisa: `id`, `step` e
   `position`), `sceneDetailsFrom` (o que a pessoa vê e edita: `title`, `description`, `episode` e
   `recordLocation`) e `sceneStampsFrom` (os carimbos `createdAt` e `updatedAt`, lidos por `stampFrom`:
@@ -215,9 +219,12 @@ src/infrastructure
 │   ├── episodeFrom.ts                        # o campo episode: texto do servidor → EpisodeNumber
 │   ├── httpSceneFetcher.ts                   # GET de uma página em /scenes
 │   ├── httpScenePlacementSaver.ts            # PATCH de step e position em /scenes/{id}
+│   ├── httpSceneSaver.ts                     # PATCH dos campos editados em /scenes/{id}
 │   ├── positionFrom.ts                       # o campo position como Position
 │   ├── recordLocationFrom.ts                 # o campo recordLocation como RecordLocation
 │   ├── sceneBoardFrom.ts                     # o que o quadro precisa: id, step e position
+│   ├── SceneEditPayload.ts                   # o corpo do PATCH da edição: campos em texto e updatedAt
+│   ├── sceneEditToJson.ts                    # a borda de saída da edição: campos → corpo
 │   ├── sceneDetailsFrom.ts                   # o que a pessoa vê e edita
 │   ├── sceneFromJson.ts                      # a borda de entrada: unknown → Scene validada
 │   ├── sceneIdFrom.ts                        # o campo id como SceneId
@@ -308,6 +315,8 @@ Atualize-a a cada PR que mudar a árvore.
 | `sceneBoardFrom`, `sceneDetailsFrom` | os dois `*.test.ts` de mesmo nome (cada um lê só os seus campos, e cada campo inválido é `MalformedResponse`) |
 | `scenePlacementToJson`, `sceneIdFrom`, `stepFrom`, `positionFrom` | os quatro `*.test.ts` de mesmo nome (só `step` e `position`, na mesma ordem, e o campo ausente, vazio, fora do fluxo, negativo ou fracionário recusado) |
 | `sceneFromJson` | `sceneFromJson.test.ts` (a cena válida com o episódio já como número, os campos desconhecidos ignorados, entre eles o `recordDate` do código inicial, a descrição e o local ausentes ou nulos lidos como vazios, os carimbos lidos ou ausentes, as pontas do título tiradas, os corpos inválidos, e que o corpo recebido não vai ao erro) |
+| `sceneEditToJson` | `sceneEditToJson.test.ts` (só os campos da edição e o `updatedAt`, o episódio como texto, o texto vazio como valor, e nunca o id, a etapa, a posição nem o carimbo de criação) |
+| `httpSceneSaver` | `httpSceneSaver.test.ts` (o `PATCH` só com os campos da edição, o id codificado na rota, a cena como o servidor a confirmou, o 404 como `SceneNotFound`, `MalformedResponse` e a falha do cliente repassada) |
 | `httpScenePlacementSaver` | `httpScenePlacementSaver.test.ts` (o `PATCH`, o id codificado na rota, a cena como o servidor a confirmou, o 404 como `SceneNotFound` com o id da cena e a resposta inválida como `MalformedResponse`) |
 | `sensitiveFieldNames`, `isSensitiveName`, `MASKED_VALUE` | os três `*.test.ts` de mesmo nome (a lista fechada, `Authorization` e `api_key` reconhecidos sem diferenciar caixa nem separador, e `tokenCount` e `t` não) |
 | `secretPatterns`, `maskSecretPatterns` | os dois `*.test.ts` de mesmo nome (a consulta de uma URL, `Bearer` e JWT mascarados, o texto inocente intacto, o `password=` solto documentado como o que não pega, e o texto hostil de 400 mil caracteres em menos de 500 ms) |
@@ -339,6 +348,7 @@ Peças sem teste próprio, só de tipos, que o compilador confere e que cada pe�
 | #9 | O cliente HTTP passa a ler: `HttpRequest` ganha o verbo `GET`, a consulta e o corpo `undefined`, e o `onNotFound` devolve qualquer `HttpFailure`. `HttpClient` passa a devolver `HttpSuccess` (o corpo e a leitura de um cabeçalho), o que muda o retorno de `request`. Nasce o `httpSceneFetcher`, que implementa `SceneFetcher` com um `GET` paginado em `/scenes` e lê o total de `X-Total-Count`, e os leitores `arrayFrom` e `countFrom`. |
 | #10 | `sceneFromJson` passa a ler os carimbos `createdAt` e `updatedAt` (`sceneStampsFrom` e `stampFrom`): ausentes valem a cena nunca carimbada. O `PATCH` de lugar passa a levar o `updatedAt`, e nunca o `createdAt`, e o `ScenePlacementPayload` ganha o campo. |
 | #11 | Sai o leitor `recordDateFrom`: o `recordDate` do código inicial passa a ser um campo que o domínio não conhece, e é ignorado na leitura, como o `columnId` e o `version`. |
+| #13 | Acrescenta `httpSceneSaver`, que grava a edição dos campos de uma cena com um `PATCH` só com os campos editados, em texto, e o `updatedAt` (`SceneEditPayload` e `sceneEditToJson`). |
 
 ## Histórico de mudanças internas
 
