@@ -17,7 +17,7 @@
 > devolvia circulava pela tela sem conferência, e a data de gravação era lida com
 > `new Date(...)`. Foi **verificado** que o servidor de desenvolvimento
 > (`json-server`) **também não valida nada**: aceita `title: 12345`,
-> `step: "banana"`, `recordDate: null` e campos inventados, e cria uma cena a
+> `step: "banana"`, `episode: "abc"` e campos inventados, e cria uma cena a
 > partir de um corpo vazio (resposta 201). **O cliente é a única barreira antes
 > da gravação.**
 
@@ -34,7 +34,7 @@ teste.
 | Tema | Regra neste projeto |
 |---|---|
 | Onde mora a regra de campo | **uma tabela por formulário** (`sceneFieldRules`): dado, não código; cada regra é uma função pura com nome e mensagem |
-| Onde mora a regra de formato real | **na função de leitura do tipo** (`parseCalendarDate`, `parseSceneTitle`…) — uma fonte só |
+| Onde mora a regra de formato real | **na função de leitura do tipo** (`parseInstant`, `parseSceneTitle`…) — uma fonte só |
 | Quem aciona | o **hook do formulário**, ao enviar e ao sair do campo; a **função de leitura**, ao receber da API |
 | Resultado de validação | **`Result<T, ValidationError>`** — nunca exceção. O erro leva `fieldErrors` |
 | Atributos nativos do HTML | **reforço de interface** (`required`, `maxLength`, `min`), nunca a regra. O formulário usa `noValidate`: as mensagens são as do projeto |
@@ -79,7 +79,7 @@ onde dado malformado chega ao núcleo.
 
 **O domínio assume, não confia.** `domain` e `application` **assumem** o que a
 borda garantiu — não revalidam formato. As invariantes que o **tipo** carrega
-(`CalendarDate` no formato `AAAA-MM-DD`, `SceneId` não vazio) são garantidas pela
+(`Instant` no formato ISO-8601 em UTC, `SceneId` não vazio) são garantidas pela
 função de criação do tipo
 ([`VALORES.md`](../codigo/VALORES.md#2-unidades-do-domínio)), e quebrá-las é *bug
 de programação*, não dado malformado.
@@ -119,15 +119,15 @@ sistema de tipos traz à tona:
 | Tipo | Pergunta | Onde acontece | Falha vira |
 |---|---|---|---|
 | **Borda** | o dado tem o **formato** grosso certo? | atributos do HTML e o primeiro passo da tabela de regras: obrigatório, tamanho, caractere de controle; no JSON, o **tipo** de cada campo | `ValidationError` com `fieldErrors` (formulário) ou `MalformedResponse` (resposta) |
-| **Domínio (forma)** | o dado é um valor **válido do tipo**? | a função de leitura do tipo (`parseCalendarDate`, `parseEpisodeNumber`, `parseSceneTitle`) | `ValidationError`, **com o mesmo formato** |
+| **Domínio (forma)** | o dado é um valor **válido do tipo**? | a função de leitura do tipo (`parseInstant`, `parseEpisodeNumber`, `parseSceneTitle`) | `ValidationError`, **com o mesmo formato** |
 | **Estado** | o dado, bem formado, é compatível com o **estado do sistema**? | caso de uso, **com** acesso às portas e ao relógio | erro tipado de domínio: `not-found`, `conflict`, `rule-violation` |
 
 - **Borda** pergunta: formato, tipo, tamanho, obrigatoriedade. **Não consulta o
   servidor nem o relógio.**
-- **Domínio (forma)** é o caso intermediário: `2025-02-30` passa por um campo de
-  texto e até pela expressão `\d{4}-\d{2}-\d{2}`, e só o domínio sabe que **esse
-  dia não existe**. É **entrada malformada** — logo, erro de campo, não "erro de
-  servidor" — mas só o domínio consegue dizer.
+- **Domínio (forma)** é o caso intermediário: `2025-02-30T10:00:00.000Z` passa
+  por um campo de texto e até pela expressão do formato, e só o domínio sabe que
+  **esse dia não existe**. É **entrada malformada** — logo, erro de campo, não
+  "erro de servidor" — mas só o domínio consegue dizer.
 - **Estado** pergunta: a cena ainda existe? A etapa de origem é a que a tela
   achava? Só se responde consultando o sistema
   ([seção 8](#8-validação-de-estado-no-caso-de-uso)).
@@ -138,20 +138,23 @@ a que se refere (`fieldErrors`), seja a recusa do formulário, da função de
 leitura ou — quando houver — de uma resposta 400 do servidor:
 
 ```ts
-// domain/errors/validation/RecordDateInPast.ts
-export interface RecordDateInPast extends ValidationErrorShape {
-  readonly kind: 'record-date-in-past';
-  readonly code: 'SFL-VAL-DAT-002';
+// domain/errors/validation/InvalidSceneTitle.ts
+export interface InvalidSceneTitle extends ValidationErrorShape {
+  readonly kind: 'invalid-scene-title';
+  readonly code: 'SFL-VAL-TTL-001';
 }
 
-// domain/errors/validation/recordDateInPastError.ts — a mensagem não repete o valor digitado
-export const recordDateInPastError = (): RecordDateInPast => ({
-  category: 'validation',
-  kind: 'record-date-in-past',
-  code: 'SFL-VAL-DAT-002',
-  message: 'Corrija os campos destacados.',
-  fieldErrors: { recordDate: ['a data de gravação não pode estar no passado'] },
-});
+// domain/errors/validation/invalidSceneTitleError.ts — a mensagem não repete o valor digitado
+export const invalidSceneTitleError = (): InvalidSceneTitle => {
+  const message = 'Informe um título de até 80 caracteres, sem caracteres de controle.';
+  return {
+    category: 'validation',
+    kind: 'invalid-scene-title',
+    code: 'SFL-VAL-TTL-001',
+    message,
+    fieldErrors: { title: [message] },
+  };
+};
 ```
 
 A tela monta o que mostra a partir de `fieldErrors` — **polimorfismo de dado, sem
@@ -160,16 +163,16 @@ de estado devolve `fieldErrors` vazio e não aparece junto a campo algum.
 
 ### A regra de formato tem um dono só
 
-`CalendarDate` tem regra de formato (`AAAA-MM-DD`, com dia que existe). Validá-la
-**no atributo HTML e na função de leitura** são duas fontes que divergem. A
-divisão:
+O `EpisodeNumber` tem regra de formato (um inteiro positivo, sem zero à
+esquerda). Validá-la **no atributo HTML e na função de leitura** são duas fontes
+que divergem. A divisão:
 
 - **O HTML e a tabela validam o formato grosso** — o que protege contra lixo
-  óbvio: `required`, `maxLength`, `type="date"`. Recusa o óbvio e limita o
-  tamanho.
-- **A função de leitura do tipo é a regra única** do formato real: `parseCalendarDate`
-  normaliza e valida o calendário
-  ([`VALORES.md`](../codigo/VALORES.md#6-datas-civis-e-o-hoje)). Mudar a regra é
+  óbvio: `required`, `maxLength`, `inputMode="numeric"`. Recusa o óbvio e limita
+  o tamanho.
+- **A função de leitura do tipo é a regra única** do formato real:
+  `parseEpisodeNumber` recusa o zero, o fracionário e o com zero à esquerda
+  ([`VALORES.md`](../codigo/VALORES.md#2-unidades-do-domínio)). Mudar a regra é
   mudar **um** lugar.
 
 **Por quê:** "forma pura que é invariante do tipo mora no tipo, não em
@@ -281,9 +284,9 @@ mensagens num lugar só.
 | `title` | obrigatório, até `SCENE_TITLE_MAX_LENGTH`, sem caractere de controle | normalizado (espaços das pontas) na leitura |
 | `description` | opcional, até `DESCRIPTION_MAX_LENGTH`, sem caractere de controle exceto quebra de linha | campo de várias linhas |
 | `episode` | obrigatório, inteiro positivo | a API guarda texto; a leitura converte uma vez (`parseEpisodeNumber`) |
-| `recordDate` | opcional; se informada: `AAAA-MM-DD` com dia existente; e **não anterior a hoje, quando alterada** | seção 8; a cena sem data é o Null Object `unscheduledRecordDate` |
 | `recordLocation` | opcional, até `RECORD_LOCATION_MAX_LENGTH`, sem caractere de controle | |
 | etapa (`step`) | **não é digitada**: o seletor só oferece a próxima etapa válida | validada pela regra `canMove`, não por texto |
+| `createdAt`, `updatedAt` | **não são campos**: o sistema os carimba, e nenhum formulário nem comando os carrega | não há data de gravação a escolher; o B4 se cumpre por construção |
 
 **Criar cena:** os campos acima, com `title` e `episode` obrigatórios; a cena
 nasce na **primeira etapa** (não é um campo). **Atualizar cena:** os campos acima
@@ -308,7 +311,7 @@ Os caminhos de falha de entrada chegam ao **mesmo** objeto
   message: 'Corrija os campos destacados.',
   fieldErrors: {
     title: ['é obrigatório'],
-    recordDate: ['a data de gravação não pode estar no passado'],
+    episode: ['informe um número inteiro positivo'],
   },
 }
 ```
@@ -324,14 +327,14 @@ Os caminhos de falha de entrada chegam ao **mesmo** objeto
 - **Todos os erros de uma vez.** `validateFields` coleta **todas** as violações
   de **todos** os campos; parar no primeiro obriga a pessoa a um ciclo de
   tentativa por campo.
-- **A chave é o nome do campo do domínio** (`recordDate`, `title`) — o mesmo do
+- **A chave é o nome do campo do domínio** (`episode`, `title`) — o mesmo do
   formulário, e não o nome do elemento do HTML nem o da coluna do servidor.
 - **Ordem determinística.** As chaves e as mensagens saem **na ordem em que a
   tabela as declara**, então duas execuções iguais produzem o mesmo resultado
   (e o mesmo texto para o teste e para a tela).
 - **O valor rejeitado nunca vai à mensagem — nem ao log.** A mensagem diz *o que
-  corrigir*, não *o que foi digitado* (`a data de gravação não pode estar no
-  passado`, e não `2000-01-01 não pode estar no passado`). O log leva o **campo**
+  corrigir*, não *o que foi digitado* (`informe um número inteiro positivo`, e
+  não `"abc" não é um número`). O log leva o **campo**
   e o **código**, nunca o valor
   ([`OBSERVABILIDADE.md`](../runtime/OBSERVABILIDADE.md)).
 - **Exceção não é controle de fluxo do domínio.** A validação devolve `Result`
@@ -377,7 +380,7 @@ e a causa fica no log — a tela mostra uma mensagem **genérica**:
 ```text
 // CORRETO — descreve e orienta
 title: ['é obrigatório']
-recordDate: ['a data de gravação não pode estar no passado']
+episode: ['informe um número inteiro positivo']
 
 // ERRADO — vago: não diz o que corrigir
 "Dados inválidos"
@@ -402,7 +405,7 @@ campo.
 ## 8. Validação de Estado no Caso de Uso
 
 Regras que dependem do **estado do sistema** acontecem **depois** da borda, no
-caso de uso, com acesso às portas e ao relógio. O resultado é um **erro tipado de
+caso de uso, com acesso às portas. O resultado é um **erro tipado de
 domínio**, mapeado pela tabela central — **nunca disfarçado de erro de campo**
 quando o campo não é o problema.
 
@@ -411,44 +414,18 @@ quando o campo não é o problema.
 | A transição é para a **próxima etapa**? | `createMoveScene`, com `canMove` | `rule-violation` (`InvalidTransition`) |
 | A cena **ainda existe**? | o servidor responde 404 | `not-found` (`SceneNotFound`) |
 | A cena **mudou desde que foi lida**? | o servidor responde 409 | `conflict` (`VersionConflict`) |
-| A **data nova** não está no passado? | `createUpdateScene`, com a data de hoje do `Clock` | `validation` (`RecordDateInPast`), **junto ao campo** |
 
-A última linha é "estado" porque precisa do **relógio**, mas o problema está **no
-valor do campo**: por isso o erro é de validação e aparece junto a `recordDate`.
-A regra de **"hoje"** vem do `Clock` injetado, e não de `new Date()`
-([`VALORES.md`](../codigo/VALORES.md#6-datas-civis-e-o-hoje)).
+### Não há regra de data
 
-### A data só é recusada quando é alterada
-
-Os dados de partida têm **todas** as datas de gravação no passado. Se a regra
-valesse sempre, **nenhuma cena existente poderia ser editada** sem antes trocar a
-data. A regra é, então, sobre **escolher uma data nova**:
-
-> Uma data de gravação é aceita quando **não foi alterada** em relação à
-> persistida, **ou** quando é igual ou posterior a hoje.
-
-```ts
-// domain/scene/rule/DateChange.ts — o que a regra precisa saber
-export interface DateChange {
-  readonly persisted: CalendarDate;
-  readonly next: CalendarDate;
-  readonly today: CalendarDate;
-}
-
-// domain/scene/rule/isRecordDateUnchanged.ts
-export const isRecordDateUnchanged: Rule<DateChange> = ({ persisted, next }) => next === persisted;
-
-// domain/scene/rule/isRecordDateFromToday.ts
-export const isRecordDateFromToday: Rule<DateChange> = ({ next, today }) => next >= today;
-
-// domain/scene/rule/isRecordDateAcceptable.ts — a regra tem nome; sem `||`
-export const isRecordDateAcceptable: Rule<DateChange> = anyOf([isRecordDateUnchanged, isRecordDateFromToday]);
-```
-
-Assim, abrir uma cena antiga e corrigir só o título **funciona**, e escolher uma
-data nova no passado **é recusado**. Esta é uma decisão de produto registrada em
-[`DECISOES.md`](../fundamentos/DECISOES.md), com a alternativa descartada
-(validar sempre, o que bloquearia toda a base de partida).
+O enunciado pede que, **ao editar uma cena, não se possa escolher uma data de
+gravação no passado** (o B4). Aqui não há nenhuma data para escolher: o
+`recordDate` do código inicial era a marcação da criação deixada aberta à
+edição, e foi substituído pelos carimbos `createdAt` e `updatedAt`, que o sistema
+grava com a `InstantSource` e que nenhum formulário nem comando de edição carrega.
+O B4 se cumpre **por construção**: não existe caminho pelo qual uma data de
+gravação, no passado ou no futuro, chegue a ser escolhida. A decisão está em
+[`DECISOES.md`](../fundamentos/DECISOES.md), com as alternativas descartadas
+(recusar a data sempre, ou só quando alterada).
 
 **Por quê o tipo importa:** um erro de campo diz "corrija este valor"; um 404 ou
 um 409 dizem "o mundo mudou" — e pedem **recarregar**, não corrigir. Misturar os
@@ -501,9 +478,9 @@ inclusive a API, o armazenamento do navegador e o evento de arrastar.
 - **Se um dia o sistema aceitar HTML**, vale esta regra: *allowlist* de tags e
   atributos **no momento de salvar**, nunca *blacklist*, nunca "limpar na
   renderização" — e esta seção é reescrita no mesmo PR.
-- **A data de hoje vem do `Clock` injetado**, também na validação: não há
-  exceção declarada. A regra "não pode estar no passado" é de domínio e recebe
-  `today` por parâmetro ([`VALORES.md`](../codigo/VALORES.md#5-relógio--dois-propósitos-dois-relógios)).
+- **O instante vem da `InstantSource` injetada**, também na validação: não há
+  exceção declarada, e nenhuma regra lê o relógio
+  ([`VALORES.md`](../codigo/VALORES.md#5-relógio--dois-propósitos-dois-relógios)).
 
 ---
 
@@ -520,13 +497,13 @@ Validação é cobertura de **prioridade alta** — primeira linha de defesa
   renderizar nada** e sem servidor:
 
   ```ts
-  // tests/domain/scene/rule/isRecordDateAcceptable.test.ts
-  it('deve aceitar quando a data não foi alterada, mesmo estando no passado', () => {
+  // tests/domain/scene/title/rule/isSceneTitle.test.ts
+  it('deve recusar o título com caractere de controle', () => {
     // Preparar
-    const change = { persisted: date('2000-01-01'), next: date('2000-01-01'), today: date('2026-11-27') };
+    const text = 'A\tChegada';
 
     // Agir + Verificar
-    expect(isRecordDateAcceptable(change)).toBe(true);
+    expect(isSceneTitle(text)).toBe(false);
   });
   ```
 
@@ -535,15 +512,15 @@ Validação é cobertura de **prioridade alta** — primeira linha de defesa
   falha.
 - **Erro de estado tem teste no caso de uso**, não no formulário — um teste de
   formulário que precisa de um servidor simulado está testando a seção errada.
-- **Erro de domínio (forma)** tem teste da função de leitura (`parseCalendarDate`)
+- **Erro de domínio (forma)** tem teste da função de leitura (`parseEpisodeNumber`)
   **e** um de componente mostrando o **mesmo** erro de campo.
 
 | Teste | Garante | Tipo |
 |---|---|---|
 | Uma regra por teste, caso feliz incluído (`sceneFieldRules`) | cada regra recusa e aceita o que deve | Unitário |
 | `validateFields` — vários campos inválidos | todos os erros de uma vez, na ordem da tabela | Unitário |
-| `isRecordDateAcceptable` | data não alterada passa; data nova no passado é recusada; hoje é aceito | Unitário |
-| `parseCalendarDate` | recusa `2025-02-30` e `2025-6-5`; aceita `2024-02-29` | Unitário |
+| `parseInstant` | recusa `2025-02-30T…` e o texto sem milissegundos; aceita `2024-02-29T…` | Unitário |
+| `parseEpisodeNumber` | recusa o zero, o fracionário e o com zero à esquerda; aceita `"10"` | Unitário |
 | `sceneFromJson` | recusa `step: "banana"` e `step: 99`; ignora campo desconhecido; recusa campo obrigatório ausente | Unitário |
 | `inputsAreValidated` | todo campo de texto tem `maxLength` | Arquitetura |
 | `noAssertedJson` | nenhuma resposta é lida com `as` | Arquitetura |
@@ -563,7 +540,8 @@ Validação é cobertura de **prioridade alta** — primeira linha de defesa
 | Gravar o que está nos campos sem validar (o código inicial) | `validateFields` antes de qualquer caso de uso (seção 4) |
 | Resposta da API afirmada com `as Scene[]` | `sceneFromJson` lê `unknown` e devolve `Result` (seções 2 e 4) |
 | Regra de formato dentro do componente ou do caso de uso | tabela de regras; função de leitura do tipo (seções 1 e 3) |
-| `new Date(texto)` para validar ou comparar a data de gravação | `parseCalendarDate` e comparação de texto, com `today` do `Clock` (seção 8) |
+| `new Date(texto)` para validar ou comparar um momento | `parseInstant` e comparação de texto (`VALORES.md`, seção 6) |
+| Um carimbo de tempo que o formulário ou o comando de edição carrega | `createdAt` e `updatedAt` são do sistema, vindos da `InstantSource` (seção 8) |
 | Mesma regra de formato no atributo HTML **e** no tipo, divergindo | o HTML valida o grosso; o tipo é a regra única (seção 3) |
 | Validação improvisada no componente | ponto único por origem (seção 4) |
 | Erro de estado mostrado como erro de campo | `not-found`/`conflict`/`rule-violation` com o tratamento da categoria (seção 8) |
@@ -594,8 +572,7 @@ Antes de abrir um PR que mexe em entrada de dados:
 - [ ] Toda resposta da API é lida por `*FromJson`, sem `as` sobre `.json()`?
 - [ ] Todo `<input>`/`<textarea>` de texto tem `maxLength`, vindo da constante do domínio?
 - [ ] A regra de formato real está na função de leitura do tipo, e o HTML valida só o grosso?
-- [ ] A data de gravação é lida por `parseCalendarDate`, e a regra "não no passado" recebe `today` do `Clock`?
-- [ ] A data só é recusada quando é alterada, e abrir uma cena antiga e mudar só o título funciona?
+- [ ] Nenhum formulário nem comando carrega `createdAt` ou `updatedAt`, e o instante vem da `InstantSource`?
 - [ ] Erro de estado (não encontrado, conflito) **não** aparece junto a um campo?
 - [ ] O erro de campo sai no formato único, com `fieldErrors`, todos de uma vez e na ordem da tabela?
 - [ ] A mensagem **não** contém o valor digitado nem texto de exceção, e é curta, em português, sem jargão?
@@ -619,7 +596,7 @@ O consolidado está em [`DECISOES.md`](../fundamentos/DECISOES.md).
 | `noValidate` e mensagens do projeto | balão nativo do navegador | mensagem em português determinística, independente do idioma do navegador |
 | Valor rejeitado nunca na mensagem nem no log | devolver o que foi digitado | evita vazar dado e poluir o log |
 | Resposta da API lida como `unknown`; campo desconhecido ignorado, ausente recusado | `as Scene[]` | o formato do servidor não pode vazar para a tela, e a API evolui |
-| Data de gravação recusada **só quando alterada** | recusar sempre | a base de partida tem todas as datas no passado; recusar sempre impediria qualquer edição |
+| **Sem data de gravação editável**: o B4 se cumpre por construção | recusar a data no passado sempre, ou só quando alterada | o campo era a marcação da criação aberta à edição; sem data a escolher, não há o que recusar (`DECISOES.md`) |
 | Testes de arquitetura `inputsAreValidated` e `noAssertedJson` | confiar na revisão | `maxLength` ausente e `as` sobre a resposta compilam e não validam |
 | Texto livre recusa caractere de controle, sem sanitizar | limpar o texto | integridade da interface e do log; recusar é mais honesto que alterar |
 

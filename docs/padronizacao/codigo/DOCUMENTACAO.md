@@ -197,7 +197,7 @@ mora ali e o que **não** mora:
 # domain/scene
 
 Regras e tipos da **cena**: o que é uma cena, como ela avança de etapa e quando
-sua data de gravação é válida.
+os seus carimbos de tempo são registrados.
 
 Não conhece React, `fetch` nem o navegador. Nada aqui pode importar de
 `application`, `infrastructure`, `presentation` ou `composition`.
@@ -206,7 +206,7 @@ Não conhece React, `fetch` nem o navegador. Nada aqui pode importar de
 
 - `Scene` — o tipo da cena (imutável).
 - `placeScene` — a única forma de mudar a etapa ou a posição de uma cena.
-- `rule/` — as regras com nome (`isImmediateNextStep`, `isNotInThePast`).
+- `rule/` — as regras com nome (`isImmediateNextStep`, `isAllowedMove`).
 ```
 
 ### Interface de Porta

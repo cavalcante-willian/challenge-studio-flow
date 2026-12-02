@@ -4,10 +4,10 @@
 
 > **Escopo**: o princípio — tipo é o único contrato que o compilador faz
 > cumprir sozinho — e as regras para valores em **TypeScript**. Três pontos
-> concentram o documento: os tipos de data e hora (instante e **data civil**),
-> a **seção 6 (datas civis e o "hoje")**, que é o assunto central porque é onde
-> nasce o bug de data de gravação, e o fato de o JavaScript não ter tipos
-> distintos para o que o domínio distingue — tudo é `string` ou `number`. O
+> concentram o documento: o tipo de data e hora (o **instante**), a **seção 6
+> (momentos, fuso e o `Date`)**, que é onde nasce o bug de data do código
+> inicial, e o fato de o JavaScript não ter tipos distintos para o que o
+> domínio distingue — tudo é `string` ou `number`. O
 > equivalente de "tipo distinto" é o **tipo de marca** (*branded type*). Ver
 > [Particularidades de TypeScript](#particularidades-de-typescript).
 >
@@ -40,7 +40,7 @@ ou `number` "soltos".
 | Tipos distintos para o que o domínio distingue | **tipo de marca**: `string` e `number` brutos não cruzam camadas (seção 2) |
 | `Date` | mutável, com fuso implícito e com **interpretação diferente conforme o formato do texto**: **proibido em `domain` e `application`** (seção 1 e seção 6) |
 | Número | `number` é ponto flutuante binário (IEEE-754). Serve para contagem e posição; **não serve para dinheiro** (ver nota abaixo) |
-| Data só com dia | texto `AAAA-MM-DD` num tipo de marca (`CalendarDate`), nunca `Date` |
+| Data só com dia | **o projeto não tem nenhuma**: o `recordDate` do código inicial saiu (seção 6.5) |
 | Instante | texto ISO-8601 em UTC, terminado em `Z`, num tipo de marca (`Instant`) |
 | Duração | `performance.now()` (relógio monotônico) |
 | Coleção só-leitura | `readonly T[]` e `ReadonlyMap`: **só existe em tempo de compilação** (seção 7) |
@@ -65,11 +65,10 @@ mesma `string`, e só se revela em produção, quando um fuso horário diferente
 muda o dia.
 
 É também um custo de leitura, na mesma linha de [`CONDICIONAIS.md`](CONDICIONAIS.md):
-uma assinatura `schedule(id: string, date: string, to: number)` obriga o leitor
+uma assinatura `record(id: string, at: string, to: number)` obriga o leitor
 a investigar o corpo, o arquivo, quem chamou — até descobrir qual `string` é o
-id e qual é a data. A assinatura
-`schedule(id: SceneId, date: CalendarDate, to: StepId)` **responde na
-assinatura**.
+id e qual é o instante. A assinatura
+`record(id: SceneId, at: Instant, to: StepId)` **responde na assinatura**.
 
 Regras cobradas em revisão:
 
@@ -82,11 +81,11 @@ Regras cobradas em revisão:
   nunca trocam de lugar (ver seção 5).
 
 ```ts
-// ERRADO — unidade implícita; o compilador não vê diferença entre id, data e texto
-export const schedule = (id: string, date: string, to: number): void => { /* ... */ };
+// ERRADO — unidade implícita; o compilador não vê diferença entre id, instante e texto
+export const record = (id: string, at: string, to: number): void => { /* ... */ };
 
 // CORRETO — papel e unidade na assinatura; confusão vira erro de compilação
-export const schedule = (id: SceneId, date: CalendarDate, to: StepId): Result<Scene, ScheduleError> => { /* ... */ };
+export const record = (id: SceneId, at: Instant, to: StepId): Result<Scene, RecordError> => { /* ... */ };
 ```
 
 ---
@@ -98,8 +97,7 @@ Preciso representar um valor
 │
 ├─ É data/hora?
 │   ├─ É um instante (criação, atualização, evento)? ─────> Instant, em UTC (§1)
-│   ├─ É um dia do calendário, sem hora (data de gravação)? > CalendarDate "AAAA-MM-DD" (§1, §6)
-│   ├─ Preciso do "hoje" do usuário? ─────────────────────> Clock injetado → CalendarDate (§5, §6)
+│   ├─ É o instante "agora" (carimbar)? ──────────────────> InstantSource injetada → Instant (§5)
 │   └─ É medir QUANTO TEMPO durou? ───────────────────────> performance.now() (§5)
 │
 ├─ É unidade do domínio (contagem, posição, etapa)?
@@ -117,13 +115,12 @@ Preciso representar um valor
 
 ## 1. Datas e Horas
 
-O projeto distingue **dois** conceitos de tempo que o JavaScript funde num só
-(`Date`), e cada um tem seu tipo:
+O projeto tem **um** conceito de tempo, o instante, e ele tem o seu tipo, em vez
+do `Date` do JavaScript:
 
 | Situação | Tipo | Formato | Exemplo neste projeto |
 |---|---|---|---|
-| Só o **instante** importa (criação, atualização, evento) | **`Instant`** | texto ISO-8601 em UTC, com `Z`: `2025-06-05T23:23:13.281Z` | `updatedAt` da cena; carimbo de um evento de log |
-| Um **dia do calendário**, sem hora nem fuso | **`CalendarDate`** | texto `AAAA-MM-DD`, com zeros à esquerda: `2025-06-15` | `recordDate` (data de gravação) |
+| Só o **instante** importa (criação, atualização, evento) | **`Instant`** | texto ISO-8601 em UTC, com `Z`: `2025-06-05T23:23:13.281Z` | `createdAt` e `updatedAt` da cena; carimbo de um evento de log |
 | Exibição ao usuário | conversão na apresentação | `dd/mm/aaaa`, `Intl` | nunca persistido assim |
 
 ```ts
@@ -131,30 +128,29 @@ O projeto distingue **dois** conceitos de tempo que o JavaScript funde num só
 // domain/time/instant/Instant.ts
 export type Instant = Brand<string, 'Instant'>;
 
-// CORRETO — dia do calendário: gravar "no dia 15" é um dia, não um instante; não tem fuso
-// domain/time/CalendarDate.ts
-export type CalendarDate = Brand<string, 'CalendarDate'>;
+// ERRADO — `Date` para um carimbo: o valor muda de dia conforme o fuso (seção 6)
+const updatedAt: Date = new Date(form.updatedAt);
 
-// ERRADO — `Date` para uma data de gravação: o valor muda de dia conforme o fuso (seção 6)
-const recordDate: Date = new Date(form.recordDate);
-
-// ERRADO — texto cru: nada impede "15/06/2025", "2025-6-5" ou um instante no lugar
-const recordDate: string = form.recordDate;
+// ERRADO — texto cru: nada impede "15/06/2025", "2025-6-5" ou um dia no lugar de um instante
+const updatedAt: string = form.updatedAt;
 ```
 
-**Persistência:** o instante e a data civil são gravados **como texto**, exatamente
-no formato acima. A API (json-server) não tem tipo de data: o contrato é o
-formato do texto, e quem o garante é o ponto único de leitura de cada tipo
-(seção 6).
+**Os carimbos são do sistema:** `createdAt` e `updatedAt` nunca vêm de um
+formulário nem de um comando de edição. O instante vem de uma porta
+(`InstantSource`, seção 5), e quem edita uma cena não escolhe nenhum dos dois:
+uma data de criação que se pode alterar não serve de registro histórico.
 
-**O relógio nunca é o do sistema dentro de regra de domínio**: o instante e o
-"hoje" vêm de um `Clock` injetado (seção 5) — é o que permite o teste fixar o
+**Persistência:** o instante é gravado **como texto**, exatamente no formato
+acima. A API (json-server) não tem tipo de data: o contrato é o formato do
+texto, e quem o garante é o ponto único de leitura (`parseInstant`, seção 6).
+
+**O relógio nunca é o do sistema dentro de regra de domínio**: o instante vem
+de uma `InstantSource` injetada (seção 5) — é o que permite o teste fixar o
 tempo.
 
-**Por quê dois tipos e não um `Date`:** `Date` representa um *instante*, mas é
-usado para tudo. Quando se usa um instante para guardar "o dia 15", a
-informação "qual dia" passa a depender de em que fuso alguém olha. Um
-`CalendarDate` não tem fuso: **o dia 15 é o dia 15 em qualquer lugar**.
+**Por quê um tipo e não um `Date`:** `Date` representa um *instante*, mas é
+usado para tudo, e a interpretação de um texto depende do formato e do fuso. O
+`Instant` tem formato fixo, em UTC, e **não depende do fuso de quem olha**.
 
 ---
 
@@ -166,7 +162,6 @@ informação "qual dia" passa a depender de em que fuso alguém olha. Um
 |---|---|---|---|
 | **Etapa** da cena | inteiro de 1 a 5 | `StepId` (união literal `1 \| 2 \| 3 \| 4 \| 5`) | fechada: o compilador conhece todos os valores |
 | **Instante** | UTC | `Instant` | §1 |
-| **Data civil** | dia do calendário | `CalendarDate` | §1, §6 |
 | **Duração** entre eventos | milissegundos, monotônico | `number` medido por `performance.now()` | §5; o nome leva a unidade (`elapsedMs`) |
 | **Posição** na coluna | inteiro ≥ 0 (chave de ordem, com espaçamento) | `Position` | ordem é **inteira**: uma chave fracionária (`1.5`, `1.25`…) esgota a precisão do ponto flutuante após algumas dezenas de divisões ao meio; o espaçamento deixa o inteiro do meio livre |
 | **Id** de cena, de produção | texto | `SceneId`, `ProductionId` | §3 |
@@ -216,7 +211,7 @@ export const parseSceneId = (text: string): Result<SceneId, InvalidSceneId> => {
 
 > **A marca não valida nada sozinha.** `makeBrand` é só a "assinatura" do tipo.
 > A invariante (formato, faixa) é verificada **antes**, na função de criação do
-> tipo (`parseCalendarDate`, `parseSceneId`), e o resultado dessa função é um
+> tipo (`parseInstant`, `parseSceneId`), e o resultado dessa função é um
 > `Result`. Quem chama `makeBrand` direto, fora dessas funções, burla o contrato:
 > o teste de arquitetura recusa o import de `makeBrand` fora de
 > `domain/**/parse*` e `domain/**/*Id.ts`.
@@ -288,27 +283,24 @@ formulário reflete isso nos atributos (`required`).
 
 | Propósito | Relógio | Mecanismo | Exemplo |
 |---|---|---|---|
-| **Carimbo**: quando aconteceu (exibir, ordenar, persistir) | de parede, em UTC | **`Clock` injetado** → `clock.now()` (`Instant`) | `updatedAt`; carimbo de um evento de log |
-| **"Hoje" do usuário**: que dia do calendário é agora | de parede, no fuso **local** | **`Clock` injetado** → `clock.today()` (`CalendarDate`) | regra "a data de gravação não pode estar no passado" |
+| **Carimbo**: quando aconteceu (exibir, ordenar, persistir) | de parede, em UTC | **`InstantSource` injetada** → `instants.now()` (`Instant`) | `createdAt` e `updatedAt`; carimbo de um evento de log |
 | **Duração**: quanto tempo durou (latência, medição) | **monotônico** | `performance.now()` | tempo de uma requisição no log |
 
-O `Clock` é uma **porta** do domínio, com uma operação por arquivo, e o único
-código do projeto que toca em `Date` é o seu adaptador:
+A `InstantSource` é uma **porta** do domínio, com uma operação, e o único código
+do projeto que toca em `Date` é o seu adaptador:
 
 ```ts
 // domain/time/ports/InstantSource.ts
 export interface InstantSource { now(): Instant }
 
-// domain/time/ports/TodaySource.ts
-export interface TodaySource { today(): CalendarDate }
-
-// domain/time/ports/Clock.ts — só compõe as duas operações
-export interface Clock extends InstantSource, TodaySource {}
-
-// infrastructure/time/systemClock.ts — o ÚNICO uso de `Date` do projeto
-// (a documentação do adaptador diz como o "hoje" é calculado; ver seção 6)
-export const systemClock: Clock = { /* ... */ };
+// infrastructure/time/systemInstantSource.ts — o ÚNICO uso de `Date` do projeto
+export const systemInstantSource: InstantSource = { /* ... */ };
 ```
+
+O "hoje" do usuário (que dia do calendário é agora) **não existe neste projeto**:
+a única regra que o pedia, "a data de gravação não pode estar no passado", saiu
+com a data de gravação editável (seção 6.5). Uma porta `TodaySource`, e o `Clock`
+que a comporia com a `InstantSource`, só nascem com quem os use.
 
 Medições de duração usam `performance.now()` (relógio monotônico), **nunca**
 `Date.now()` nem `new Date()` — o relógio de parede pode andar para trás por
@@ -327,20 +319,21 @@ const start = performance.now();
 const durationMs = performance.now() - start;
 ```
 
-**Carimbo nunca vem de `new Date()` solto no domínio.** O `Clock` é injetado
-no caso de uso; em produção a raiz de composição fornece `systemClock`, no
-teste um relógio fixo ([`TESTES.md`](../qualidade/TESTES.md)). A proibição é a
-**troca de papéis**: duração nunca com relógio de parede, carimbo e "hoje"
-sempre com `Clock`.
+**Carimbo nunca vem de `new Date()` solto no domínio.** A `InstantSource` é
+injetada no caso de uso; em produção a raiz de composição fornece
+`systemInstantSource`, no teste um relógio fixo
+([`TESTES.md`](../qualidade/TESTES.md)). A proibição é a **troca de papéis**:
+duração nunca com relógio de parede, carimbo sempre com `InstantSource`.
 
 ---
 
-## 6. Datas Civis e o "Hoje"
+## 6. Momentos, Fuso e o `Date`
 
 Esta é a seção central do documento. "Use um tipo de data" é o princípio, **mas
-não é suficiente**: a data de gravação de uma cena é um *dia*, e cada decisão
-sobre como lê-la, compará-la e obtê-lo "hoje" pode reintroduzir o erro que o
-tipo existe para evitar.
+não é suficiente**: cada decisão sobre como ler, comparar e exibir um momento pode
+reintroduzir o erro que o tipo existe para evitar. O código inicial tinha esse
+erro: a data de gravação da cena era lida com `Date`, e o valor mudava de dia
+conforme o fuso.
 
 ### 6.1 O Problema: `Date` Muda o Dia Conforme o Fuso
 
@@ -360,33 +353,30 @@ a data **em UTC**. Às 23:30 em São Paulo no dia 15 de junho, ela devolve
 construída assim **aceita ontem e recusa hoje** em parte do dia, e só para
 quem está atrás do UTC — o tipo de falha que nenhum teste rodado em UTC apanha.
 
-> **Esta é a causa provável do comportamento incorreto da data de gravação no
-> modal** (`new Date(value)` e comparação com `Date`). A correção não é um `if`
-> melhor: é tirar `Date` do caminho da data civil.
+> **Esta foi a causa do comportamento incorreto da data de gravação no modal**
+> (`new Date(value)` e comparação com `Date`). A correção não foi um `if`
+> melhor: foi tirar `Date` do caminho, e tirar também o campo que a pessoa
+> escolhia (seção 6.5).
 
-### 6.2 O Tipo: `CalendarDate`, Texto com Formato Fixo
+### 6.2 O Tipo: `Instant`, Texto com Formato Fixo
 
-`CalendarDate` é o texto `AAAA-MM-DD` com **zeros à esquerda**, num tipo de
-marca. Não é `Date`, não tem hora, não tem fuso.
+`Instant` é o texto ISO-8601 em UTC, com milissegundos e o `Z`
+(`2025-06-05T23:23:13.281Z`), num tipo de marca. Não é `Date`, e não depende do
+fuso de quem olha.
 
-**A leitura é o único ponto de criação** e exige as duas coisas:
+**A leitura é o único ponto de criação** (`parseInstant`) e exige:
 
-1. o **formato**: `AAAA-MM-DD`, com zeros (`2025-6-5` é recusado);
-2. um **dia que existe no calendário**: `2025-02-30` é recusado, e
-   `2024-02-29` é aceito (ano bissexto).
+1. o **formato** completo (`2025-06-05T23:23:13Z`, sem os milissegundos, é
+   recusado);
+2. um **dia que existe no calendário**: `2025-02-30T…` é recusado, e
+   `2024-02-29T…` é aceito (ano bissexto);
+3. a **faixa** da hora, do minuto e do segundo (`24:00` é recusado).
 
 ```ts
-// domain/time/calendarDate/parseCalendarDate.ts — o único ponto de criação de CalendarDate
-export const parseCalendarDate = (text: string): Result<CalendarDate, InvalidCalendarDate> =>
-  mapResult(
-    runPipeline(
-      [
-        requireThat(hasCalendarFormat, invalidCalendarDateFor),
-        requireThat(isExistingCalendarDay, invalidCalendarDateFor),
-      ],
-      text,
-    ),
-    (valid) => makeBrand<string, 'CalendarDate'>(valid),
+// domain/time/instant/parseInstant.ts — o único ponto de criação de Instant
+export const parseInstant = (text: string): Result<Instant, InvalidInstant> =>
+  mapResult(requireThat(isInstant, invalidInstantError)(text), (valid) =>
+    makeBrand<string, 'Instant'>(valid),
   );
 
 // domain/time/calendarDate/rule/isLeapYear.ts — a regra tem nome, e sem `&&`/`||` de 3+ operandos
@@ -396,90 +386,73 @@ export const isLeapYear: Rule<number> = anyOf([
 ]);
 ```
 
+As regras do dia do calendário (`isCalendarDate` e as que ela usa) continuam em
+`time/calendarDate/rule`: o `Instant` as reaproveita para conferir que o dia do
+seu texto existe. Não há um tipo `CalendarDate`, porque nenhuma peça guarda um
+dia sem hora.
+
 ### 6.3 Comparar: Como Texto, Porque o Formato é Fixo
 
-Com zeros à esquerda e partes na ordem ano-mês-dia, a **ordem alfabética é a
-ordem cronológica**: `"2025-06-15" >= "2025-06-09"`. É por isso que a data é
-comparada **como texto**, sem converter para `Date`.
+Com zeros à esquerda, o `Z` e as partes na ordem ano-mês-dia-hora, a **ordem
+alfabética é a ordem cronológica**: `"2025-06-15T10:00:00.000Z" >
+"2025-06-09T10:00:00.000Z"`. É por isso que o instante é comparado **como
+texto**, sem converter para `Date`.
 
-Isso só é verdade se **todo** `CalendarDate` obedece ao formato — e é por isso
-que a leitura (6.2) é o único ponto de criação. Sem ela, `"2025-10-01" >=
-"2025-9-01"` dá `false`, em silêncio.
+Isso só é verdade se **todo** `Instant` obedece ao formato — e é por isso que a
+leitura (6.2) é o único ponto de criação.
+
+### 6.4 O Instante "Agora": Lido Uma Vez, no Adaptador
+
+O instante de agora vem da porta `InstantSource`, e o adaptador
+(`systemInstantSource`) é o **único** código do projeto que lê o relógio, com
+`toISOString()`, que devolve UTC com milissegundos e o `Z`. A conversão para
+`Date` acontece **só ali**, e o resultado volta ao domínio como `Instant`, já
+validado por `parseInstant`. O restante do código — regra, caso de uso,
+componente — recebe o instante pronto, por parâmetro ou pela porta.
+
+### 6.5 Por Que Não Há Data de Gravação Editável
+
+O `recordDate` do código inicial era um dia do calendário que a pessoa escolhia
+no modal. Era, na prática, a **marcação da criação deixada aberta à edição**, e
+uma data de criação que se pode alterar não serve de registro histórico: quem a
+escolhe pode mentir sobre ela, e o carimbo de uma edição apagaria o da criação.
+
+Por isso o campo saiu, e o seu lugar é dos dois carimbos do sistema:
+`createdAt`, gravado uma vez, e `updatedAt`, novo a cada atualização. Sem uma
+data a escolher, a regra "não pode ser no passado" (o B4 do enunciado) deixa de
+ter o que validar, e se cumpre por construção.
+
+Se um dia a cena ganhar um **prazo**, que a pessoa escolhe (uma melhoria futura,
+fora da migração do código inicial), ele será um campo à parte, distinto dos
+carimbos, e valerá o mesmo desenho do instante: formato fixo, leitura única,
+comparação como texto e exibição sem passar por `Date`.
+
+### 6.6 Exibir: o Instante Com `Intl`
+
+O instante **é** exibido com `Intl.DateTimeFormat`, no fuso do usuário, porque um
+instante é o mesmo momento em qualquer lugar e só a apresentação o traduz. A
+exibição nunca é persistida: o que se grava é o texto em UTC.
 
 ```ts
-// domain/time/calendarDate/compareCalendarDates.ts
-export const compareCalendarDates = (a: CalendarDate, b: CalendarDate): number => a.localeCompare(b);
-
-// domain/scene/rule/isNotInThePast.ts — "igual ou posterior a hoje" (a regra da data de gravação)
-export const isNotInThePast: Rule<DateCheck> = ({ date, today }) => date >= today;
+// ERRADO — reordenar as partes de um texto de data passa por cima do fuso
+export const showWrong = (text: string): string => new Date(text).toLocaleDateString('pt-BR');
 ```
 
-### 6.4 O "Hoje": Calculado Uma Vez, no Fuso Local, no Adaptador
-
-O "hoje" do usuário é o dia do calendário **no fuso dele**. O adaptador do
-`Clock` o calcula **pelas partes locais** de `Date` (`getFullYear`,
-`getMonth`, `getDate`) e **nunca** por `toISOString()`:
-
-```ts
-// infrastructure/time/todayFromLocalParts.ts
-// Monta o "hoje" a partir das partes LOCAIS. `toISOString()` devolveria o dia em UTC,
-// que já é "amanhã" a partir das 21:00 em São Paulo (UTC-3).
-export const todayFromLocalParts = (now: Date): CalendarDate => { /* ... */ };
-```
-
-A conversão para `Date` acontece **só aqui**, e o resultado volta ao domínio como
-`CalendarDate`. O restante do código — regra, caso de uso, componente — recebe o
-"hoje" já pronto, por parâmetro.
-
-### 6.5 Exibir: Sem Passar Por `Date`
-
-Mostrar uma data civil ao usuário **não** reintroduz `Date`: a apresentação
-reordena as partes do texto.
-
-```ts
-// presentation/format/formatCalendarDate.ts — "2025-06-15" -> "15/06/2025", sem `Date`
-export const formatCalendarDate = (date: CalendarDate): string =>
-  date.replace(/^(\d{4})-(\d{2})-(\d{2})$/, '$3/$2/$1');
-
-// ERRADO — passar por `Date` devolve o dia anterior para quem está atrás do UTC
-export const formatCalendarDateWrong = (date: string): string => new Date(date).toLocaleDateString('pt-BR');
-```
-
-O instante, ao contrário, **é** exibido com `Intl.DateTimeFormat`, no fuso do
-usuário, porque um instante é o mesmo momento em qualquer lugar e só a
-apresentação o traduz.
-
-### 6.6 O Atributo `min` e a Regra
-
-O `<input type="date" min="…">` reforça a regra no navegador, mas **não a
-substitui**: o atributo é só dica de interface, e a regra do domínio
-(`isNotInThePast`) é a que vale. O valor de `min` é o próprio `today()` do
-`Clock`, e nunca um cálculo local do componente.
-
-### 6.7 Cenas Que Já Estão No Passado
-
-Os dados de partida têm datas de gravação **anteriores a hoje**. A regra "não
-pode ser no passado" vale para **escolher uma data nova**; o que acontece ao
-salvar uma cena antiga *sem alterar a data* é uma decisão de produto, descrita em
-[`VALIDACAO.md`](../qualidade/VALIDACAO.md). O tipo `CalendarDate` não muda com
-isso: a data antiga continua sendo uma data válida.
-
-### 6.8 Testes Que Fixam Esta Seção
+### 6.7 Testes Que Fixam Esta Seção
 
 | Teste | Garante |
 |---|---|
-| `parseCalendarDate` — formato | recusa `2025-6-5`, `15/06/2025`, `2025-06-15T10:00:00Z` e texto vazio |
-| `parseCalendarDate` — calendário | recusa `2025-02-30` e `2023-02-29`; aceita `2024-02-29` |
+| `parseInstant` — formato | recusa `2025-06-05T23:23:13Z` (sem milissegundos), a data sem hora e o texto vazio |
+| `parseInstant` — calendário | recusa `2025-02-30T…` e `2023-02-29T…`; aceita `2024-02-29T…` |
+| `parseInstant` — faixa | recusa a hora 24, o minuto 60 e o segundo 60 |
 | `isLeapYear` | `1900` não, `2000` sim, `2024` sim, `2025` não |
-| `isNotInThePast` | a data **igual** a hoje é aceita; ontem é recusado |
-| `compareCalendarDates` | ordena `2025-10-01` depois de `2025-09-01` |
-| `todayFromLocalParts` em **vários fusos** | às 23:30 de 15/06 em `America/Sao_Paulo` o "hoje" é `2025-06-15`, e não `2025-06-16`; o mesmo instante dá `2025-06-16` em `Pacific/Kiritimati` |
-| `formatCalendarDate` | `2025-01-01` vira `01/01/2025` sob **qualquer** fuso |
+| `systemInstantSource` | devolve o relógio de parede em UTC, com milissegundos e o `Z`, e acompanha o relógio a cada chamada |
+| `parseStamp` | o carimbo é lido sem normalizar: o texto com espaço nas pontas é recusado |
 
 > **Os testes de fuso mudam `process.env.TZ` em execução.** Foi verificado que o
 > Node respeita a mudança em tempo de execução, então o mesmo arquivo de teste
-> cobre os dois fusos sem depender da máquina de quem roda. Todo teste de data
-> **deve** rodar ao menos em `UTC` e em um fuso atrás do UTC.
+> cobre os dois fusos sem depender da máquina de quem roda. Todo teste que lê
+> hora local **deve** rodar ao menos em `UTC` e em um fuso atrás do UTC.
 
 ---
 
@@ -572,8 +545,8 @@ perceba no diff. Local ao corpo de uma função, a inferência é permitida.
   como **`unknown`**, é validado e só então vira um tipo do domínio — nunca se
   "confia" no formato de uma resposta ([`VALIDACAO.md`](../qualidade/VALIDACAO.md)).
 - **Anotação de retorno** é obrigatória em export, e a inferência é proibida
-  onde esconderia o tipo de um valor de domínio (`const x = scene.recordDate`
-  não diz se é `CalendarDate` ou `string`).
+  onde esconderia o tipo de um valor de domínio (`const x = scene.updatedAt`
+  não diz se é `Stamp` ou `string`).
 
 ---
 
@@ -608,17 +581,14 @@ useSensor(PointerSensor, { activationConstraint: { delay: 200, tolerance: 5 } })
 ## Proibições Absolutas
 
 - **`Date` em `domain` e `application`**, e `new Date(texto)` para ler uma data
-  civil → `CalendarDate` e `Instant` (§1, §6). O único uso de `Date` é o
-  adaptador do relógio.
-- **`toISOString().slice(0, 10)` para obter o "hoje"** → as partes locais, no
-  adaptador do `Clock` (§6.4).
-- **Comparar datas civis sem a leitura estrita** (texto sem zeros, ou fora do
-  formato) → `parseCalendarDate` é o único ponto de criação (§6.2, §6.3).
-- **Formatar uma data civil passando por `Date`** → reordenar as partes do texto
-  (§6.5).
+  → `Instant` (§1, §6). O único uso de `Date` é o adaptador do relógio.
+- **Comparar instantes sem a leitura estrita** (texto sem milissegundos, ou fora
+  do formato) → `parseInstant` é o único ponto de criação (§6.2, §6.3).
+- **Um carimbo de tempo que um formulário ou um comando de edição carrega** → o
+  `createdAt` e o `updatedAt` são do sistema (§1, §6.5).
 - **`Date.now()`/`new Date()` para medir duração** → `performance.now()` (§5).
-- **`Date.now()`/`new Date()` solto em regra de domínio** → `Clock` injetado (§5).
-- **`string`/`number` crus como id, data ou posição em assinatura de domínio** →
+- **`Date.now()`/`new Date()` solto em regra de domínio** → `InstantSource` injetada (§5).
+- **`string`/`number` crus como id, instante ou posição em assinatura de domínio** →
   tipo de marca (§2, §3).
 - **`makeBrand` fora da função de criação do próprio tipo** → o teste de
   arquitetura o recusa (§2).
@@ -638,13 +608,12 @@ useSensor(PointerSensor, { activationConstraint: { delay: 200, tolerance: 5 } })
 ## Checklist de Autor
 
 - [ ] O valor segue a tabela canônica de unidades (§2)?
-- [ ] Id, data, instante e posição são tipos de marca, e não `string`/`number` crus?
+- [ ] Id, instante e posição são tipos de marca, e não `string`/`number` crus?
 - [ ] Todo tipo de marca nasce de uma função de criação que valida e devolve `Result`?
-- [ ] Nenhum `Date` em `domain` ou `application`, e o único uso é o adaptador do `Clock`?
-- [ ] A data de gravação é `CalendarDate` e é comparada como texto, depois da leitura estrita?
-- [ ] O "hoje" vem do `Clock` injetado, calculado pelas partes locais, e não por `toISOString()`?
-- [ ] A exibição de data civil não passa por `Date`?
-- [ ] Os testes de data rodam em `UTC` e em um fuso atrás do UTC?
+- [ ] Nenhum `Date` em `domain` ou `application`, e o único uso é o adaptador do relógio?
+- [ ] Os carimbos `createdAt` e `updatedAt` vêm da `InstantSource`, e nenhum formulário os carrega?
+- [ ] O instante é comparado como texto, depois da leitura estrita?
+- [ ] Os testes que leem a hora local rodam em `UTC` e em um fuso atrás do UTC?
 - [ ] Duração medida com `performance.now()`?
 - [ ] Coleção pública `readonly`, copiada na borda, e nenhuma função muta o que recebe?
 - [ ] Ausência é `Result`/Null Object, nunca `null`, `undefined` nem valor mágico?
@@ -654,9 +623,9 @@ useSensor(PointerSensor, { activationConstraint: { delay: 200, tolerance: 5 } })
 
 ## Checklist de Review
 
-- [ ] Há `new Date(...)` lendo texto, ou `toISOString().slice(0, 10)` obtendo o "hoje"?
+- [ ] Há `new Date(...)` lendo texto, ou um carimbo de tempo vindo de um formulário?
 - [ ] Há `Date.now()` ou `new Date()` fora do adaptador do relógio?
-- [ ] Há `string` ou `number` cru onde um id, uma data ou uma posição era esperado?
+- [ ] Há `string` ou `number` cru onde um id, um instante ou uma posição era esperado?
 - [ ] Há `makeBrand` fora de uma função de criação?
 - [ ] Algum `0`, `-1`, `""` ou `undefined` faz papel de "não encontrado" ou "não informado"?
 - [ ] Há `any`, ou uma resposta de API usada sem validação?

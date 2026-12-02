@@ -26,7 +26,7 @@ describe('arquitetura · uso de makeBrand', () => {
   });
 
   it('aceita a função parse* do tipo', () => {
-    expect(check('domain/time/calendarDate/parseCalendarDate.ts', IMPORT)).toEqual([]);
+    expect(check('domain/time/instant/parseInstant.ts', IMPORT)).toEqual([]);
   });
 
   it('aceita a função *Id do tipo', () => {

@@ -61,7 +61,7 @@ Origem: [`ESTRUTURA.md`](ESTRUTURA.md), [`CONDICIONAIS.md`](../codigo/CONDICIONA
 | `Result<T, E>` com **uma única operação-base** (`resolve`); `try/catch` só na infraestrutura | exceções por todo o código | o erro vira dado, e o fluxo é verificável pelo tipo | Adotada |
 | Regras como `Rule`, `allOf`, `anyOf`; `fromAbsence` como único *guard* de ausência | `if` encadeados | nível 5 e nível 11 da hierarquia | Adotada |
 | Tipos de marca (`makeBrand` é o **único** ponto de asserção) | `string` solta para identificadores | impede misturar `SceneId` com `ProductionId` | Adotada |
-| Datas civis em `CalendarDate` (texto `AAAA-MM-DD`), e `Instant` para momentos; `Clock` como porta de **dois** relógios | `Date` em todo lugar | `Date` muda o dia conforme o fuso | Adotada |
+| `Instant` (texto ISO-8601 em UTC) para todo momento, e a porta `InstantSource` para lê-lo; sem tipo de data civil enquanto nenhuma peça tiver uma data sem hora (o `recordDate` saiu, seção 2) | `Date` em todo lugar; um tipo `CalendarDate` sem uso | `Date` muda o dia conforme o fuso; uma peça sem consumidor é órfã. A porta `Clock` de **dois** relógios só nasce com quem use o dia de hoje | Adotada |
 | Tipos explícitos em assinaturas públicas; sem `any`, sem `!` | inferência em fronteira | a fronteira é o contrato | Adotada |
 | TSDoc **em português** em todo export, imposto por `exportsAreDocumented`; identificadores em **inglês** | comentário só onde "faz falta"; documentação em inglês | a equipe lê português; o teste impede a documentação envelhecer em silêncio | Adotada |
 | `README.md` por camada, vivo, no mesmo PR da mudança | wiki externa | documentação longe do código defasa | Adotada |

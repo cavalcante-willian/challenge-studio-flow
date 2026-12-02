@@ -19,7 +19,6 @@ const EXPECTED = {
   step: 3,
   position: 2048,
   episode: 1,
-  recordDate: '2025-07-20',
   recordLocation: 'Estúdio Central',
   createdAt: '',
   updatedAt: '',
@@ -74,11 +73,12 @@ describe('infrastructure · scene · sceneFromJson', () => {
   });
 
   it.each([
-    ['sem a data', { recordDate: undefined }],
-    ['com a data nula', { recordDate: null }],
-    ['com a data vazia', { recordDate: '' }],
-  ])('aceita o corpo %s como cena sem data', (_what, change) => {
-    expect(read(aSceneJson(change))).toEqual({ value: { ...EXPECTED, recordDate: '' } });
+    ['uma data válida', '2025-07-20'],
+    ['uma data inexistente', '2025-02-30'],
+    ['um texto qualquer', 'amanhã'],
+    ['um número', 20250720],
+  ])('ignora o `recordDate` do código herdado, que o domínio não conhece (%s)', (_what, value) => {
+    expect(read(aSceneJson({ recordDate: value }))).toEqual({ value: EXPECTED });
   });
 
   it('aceita o corpo sem o local como local vazio', () => {
@@ -111,9 +111,6 @@ describe('infrastructure · scene · sceneFromJson', () => {
     ['com o episódio numérico', { episode: 1 }],
     ['com o episódio zero', { episode: '0' }],
     ['com o episódio fracionário', { episode: '1.5' }],
-    ['com a data inexistente', { recordDate: '2025-02-30' }],
-    ['com a data em outro formato', { recordDate: '15/03/2000' }],
-    ['com a data numérica', { recordDate: 20250720 }],
     ['com a descrição numérica', { description: 5 }],
     ['com a descrição longa demais', { description: 'a'.repeat(501) }],
     ['com o local numérico', { recordLocation: 5 }],
