@@ -9,11 +9,13 @@ import { placeScene } from '@/domain/scene/placeScene';
 
 /** Monta o caso de uso `moveScene` com as portas de que ele precisa. */
 export const createMoveScene =
-  ({ saver, log, ids }: MoveSceneDeps): MoveScene =>
+  ({ saver, log, ids, instants }: MoveSceneDeps): MoveScene =>
   async ({ scene, target }) => {
     const actionId = newActionId(ids);
     const result = await chainResultAsync(
-      chainResult(target.placementFor(scene), (placement) => placeScene(scene, placement)),
+      chainResult(target.placementFor(scene), (placement) =>
+        placeScene(scene, placement, instants.now()),
+      ),
       (placed) => saver.savePlacement(placed, actionId),
     );
     // O evento sai quando o resultado é conhecido, e olhar o resultado não o altera

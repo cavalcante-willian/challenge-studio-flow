@@ -5,12 +5,14 @@ import { buildUseCases } from '@/composition/buildUseCases';
 import { columnDropTarget } from '@/domain/board/placement/columnDropTarget';
 
 import { idSourceFake } from '@tests/fakes/idSourceFake';
+import { instantSourceFake } from '@tests/fakes/instantSourceFake';
 import { logRecorderFake } from '@tests/fakes/logRecorderFake';
 import { sceneFetcherFake } from '@tests/fakes/sceneFetcherFake';
 import { scenePlacementSaverFake } from '@tests/fakes/scenePlacementSaverFake';
 import { aColumnOf } from '@tests/support/factories/aColumnOf';
 import { aScene } from '@tests/support/factories/aScene';
 import { aScenePageQuery } from '@tests/support/factories/aScenePageQuery';
+import { anInstant } from '@tests/support/factories/anInstant';
 import { outcomeOf } from '@tests/support/outcomeOf';
 
 const setup = () => {
@@ -21,7 +23,13 @@ const setup = () => {
     fetcher,
     saver,
     log,
-    useCases: buildUseCases({ fetcher, ids: idSourceFake(), log, saver }),
+    useCases: buildUseCases({
+      fetcher,
+      ids: idSourceFake(),
+      instants: instantSourceFake(anInstant('2026-12-01T10:00:00.000Z')),
+      log,
+      saver,
+    }),
   };
 };
 

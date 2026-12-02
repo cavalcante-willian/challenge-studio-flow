@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { type MoveSceneError } from '@/application/scene/moveScene/MoveSceneError';
 import { createMoveScene } from '@/application/scene/moveScene/createMoveScene';
 import { columnDropTarget } from '@/domain/board/placement/columnDropTarget';
 import { sceneDropTarget } from '@/domain/board/placement/sceneDropTarget';
@@ -9,17 +10,23 @@ import { unexpectedStatusError } from '@/domain/errors/integration/unexpectedSta
 import { sceneNotFoundError } from '@/domain/errors/notFound/sceneNotFoundError';
 import { invalidTransitionError } from '@/domain/errors/ruleViolation/invalidTransitionError';
 import { noRoomForPositionError } from '@/domain/errors/ruleViolation/noRoomForPositionError';
+import { type Result } from '@/domain/result/Result';
 import { failure } from '@/domain/result/failure';
 import { success } from '@/domain/result/success';
+import { type Scene } from '@/domain/scene/Scene';
+import { recordedStamp } from '@/domain/scene/stamp/recordedStamp';
 
 import { idSourceFake } from '@tests/fakes/idSourceFake';
+import { instantSourceFake } from '@tests/fakes/instantSourceFake';
 import { logRecorderFake } from '@tests/fakes/logRecorderFake';
 import { scenePlacementSaverFake } from '@tests/fakes/scenePlacementSaverFake';
 import { aColumnOf } from '@tests/support/factories/aColumnOf';
 import { aPosition } from '@tests/support/factories/aPosition';
 import { aScene } from '@tests/support/factories/aScene';
 import { aSceneId } from '@tests/support/factories/aSceneId';
+import { anInstant } from '@tests/support/factories/anInstant';
 import { outcomeOf } from '@tests/support/outcomeOf';
+import { plainScene } from '@tests/support/plainScene';
 
 const moving = aScene({ id: aSceneId('a'), step: 2, position: aPosition(1024) });
 const nextColumn = aColumnOf(3, [
@@ -27,18 +34,43 @@ const nextColumn = aColumnOf(3, [
   ['y', 2048],
 ]);
 
+const AT = anInstant('2026-12-01T10:00:00.000Z');
+
 const setup = (saver = scenePlacementSaverFake()) => {
   const log = logRecorderFake();
-  return { saver, log, move: createMoveScene({ saver, log, ids: idSourceFake() }) };
+  const instants = instantSourceFake(AT);
+  return { saver, log, move: createMoveScene({ saver, log, ids: idSourceFake(), instants }) };
 };
+
+const plainValueOf = (result: Result<Scene, MoveSceneError>): unknown =>
+  result.resolve(plainScene, () => undefined);
 
 describe('application · scene · moveScene · createMoveScene', () => {
   describe('o movimento', () => {
     it('avança a cena para o fim da próxima etapa e grava a etapa e a posição novas', async () => {
       const { saver, move } = setup();
       const result = await move({ scene: moving, target: columnDropTarget(nextColumn) });
-      expect(outcomeOf(result)).toEqual({ value: { ...moving, step: 3, position: 3072 } });
-      expect(saver.saved).toEqual([{ ...moving, step: 3, position: 3072 }]);
+      const expected = { ...plainScene(moving), step: 3, position: 3072, updatedAt: AT };
+      expect(plainValueOf(result)).toEqual(expected);
+      expect(saver.saved.map(plainScene)).toEqual([expected]);
+    });
+
+    it('carimba a atualização com o instante da porta e deixa o de criação', async () => {
+      const created = recordedStamp(anInstant('2026-01-02T03:04:05.006Z'));
+      const { saver, move } = setup();
+      await move({
+        scene: aScene({ ...moving, createdAt: created }),
+        target: columnDropTarget(nextColumn),
+      });
+      expect(saver.saved.map(plainScene)).toMatchObject([
+        { createdAt: '2026-01-02T03:04:05.006Z', updatedAt: AT },
+      ]);
+    });
+
+    it('não grava nada, nem carimbo, quando o movimento é recusado', async () => {
+      const { saver, move } = setup();
+      await move({ scene: moving, target: columnDropTarget(aColumnOf(1, [])) });
+      expect(saver.saved).toEqual([]);
     });
 
     it('reordena na mesma etapa, trocando só a posição', async () => {
@@ -50,7 +82,11 @@ describe('application · scene · moveScene · createMoveScene', () => {
       const under = column.scenes.filter((scene) => scene.id === 'c')[0] ?? aScene();
       const { move } = setup();
       const result = await move({ scene: moving, target: sceneDropTarget(column, under) });
-      expect(outcomeOf(result)).toEqual({ value: { ...moving, position: 4096 } });
+      expect(plainValueOf(result)).toEqual({
+        ...plainScene(moving),
+        position: 4096,
+        updatedAt: AT,
+      });
     });
 
     it('devolve a cena como o servidor a confirmou, e não a que foi enviada', async () => {
@@ -114,7 +150,12 @@ describe('application · scene · moveScene · createMoveScene', () => {
   describe('o gesto e o log', () => {
     it('cria um ActionId por gesto e o entrega à porta de gravação', async () => {
       const saver = scenePlacementSaverFake();
-      const move = createMoveScene({ saver, log: logRecorderFake(), ids: idSourceFake('gesto') });
+      const move = createMoveScene({
+        saver,
+        log: logRecorderFake(),
+        ids: idSourceFake('gesto'),
+        instants: instantSourceFake(AT),
+      });
       await move({ scene: moving, target: columnDropTarget(nextColumn) });
       await move({ scene: moving, target: columnDropTarget(nextColumn) });
       expect(saver.actionIds).toEqual(['gesto-1', 'gesto-2']);
