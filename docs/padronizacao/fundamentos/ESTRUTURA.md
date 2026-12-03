@@ -272,12 +272,14 @@ application/                               # depende só de `domain`
 ├── UseCases.ts                            # o tipo do conjunto de casos de uso que a apresentação consome
 ├── async/                                 # peças de ordem: runtime/ASSINCRONIA.md
 │   ├── Outcome.ts                         # completed | superseded
-│   ├── latestOnly.ts                      # o último pedido vence; o estado mutável fica confinado na fábrica
+│   ├── latestOnly.ts                      # o último pedido da chave vence; o estado mutável fica confinado na fábrica
+│   ├── outcomeUnlessAborted.ts            # o desfecho de um pedido que acabou de esperar: completed ou superseded
 │   ├── SerialRunner.ts                    # o tipo de quem roda tarefas em fila por chave
 │   ├── serialByKey.ts                     # a fábrica da fila: uma escrita por vez para a mesma chave (a cena)
 │   └── serializedBySceneId.ts             # um caso de uso de escrita na fila, com o id da cena como chave
 ├── scene/                                 # uma pasta por operação: tudo de um caso de uso junto
 │   ├── loadScenes/
+│   │   ├── LoadLatestScenes.ts            # o tipo do `loadScenes` em que o último pedido da coluna vence
 │   │   ├── LoadScenes.ts                  # o tipo da função do caso de uso
 │   │   ├── LoadScenesDeps.ts              # as portas de que ele precisa
 │   │   ├── createLoadScenes.ts            # a fábrica: recebe as portas, devolve a função pronta

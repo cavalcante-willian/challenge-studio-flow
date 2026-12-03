@@ -145,20 +145,29 @@ export type Outcome<T> =
   | { readonly kind: 'superseded' };
 
 // application/async/latestOnly.ts — o estado mutável (`current`) mora CONFINADO na fábrica, com dono
-export const latestOnly = <A extends unknown[], T>(
-  run: (signal: AbortSignal, ...args: A) => Promise<T>,
-): ((...args: A) => Promise<Outcome<T>>) => {
-  let current: AbortController | undefined;
+// `keyOf` dá a chave do pedido (a coluna): pedidos de chaves diferentes não se superam
+export const latestOnly = <Args extends unknown[], T>(
+  run: (signal: AbortSignal, ...args: Args) => Promise<T>,
+  keyOf: (...args: Args) => string,
+): ((...args: Args) => Promise<Outcome<T>>) => {
+  const current = new Map<string, AbortController>();
   return async (...args) => {
-    current?.abort();                              // o pedido anterior deixa de valer
+    const key = keyOf(...args);
+    current.get(key)?.abort();                     // o pedido anterior da chave deixa de valer
     const controller = new AbortController();
-    current = controller;
-    const value = await run(controller.signal, ...args);
-    if (controller.signal.aborted) return { kind: 'superseded' };   // nível 11: o único guard
-    return { kind: 'completed', value };
+    current.set(key, controller);
+    return outcomeUnlessAborted(controller.signal, await run(controller.signal, ...args));
   };
 };
+
+// application/async/outcomeUnlessAborted.ts — o único lugar que decide o desfecho
+export const outcomeUnlessAborted = <T>(signal: AbortSignal, value: T): Outcome<T> =>
+  signal.aborted ? { kind: 'superseded' } : { kind: 'completed', value };
 ```
+
+A composição cria **uma** instância e liga o `loadScenes` a ela com a coluna como chave
+(`UseCases.loadScenes` devolve um `Outcome`). **O sinal ainda não chega ao `fetch`**: o
+resultado superado é descartado, mas a requisição velha segue até o fim.
 
 **Regras:**
 
