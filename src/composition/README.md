@@ -23,14 +23,16 @@ verificados por teste (`dependencyRule` e `sideEffectsOnlyInInfrastructure`).
   sistema, os destinos do ambiente e um `sessionId` gerado **uma vez**, igual em toda linha da carga da
   página), o cliente HTTP (com a base da API, o prazo `HTTP_TIMEOUT_MS` de dez segundos, ponto de
   partida a decidir com a medição, e o `Fetcher`), o `httpSceneFetcher`, os dois gravadores (`placementSaver`, o
-  `httpScenePlacementSaver`, e `sceneSaver`, o `httpSceneSaver`) e o `randomIdSource`. O
+  `httpScenePlacementSaver`, e `sceneSaver`, o `httpSceneSaver`), o `sceneCreator` (o
+  `httpSceneCreator`) e o `randomIdSource`. O
   `Fetcher` chega por parâmetro, para o teste trocar a rede. `browserFetcher` é o `fetch` do navegador,
   chamado por uma função própria, porque o `fetch` chamado como método de outro objeto dá
   `Illegal invocation`.
 - **`buildUseCases`** — monta os casos de uso com os adaptadores: cada um recebe só as portas de que
-  precisa: o `moveScene` recebe o `placementSaver`, e o `updateScene` recebe o `sceneSaver`. O resultado
-  é um `UseCases` com o `loadScenes`, o `moveScene` e o `updateScene`, o tipo que a apresentação
-  conhecerá. As escritas de uma cena passam pela **mesma** fila, uma instância criada aqui
+  precisa: o `moveScene` recebe o `placementSaver`, o `updateScene` recebe o `sceneSaver`, e o
+  `createScene` recebe o `sceneCreator`. O resultado é um `UseCases` com o `loadScenes`, o
+  `createScene`, o `moveScene` e o `updateScene`, o tipo que a apresentação conhecerá. Criar uma cena
+  não passa pela fila: o id é novo, e não há outra escrita da mesma cena a ordenar. As escritas de uma cena passam pela **mesma** fila, uma instância criada aqui
   (`serialByKey`, por `serializedBySceneId`, com o id da cena como chave): mover e editar a mesma
   cena rodam uma por vez, e a leitura de uma coluna não espera ninguém. A leitura passa por
   `latestOnly`, com a coluna como chave: se a mesma coluna é pedida de novo antes de a primeira
@@ -112,8 +114,8 @@ toda peça com valor em execução tenha o teste no mesmo caminho, e a tabela ab
 | `readEnvironment` | `readEnvironment.test.ts` (o modo e a URL lidos, a URL ausente e o modo desconhecido recusados, e a leitura do `import.meta.env` do teste quando não há fonte) |
 | `sinksByEnvironment`, `buildLogSinks` | os dois `*.test.ts` de mesmo nome (um destino no desenvolvimento e em produção e nenhum nos testes, e o que cada um deixa passar no console) |
 | `HTTP_TIMEOUT_MS`, `browserFetcher` | os dois `*.test.ts` de mesmo nome (o prazo, e a chamada do `fetch` global com a URL e as opções) |
-| `buildAdapters` | `buildAdapters.test.ts` (a gravação do lugar e da edição, e a busca de uma página na base da API do ambiente, ids que não se repetem, o mesmo `sessionId` em toda linha e o carimbo do relógio do sistema) |
-| `buildUseCases` | `buildUseCases.test.ts` (o `moveScene` montado grava e registra, o `updateScene` grava a edição pela porta de edição e não pela de lugar, e o `loadScenes` busca e registra, pelas portas recebidas; com o movimento preso na gravação, a edição da mesma cena espera e a de outra cena segue; o último pedido da mesma coluna vence, e colunas diferentes não se superam) |
+| `buildAdapters` | `buildAdapters.test.ts` (a gravação do lugar, da edição e da cena nova, e a busca de uma página na base da API do ambiente, ids que não se repetem, o mesmo `sessionId` em toda linha e o carimbo do relógio do sistema) |
+| `buildUseCases` | `buildUseCases.test.ts` (o `createScene` montado grava pela porta de criação e só por ela, e não espera o movimento de outra cena; o `moveScene` montado grava e registra, o `updateScene` grava a edição pela porta de edição e não pela de lugar, e o `loadScenes` busca e registra, pelas portas recebidas; com o movimento preso na gravação, a edição da mesma cena espera e a de outra cena segue; o último pedido da mesma coluna vence, e colunas diferentes não se superam) |
 | `bootstrap` | `bootstrap.test.ts` (os casos de uso com um ambiente válido, o erro sem montar nada com um inválido, e o ambiente do Vite sem fonte) |
 | Estrutura da camada | os testes de `tests/architecture`, entre eles o `sideEffectsOnlyInInfrastructure` |
 
@@ -135,6 +137,7 @@ Peças sem teste próprio, só de tipos, que o compilador confere e que cada pe�
 | #14 | `buildUseCases` cria **uma** fila (`serialByKey`) e a dá ao `moveScene` e ao `updateScene` por `serializedBySceneId`: as escritas da mesma cena, de qualquer um dos dois, rodam uma por vez. |
 | #15 | `buildUseCases` passa o `loadScenes` por `latestOnly`, com a coluna como chave: `UseCases.loadScenes` devolve um `Outcome`, e a leitura superada é descartada. |
 | #16 | `buildUseCases` passa o sinal do `latestOnly` ao `loadScenes`, que o leva até o `fetch`: a requisição da leitura superada para de esperar. `sinksByEnvironment` passa a dar ao console do desenvolvimento o mínimo `debug`. |
+| #19 | `buildAdapters` passa a entregar o `sceneCreator` (o `httpSceneCreator`), e `buildUseCases` monta o `createScene` com ele; o `UseCases` ganha o `createScene`, que não passa pela fila de escritas. |
 
 ## Histórico de mudanças internas
 
