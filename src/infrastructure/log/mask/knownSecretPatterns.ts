@@ -7,7 +7,7 @@ import { type SecretPattern } from '@/infrastructure/log/mask/SecretPattern';
  * garantia: o que não tem uma destas formas passa, como `password=hunter2` solto no texto. Nenhuma
  * expressão tem repetição aninhada, e uma nova com repetição aninhada é recusada (ReDoS).
  */
-export const secretPatterns: readonly SecretPattern[] = [
+export const knownSecretPatterns: readonly SecretPattern[] = [
   { pattern: /\bBearer\s+[\w.~+/=-]+/gi, replacement: MASKED_VALUE },
   { pattern: /\beyJ[\w-]+\.[\w-]+\.[\w-]+/g, replacement: MASKED_VALUE },
   {

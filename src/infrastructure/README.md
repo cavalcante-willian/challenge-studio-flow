@@ -102,7 +102,7 @@ domínio inteiro. É também o único lugar onde se captura exceção com `try/c
     `sensitiveFieldNames` é uma lista fechada (`token`, `password`, `senha`, `secret`, `authorization`,
     `cookie`, `email`, `apikey`), e `isSensitiveName` a consulta sem diferenciar a caixa nem `-` e `_`;
     o valor de um campo assim vira `***`, qualquer que seja o tipo. A segunda é uma rede de segurança
-    **por padrão de texto**: `secretPatterns` reconhece `Bearer …`, um JWT e `?token=…` numa URL, e
+    **por padrão de texto**: `knownSecretPatterns` reconhece `Bearer …`, um JWT e `?token=…` numa URL, e
     `maskSecretPatterns` os troca por `***`. É uma rede, e não uma garantia: `password=hunter2` solto no
     texto passa. A defesa principal é o nome do campo e não registrar o valor. Nenhuma expressão tem
     repetição aninhada, e um teste com texto hostil de 400 mil caracteres confere o tempo (ReDoS).
@@ -214,9 +214,9 @@ src/infrastructure
 │   │   └── valueTextOf.ts                    # o valor simples como texto, ou [omitted]
 │   ├── mask                                  # o que nunca pode sair
 │   │   ├── isSensitiveName.ts                # o nome de campo é de um dado sensível?
+│   │   ├── knownSecretPatterns.ts            # Bearer, JWT e credencial na consulta de uma URL
 │   │   ├── MASKED_VALUE.ts                   # o que fica no lugar do valor: ***
 │   │   ├── maskSecretPatterns.ts             # troca as formas conhecidas de segredo no texto
-│   │   ├── secretPatterns.ts                 # Bearer, JWT e credencial na consulta de uma URL
 │   │   ├── SecretPattern.ts                  # uma forma de segredo e o que a substitui
 │   │   └── sensitiveFieldNames.ts            # a lista fechada de nomes sensíveis
 │   ├── recorder                              # o LogRecorder do projeto
@@ -335,7 +335,7 @@ Atualize-a a cada PR que mudar a árvore.
 | `httpSceneSaver` | `httpSceneSaver.test.ts` (o `PATCH` só com os campos da edição, o id codificado na rota, a cena como o servidor a confirmou, o 404 como `SceneNotFound`, `MalformedResponse` e a falha do cliente repassada) |
 | `httpScenePlacementSaver` | `httpScenePlacementSaver.test.ts` (o `PATCH`, o id codificado na rota, a cena como o servidor a confirmou, o 404 como `SceneNotFound` com o id da cena e a resposta inválida como `MalformedResponse`) |
 | `sensitiveFieldNames`, `isSensitiveName`, `MASKED_VALUE` | os três `*.test.ts` de mesmo nome (a lista fechada, `Authorization` e `api_key` reconhecidos sem diferenciar caixa nem separador, e `tokenCount` e `t` não) |
-| `secretPatterns`, `maskSecretPatterns` | os dois `*.test.ts` de mesmo nome (a consulta de uma URL, `Bearer` e JWT mascarados, o texto inocente intacto, o `password=` solto documentado como o que não pega, e o texto hostil de 400 mil caracteres em menos de 500 ms) |
+| `knownSecretPatterns`, `maskSecretPatterns` | os dois `*.test.ts` de mesmo nome (a consulta de uma URL, `Bearer` e JWT mascarados, o texto inocente intacto, o `password=` solto documentado como o que não pega, e o texto hostil de 400 mil caracteres em menos de 500 ms) |
 | `singleLine`, `typeNameOf`, `plainValueTypes`, `valueTextOf`, `OMITTED_VALUE` | os cinco `*.test.ts` de mesmo nome (a quebra de linha e o separador Unicode viram `_`, o texto forjado fica numa linha só, e um objeto, uma lista, uma função, um erro e um símbolo são retidos) |
 | `maskedValueOf`, `fieldText`, `isActionIdField`, `actionIdOf` | os quatro `*.test.ts` de mesmo nome (o campo sensível vira `***` qualquer que seja o tipo, e o `actionId` ausente vira `-`) |
 | `levelLabel`, `LEVEL_WIDTH`, `NO_ACTION_ID`, `formatLogLine` | os quatro `*.test.ts` de mesmo nome (a linha do exemplo da documentação, sem campos, sem `actionId`, com segredo e com quebra de linha) |
@@ -366,6 +366,7 @@ Peças sem teste próprio, só de tipos, que o compilador confere e que cada pe�
 | #11 | Sai o leitor `recordDateFrom`: o `recordDate` do código inicial passa a ser um campo que o domínio não conhece, e é ignorado na leitura, como o `columnId` e o `version`. |
 | #13 | Acrescenta `httpSceneSaver`, que grava a edição dos campos de uma cena com um `PATCH` só com os campos editados, em texto, e o `updatedAt` (`SceneEditPayload` e `sceneEditToJson`). |
 | #16 | `HttpRequest` ganha o `signal` opcional, combinado com o prazo por `requestSignal`; um `AbortError` é falha de transporte `cancelled`, registrada como `http.request_superseded` (`debug`) pela tabela `loggerByFailureKind`; o `console` ganha o método `debug`; `httpSceneFetcher` leva o sinal ao cliente. |
+| #17 | `secretPatterns` passa a se chamar `knownSecretPatterns`: o tipo é `SecretPattern`, a lista das formas conhecidas é `knownSecretPatterns`, e os dois nomes deixam de diferir só pelo plural e pela primeira letra. |
 
 ## Histórico de mudanças internas
 
