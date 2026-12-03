@@ -96,7 +96,7 @@ A cobertura é priorizada pela **superfície de risco** — onde um erro silenci
 | **Crítica** | `httpClient` e os adaptadores de cena (status, rede, resposta malformada, verbo certo) | a fronteira com um sistema que não controlamos |
 | **Crítica** | O instante e os carimbos (`parseInstant`, `placeScene`, `systemInstantSource`) | o defeito de data do código inicial, e um carimbo que só o sistema escreve |
 | **Alta** | Reordenação e criação de cena (posição, persistência, rollback) | as duas funcionalidades novas |
-| **Alta** | `validateFields`, regras de campo e `sceneFromJson` | primeira linha de defesa |
+| **Alta** | `readNewScene`, `readSceneChanges`, regras de campo e `sceneFromJson` | primeira linha de defesa |
 | **Alta** | Corrida de respostas e cancelamento ([`ASSINCRONIA.md`](../runtime/ASSINCRONIA.md)) | controles que falham em silêncio |
 | **Média** | Estado do quadro (reducer), carregamento e erro de carregamento | orquestração |
 | **Média** | Log, máscara de campo e captura global de erros | só aparece quando algo deu errado |
@@ -764,7 +764,7 @@ muda o que a coluna "Documento" descreve atualiza o teste no mesmo PR.
 | `parseInstant` | `VALORES.md` §6 | recusa `2025-06-05T23:23:13Z` e `2025-02-30T…`; aceita `2024-02-29T…` | Unitário |
 | `placeScene` | `VALORES.md` §6.5 | carimba o `updatedAt` com o instante dado e deixa o `createdAt` como estava | Unitário |
 | `systemInstantSource` | `VALORES.md` §6.4 | devolve o relógio em UTC, com milissegundos e `Z`, a cada chamada | Unitário |
-| `validateFields` | `VALIDACAO.md` §4 e §6 | todos os erros de uma vez, na ordem da tabela, sem o valor digitado | Unitário |
+| `readNewScene`, `readSceneChanges`, `bothValid` | `VALIDACAO.md` §4 e §6 | todos os erros de uma vez, na ordem dos campos, sem o valor digitado | Unitário |
 | `sceneFromJson` | `VALIDACAO.md` §2 e §9 | recusa `step: "banana"` e `step: 99`; ignora campo desconhecido; recusa campo obrigatório ausente | Unitário |
 | `httpClient` nunca lança | `ERROS.md` §3 | rede indisponível, 404, 409, 5xx e corpo inválido viram `failure` | Integração |
 | `httpSceneSaver` — verbo certo | `ERROS.md` §3, seção 4 | grava com `PATCH`; o servidor real confirma | Integração |

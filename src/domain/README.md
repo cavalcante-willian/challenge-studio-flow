@@ -102,7 +102,10 @@ e o cálculo de **onde uma cena solta fica**. Nenhum código de negócio usa `Da
   (título, descrição, episódio e local), já como valores do domínio; não tem `id`, etapa, posição nem
   carimbos. `sceneFromDraft` é a única forma de criar uma cena: dá ao rascunho o `id` e a `position`
   que vieram de fora, a primeira etapa (`FIRST_STEP`) e os dois carimbos, que são o mesmo instante,
-  porque criar é a primeira atualização.
+  porque criar é a primeira atualização. `NewSceneInput` é o que o formulário de criação entrega, um
+  texto por campo, e `readNewScene` é o ponto único que o lê: chama o `parse*` de cada campo e
+  devolve a `NewScene` com valores do domínio, ou `ValidationFailed` com os erros de **todos** os
+  campos recusados. O título e o episódio são obrigatórios; a descrição e o local podem ser vazios.
 - **`scene/edit`** — a edição dos campos de uma cena. `SceneChanges` é o que uma edição muda: só
   título, descrição, episódio e local, e só os que a pessoa mudou. Um campo ausente não é tocado, e
   `undefined` não é um valor (`exactOptionalPropertyTypes`, ligado no `tsconfig`). Não há `id`, etapa,
@@ -111,7 +114,17 @@ e o cálculo de **onde uma cena solta fica**. Nenhum código de negócio usa `Da
   tocar o `createdAt`, o lugar nem a identidade, e sem alterar a cena recebida. `hasChanges` diz se a
   edição muda algum campo, porque uma edição vazia não tem o que gravar nem o que carimbar, e
   `changedFieldNames` diz os **nomes** dos campos (em ordem alfabética), que é tudo o que um log pode
-  dizer de uma edição.
+  dizer de uma edição. `SceneChangesInput` é o que o formulário de edição entrega, um texto só para
+  os campos que a pessoa mudou, e `readSceneChanges` o lê: valida **só os campos que vieram**, todos
+  de uma vez, e devolve a edição com valores do domínio ou `ValidationFailed`. Um campo ausente não
+  é lido nem recusado, e o texto vazio de um campo que veio é lido como qualquer outro: apagar a
+  descrição é uma edição.
+- **`validation`** — a leitura de um formulário sem parar no primeiro erro. `bothValid` junta duas
+  validações: se as duas valem, traz os dois valores; se uma falha, ou as duas, o erro traz os
+  `fieldErrors` de todas as que falharam, e juntar o resultado com outro continua valendo, porque
+  os erros se somam. `mergeFieldErrors` junta dois conjuntos de erros de campo (`FieldErrors`),
+  as mensagens do mesmo campo na ordem em que chegam. `readOptionalField` lê um campo que pode não
+  ter vindo: ausente, o resultado não tem chave (`NoField`); presente, passa pelo `parse*`.
 - **`scene/stamp`** — os carimbos de tempo de uma cena. `createdAt` é o momento da criação, gravado
   uma vez e nunca alterado; `updatedAt` é o da última atualização, novo a cada alteração. **São do
   sistema:** nenhum formulário os carrega, e nenhuma operação aceita um valor de fora. Uma data de
@@ -279,6 +292,8 @@ src/domain
 │       ├── InvalidStepId.ts                  # SFL-VAL-STP-001: não é uma etapa do fluxo
 │       ├── invalidTotalCountError.ts         # fábrica de InvalidTotalCount
 │       ├── InvalidTotalCount.ts              # SFL-VAL-PAG-003: não é um total de itens
+│       ├── validationFailedError.ts          # fábrica de ValidationFailed: junta os fieldErrors de vários erros
+│       ├── ValidationFailed.ts               # SFL-VAL-FRM-001: um ou mais campos do formulário não servem
 │       ├── ValidationErrorShape.ts           # fixa a categoria validation
 │       └── ValidationError.ts                # a união da categoria
 ├── log                                       # o vocabulário de log
@@ -337,13 +352,17 @@ src/domain
 │   │   └── SceneDescription.ts               # texto de várias linhas, com marca
 │   ├── draft                                 # a cena ainda não gravada
 │   │   ├── NewScene.ts                       # o que a pessoa escreve ao criar: sem id, lugar nem carimbos
+│   │   ├── NewSceneInput.ts                  # o que o formulário de criação entrega: um texto por campo
+│   │   ├── readNewScene.ts                   # o ponto único de leitura do formulário: todos os erros de uma vez
 │   │   └── sceneFromDraft.ts                 # a única forma de criar: id, posição, primeira etapa e carimbos
 │   ├── edit                                  # a edição dos campos de uma cena
 │   │   ├── changedFieldNames.ts              # os nomes dos campos que a edição muda
 │   │   ├── editScene.ts                      # a única forma de editar: os campos e o updatedAt
+│   │   ├── readSceneChanges.ts               # o ponto único de leitura do formulário de edição
 │   │   ├── rule                              # regras da edição
 │   │   │   └── hasChanges.ts                 # a edição muda algum campo
-│   │   └── SceneChanges.ts                   # o que uma edição muda: só os campos editados
+│   │   ├── SceneChanges.ts                   # o que uma edição muda: só os campos editados
+│   │   └── SceneChangesInput.ts              # o que o formulário de edição entrega: só os campos mudados
 │   ├── episode                               # o episódio da cena
 │   │   ├── EpisodeNumber.ts                  # inteiro positivo, com marca
 │   │   ├── parseEpisodeNumber.ts             # o único ponto de criação: o texto do servidor vira número
@@ -437,6 +456,12 @@ src/domain
 │   │       └── isInstant.ts                  # tem o formato e a data e a hora existem
 │   └── ports                                 # contratos do tempo
 │       └── InstantSource.ts                  # que momento é este: now()
+├── validation                                # a leitura de um formulário, sem parar no primeiro erro
+│   ├── bothValid.ts                          # junta duas validações: os erros das duas se somam
+│   ├── FieldErrors.ts                        # as mensagens de cada campo, pelo nome do campo
+│   ├── mergeFieldErrors.ts                   # junta dois conjuntos de erros de campo, na ordem
+│   ├── NoField.ts                            # o resultado de um campo que não veio: nenhuma chave
+│   └── readOptionalField.ts                  # lê um campo que pode não ter vindo
 └── value                                     # tipos de marca
     ├── Brand.ts                              # a marca, só em tempo de compilação
     └── makeBrand.ts                          # o único ponto de asserção que cria um valor
@@ -511,6 +536,9 @@ Atualize-a a cada PR que mudar a árvore.
 | `isPositiveIntegerText`, `parseEpisodeNumber` | os dois `*.test.ts` de mesmo nome (`"1"`, `"10"` e `" 7 "` lidos como número, e o vazio, o zero, o negativo, o fracionário, o com zero à esquerda e o de dez algarismos recusados) |
 | `isNonNegativeSafeInteger`, `isPageNumber`, `isPageSize`, `MAX_PAGE_SIZE`, `DEFAULT_PAGE_SIZE` | os cinco `*.test.ts` de mesmo nome (o zero e o maior inteiro seguro, o fracionário, o negativo e o infinito recusados, a página 0 recusada, o tamanho 100 aceito e o 101 recusado, e o tamanho padrão dentro do teto) |
 | `parsePageNumber`, `parsePageSize`, `parseTotalCount` | os três `*.test.ts` de mesmo nome (cada valor válido lido como ele mesmo, o total zero de uma coluna vazia, e o tamanho acima do teto recusado com `InvalidPageSize` em vez de cortado) |
+| `bothValid`, `mergeFieldErrors`, `readOptionalField`, `validationFailedError` | os quatro `*.test.ts` de mesmo nome (duas validações que valem trazem os dois valores; uma que falha ou as duas trazem os erros de todas as que falharam, na ordem, e juntar o resultado com outro soma os erros; as mensagens do mesmo campo ficam na ordem em que chegam; um campo ausente não é lido, e o vazio que veio é lido; o erro de formulário junta os `fieldErrors` e não repete nenhum valor) |
+| `readNewScene`, `readSceneChanges` | os dois `*.test.ts` de mesmo nome (os campos lidos como valores do domínio; o título e o episódio obrigatórios na criação; só os campos que vieram na edição, e um campo recusado não esconde os outros; todos os erros de uma vez, na ordem dos campos, e nenhum valor digitado na mensagem; sem juntar os erros, seis testes caem) |
+| `NewSceneInput`, `SceneChangesInput`, `FieldErrors`, `NoField`, `ValidationFailed` | os testes de quem os usa | são tipos, sem valor em execução |
 | As dezoito fábricas de erro | `invalidPageNumberError.test.ts`, `invalidPageSizeError.test.ts`, `invalidTotalCountError.test.ts`, `invalidEnvironmentError.test.ts`, `invalidSceneTitleError.test.ts`, `invalidDescriptionError.test.ts`, `invalidEpisodeNumberError.test.ts`, `invalidRecordLocationError.test.ts`, `invalidTransitionError.test.ts`, `noRoomForPositionError.test.ts`, `invalidPositionError.test.ts`, `invalidInstantError.test.ts`, `invalidSceneIdError.test.ts`, `invalidStepIdError.test.ts`, `sceneNotFoundError.test.ts`, `networkFailureError.test.ts`, `unexpectedStatusError.test.ts`, `malformedResponseError.test.ts` (categoria, `kind`, código e mensagem; as de título, descrição, episódio e local presas ao campo; a de `sceneNotFound` e a de `unexpectedStatus` não repetem o id nem o status na mensagem) |
 | `isValidPosition`, `parsePosition`, `Position` | os três `*.test.ts` de mesmo nome (bordas dos inteiros seguros, fracionário, negativo, `NaN` e infinito) |
 | `POSITION_STEP`, `hasRoomBetween`, `gapAtSlot`, `positionBetween` | os quatro `*.test.ts` de mesmo nome (todos os encaixes de uma coluna, o ponto médio arredondado para baixo, `NoRoomForPosition` e `InvalidPosition`) |
@@ -560,6 +588,7 @@ Peças sem teste próprio, só de tipos, que o compilador confere e que cada pe�
 | #16 | `LogLevel` ganha o nível `debug`, o menor: `logLevelRank` passa a ter quatro níveis, e a `SceneFetcher` recebe o `AbortSignal` de quem pediu. |
 | #17 | `stepIds` passa a se chamar `allStepIds`: o tipo é `StepId`, a lista de todas as etapas é `allStepIds`, e os dois nomes deixam de diferir só pelo plural e pela primeira letra. |
 | #18 | Acrescenta a criação de uma cena: `scene/draft` (`NewScene` e `sceneFromDraft`), `FIRST_STEP`, `endOfColumn` e a porta `SceneCreator`, que grava a cena nova. |
+| #20 | Acrescenta a leitura dos formulários: `ValidationFailed` (`SFL-VAL-FRM-001`), o pacote `validation` (`bothValid`, `mergeFieldErrors`, `readOptionalField`) e `readNewScene` e `readSceneChanges`, que leem o texto digitado e devolvem todos os erros de campo de uma vez. |
 
 ## Histórico de mudanças internas
 
