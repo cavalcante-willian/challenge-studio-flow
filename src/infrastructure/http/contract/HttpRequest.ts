@@ -20,6 +20,12 @@ export interface HttpRequest {
   /** O gesto da pessoa: vai ao servidor como `X-Request-Id` e aos eventos de log. */
   readonly actionId: ActionId;
   /**
+   * O cancelamento de quem pediu. O cliente o combina com o prazo, e a requisição aborta pelo que
+   * vier primeiro; um pedido cancelado é registrado como cancelado, e não como falha. Ausente, a
+   * requisição só tem o prazo.
+   */
+  readonly signal?: AbortSignal;
+  /**
    * A falha de domínio que um 404 vira nesta rota: a rota é quem sabe o que ele significa. Numa
    * rota de recurso, é o recurso que sumiu; numa listagem, que não tem recurso a sumir, é um
    * status inesperado.
