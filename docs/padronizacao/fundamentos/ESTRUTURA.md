@@ -190,7 +190,7 @@ domain/                                    # TypeScript puro: sem React, sem DOM
 │       └── Clock.ts                       # só compõe as duas operações — idem
 ├── step/                                  # as etapas do fluxo
 │   ├── StepId.ts                          # união literal 1 | 2 | 3 | 4 | 5
-│   ├── stepIds.ts
+│   ├── allStepIds.ts                      # as cinco etapas, na ordem
 │   ├── nextStepsOf.ts                     # Record<StepId, readonly StepId[]> — a última etapa tem lista vazia
 │   ├── stepLabels.ts                      # Record<StepId, string>
 │   ├── canMove.ts                         # "só avança uma etapa" — a regra mora num lugar só
@@ -343,7 +343,7 @@ infrastructure/                            # implementa as portas de `domain`; c
 │   ├── mask/                              # o que nunca pode sair
 │   │   ├── sensitiveFieldNames.ts         # a lista fechada de nomes, e isSensitiveName a consulta, sem diferenciar caixa nem - e _
 │   │   ├── maskSecretPatterns.ts          # rede de segurança por padrão: Bearer, JWT, ?token= — só formas lineares (sem ReDoS)
-│   │   └── secretPatterns.ts, SecretPattern.ts, MASKED_VALUE.ts
+│   │   └── knownSecretPatterns.ts, SecretPattern.ts, MASKED_VALUE.ts
 │   ├── line/                              # o texto de uma linha
 │   │   ├── formatLogLine.ts               # `instante NÍVEL [actionId] evento chave=valor… sessionId=…`
 │   │   ├── singleLine.ts                  # quebra de linha e controle viram `_` (injeção de log)

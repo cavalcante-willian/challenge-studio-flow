@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
 import { malformedResponseError } from '@/domain/errors/integration/malformedResponseError';
-import { stepIds } from '@/domain/step/stepIds';
+import { allStepIds } from '@/domain/step/allStepIds';
 import { stepFrom } from '@/infrastructure/scene/stepFrom';
 
 import { outcomeOf } from '@tests/support/outcomeOf';
 
 describe('infrastructure · scene · stepFrom', () => {
-  it.each(stepIds)('lê o número %i como a etapa', (step) => {
+  it.each(allStepIds)('lê o número %i como a etapa', (step) => {
     expect(outcomeOf(stepFrom(step))).toEqual({ value: step });
   });
 

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
 import { type StepId } from '@/domain/step/StepId';
+import { allStepIds } from '@/domain/step/allStepIds';
 import { canMove } from '@/domain/step/canMove';
-import { stepIds } from '@/domain/step/stepIds';
 
 describe('domain · step · canMove', () => {
   it.each<[StepId, StepId]>([
@@ -30,16 +30,16 @@ describe('domain · step · canMove', () => {
     expect(canMove(from, to)).toBe(false);
   });
 
-  it.each(stepIds)('recusa ficar na mesma etapa %i', (step) => {
+  it.each(allStepIds)('recusa ficar na mesma etapa %i', (step) => {
     expect(canMove(step, step)).toBe(false);
   });
 
   it('recusa sair da última etapa para qualquer outra', () => {
-    expect(stepIds.map((to) => canMove(5, to))).toEqual([false, false, false, false, false]);
+    expect(allStepIds.map((to) => canMove(5, to))).toEqual([false, false, false, false, false]);
   });
 
   it('permite exatamente um destino por etapa, exceto a última', () => {
-    const allowed = stepIds.map((from) => stepIds.filter((to) => canMove(from, to)).length);
+    const allowed = allStepIds.map((from) => allStepIds.filter((to) => canMove(from, to)).length);
     expect(allowed).toEqual([1, 1, 1, 1, 0]);
   });
 });

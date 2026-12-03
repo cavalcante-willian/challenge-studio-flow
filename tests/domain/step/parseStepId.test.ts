@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
 import { invalidStepIdError } from '@/domain/errors/validation/invalidStepIdError';
+import { allStepIds } from '@/domain/step/allStepIds';
 import { parseStepId } from '@/domain/step/parseStepId';
-import { stepIds } from '@/domain/step/stepIds';
 
 import { outcomeOf } from '@tests/support/outcomeOf';
 
 describe('domain · step · parseStepId', () => {
-  it.each(stepIds)('lê %i como a própria etapa', (step) => {
+  it.each(allStepIds)('lê %i como a própria etapa', (step) => {
     expect(outcomeOf(parseStepId(step))).toEqual({ value: step });
   });
 

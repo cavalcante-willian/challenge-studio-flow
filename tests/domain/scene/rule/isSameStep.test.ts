@@ -2,10 +2,10 @@ import { describe, expect, it } from 'vitest';
 
 import { isSameStep } from '@/domain/scene/rule/isSameStep';
 import { type StepId } from '@/domain/step/StepId';
-import { stepIds } from '@/domain/step/stepIds';
+import { allStepIds } from '@/domain/step/allStepIds';
 
 describe('domain · scene · rule · isSameStep', () => {
-  it.each(stepIds)('atende o pedido que fica na etapa %i', (step) => {
+  it.each(allStepIds)('atende o pedido que fica na etapa %i', (step) => {
     expect(isSameStep({ from: step, to: step })).toBe(true);
   });
 
