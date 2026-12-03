@@ -12,6 +12,13 @@ describe('infrastructure · http · pipeline · transport · toTransportFailure'
     });
   });
 
+  it('converte o cancelamento de quem pediu em NetworkFailure, marcado como cancelled', () => {
+    expect(toTransportFailure(new DOMException('cancelado', 'AbortError'))).toEqual({
+      failure: networkFailureError(),
+      failureKind: 'cancelled',
+    });
+  });
+
   it.each([new TypeError('Failed to fetch'), 'caiu', null, undefined])(
     'converte qualquer outra coisa lançada em NetworkFailure, marcado como network (%s)',
     (thrown) => {

@@ -30,6 +30,13 @@ describe('infrastructure · http · pipeline · request · requestInit', () => {
     expect(signal?.aborted).toBe(false);
   });
 
+  it('aborta o sinal da requisição quando quem pediu cancela', () => {
+    const controller = new AbortController();
+    const init = requestInit(anHttpRequest({ signal: controller.signal }), 5000);
+    controller.abort();
+    expect(init.signal?.aborted).toBe(true);
+  });
+
   it('dispara o sinal quando o prazo passa, com o motivo TimeoutError', async () => {
     const init = requestInit(anHttpRequest(), 1);
     await new Promise((resolve) => setTimeout(resolve, 30));

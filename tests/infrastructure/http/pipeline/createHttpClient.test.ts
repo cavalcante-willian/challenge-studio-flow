@@ -180,6 +180,18 @@ describe('infrastructure · http · pipeline · createHttpClient', () => {
       ]);
     });
 
+    it('registra o cancelamento de quem pediu como cancelado, e não como falha', async () => {
+      const controller = new AbortController();
+      const { fetcher, log, client } = setup(({ init }) =>
+        Promise.reject(init.signal?.reason as Error),
+      );
+      controller.abort();
+      const result = await client.request(anHttpRequest({ signal: controller.signal }));
+      expect(outcomeOf(result)).toEqual({ error: networkFailureError() });
+      expect(fetcher.calls.map(({ init }) => init.signal?.aborted)).toEqual([true]);
+      expect(eventsOf(log)).toEqual(['http.request_superseded']);
+    });
+
     it('registra só a falha quando a rede não responde, como network ou timeout', async () => {
       const network = setup(() => Promise.reject(new TypeError('x')));
       await network.client.request(anHttpRequest());
