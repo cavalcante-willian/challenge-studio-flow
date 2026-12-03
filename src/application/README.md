@@ -54,6 +54,23 @@ caso.
   em `scenesLoadSuperseded`), nunca `scenes.loaded` nem `scenes.load_failed`; quem cancelou descarta
   o resultado, que o caso de uso devolve como veio.
 
+- **`scene/createScene`** — criar uma cena e gravar. O pedido (`CreateSceneCommand`) traz o que a
+  pessoa escreveu (`NewScene`, do domínio, já com valores do domínio) e a primeira coluna, como a
+  tela a tem; não há id, etapa nem carimbo nele. Os passos: gerar o id da cena pela porta
+  `IdSource` (e conferi-lo com `parseSceneId`), calcular a posição do fim da coluna com
+  `endOfColumn`, montar a cena com `sceneFromDraft` (primeira etapa, e os dois carimbos no instante da
+  porta `InstantSource`) e gravar pela porta `SceneCreator`. Um id novo que não vale ou uma posição
+  que não cabe recusam sem chamar o servidor. A cena devolvida é a que o servidor confirmou, ou a
+  falha (`InvalidSceneId`, `NoRoomForPosition`, `InvalidPosition`, `NetworkFailure`,
+  `UnexpectedStatus` ou `MalformedResponse`), e é só a partir dela que o estado da interface deve
+  mudar. O id é do cliente e vai na gravação, e a gravação nunca é repetida sozinha. A posição vale
+  para as cenas que a coluna traz: uma que o servidor tem e a coluna não carregou pode ficar depois
+  da nova. O resultado é registrado **quando já é conhecido**: `scene.created` (`info`), com o gesto,
+  a cena e a etapa, e `scene.create_rejected`, no nível da categoria do erro, com o gesto, o código
+  e a categoria. Nenhum evento leva o título, a mensagem do erro nem o corpo da resposta. Cada
+  evento é uma peça só, `sceneCreated` e `sceneCreateRejected`. Criar não entra na fila de escritas
+  de uma cena: o id é novo, e não há outra escrita da mesma cena a ordenar. Ainda não está em
+  `UseCases`.
 - **`scene/updateScene`** — editar os campos de uma cena (título, descrição, episódio e local) e
   gravar. O pedido (`UpdateSceneCommand`) traz a cena e o que a pessoa mudou (`SceneChanges`, do
   domínio), já com valores do domínio: a leitura e a validação do texto digitado vêm antes. Não há
@@ -116,6 +133,14 @@ src/application
 │   ├── serializedBySceneId.ts                # um caso de uso de escrita na fila, com o id da cena
 │   └── SerialRunner.ts                       # o tipo de quem roda tarefas em fila por chave
 ├── scene                                     # os casos de uso sobre cenas
+│   ├── createScene                           # criar uma cena na primeira etapa, ao fim da coluna
+│   │   ├── createCreateScene.ts              # a fábrica: recebe as portas, devolve a função pronta
+│   │   ├── CreateSceneCommand.ts             # o que a pessoa escreveu e a primeira coluna
+│   │   ├── CreateSceneDeps.ts                # as portas: gravar, registrar o log, gerar ids e a hora
+│   │   ├── CreateSceneError.ts               # a união das falhas possíveis
+│   │   ├── CreateScene.ts                    # o tipo da função do caso de uso
+│   │   ├── sceneCreated.ts                   # o evento scene.created: o servidor confirmou
+│   │   └── sceneCreateRejected.ts            # o evento scene.create_rejected, no nível da categoria
 │   ├── loadScenes                            # carregar uma página de cenas de uma coluna
 │   │   ├── createLoadScenes.ts               # a fábrica: recebe as portas, devolve a função pronta
 │   │   ├── LoadScenesDeps.ts                 # as portas: buscar, registrar o log e gerar o ActionId
@@ -217,6 +242,9 @@ Atualize-a a cada PR que mudar a árvore.
 | `latestOnly` | `latestOnly.test.ts` (o último pedido da chave vence, qualquer que seja a ordem em que as respostas voltam; o sinal do anterior é abortado e o do novo não; um pedido que já terminou não é superado; uma cadeia de três deixa só o último; chaves e instâncias diferentes não se superam; os argumentos chegam depois do sinal; as promessas são controladas à mão, e sem o aborto seis testes caem) |
 | `outcomeUnlessAborted` | `outcomeUnlessAborted.test.ts` (o valor completo quando o sinal está intacto, e `superseded` sem o valor quando foi abortado) |
 | `Outcome`, `LoadLatestScenes` | `latestOnly.test.ts`, `buildUseCases.test.ts` | são tipos, sem valor em execução |
+| `createCreateScene` | `createCreateScene.test.ts` (a cena nasce na primeira etapa, ao fim da coluna, com o id novo e os dois carimbos no mesmo instante; devolve a cena como o servidor a confirmou; numa coluna vazia fica na primeira posição; gera o id da cena e o `ActionId`, nesta ordem, e entrega o gesto à gravação; devolve cada falha do servidor como veio; não grava quando a posição não cabe nem quando o id novo não vale; e registra um evento só, no nível certo, sem o título) |
+| `sceneCreated`, `sceneCreateRejected` | os dois `*.test.ts` de mesmo nome (o evento com o gesto, a cena e a etapa, o nível de cada falha, e nunca o título nem a mensagem do erro) |
+| `CreateScene`, `CreateSceneCommand`, `CreateSceneDeps`, `CreateSceneError` | `createCreateScene.test.ts` | são o tipo da função, o pedido, as portas e a união das falhas, sem valor em execução |
 | `createUpdateScene` | `createUpdateScene.test.ts` (grava a cena com os campos novos e o carimbo da atualização, entrega à porta o que a edição muda, deixa o carimbo de criação, a etapa e a posição, devolve a cena como o servidor a confirmou, e não altera a recebida; a edição vazia não grava, não carimba, não registra e não gasta um `ActionId`; devolve cada falha do servidor como veio; cria um `ActionId` por edição; e registra um evento só, no nível certo, sem os valores) |
 | `sceneUpdated`, `sceneUpdateRejected` | os dois `*.test.ts` de mesmo nome (o evento com o gesto, a cena e os nomes dos campos em ordem alfabética, o nível de cada falha, e nunca os valores, a mensagem do erro nem o corpo) |
 | `scenesLoadFailed` | `scenesLoadFailed.test.ts` (o nível de cada falha, o código e a categoria, e sem a mensagem do erro) |
@@ -249,6 +277,7 @@ Os fakes das portas (`scenePlacementSaverFake`, `sceneSaverFake`, `sceneFetcherF
 | #14 | Acrescenta `async`: `serialByKey` (a fila por chave), `serializedBySceneId` e `SerialRunner`, para as escritas de uma cena rodarem uma por vez. |
 | #15 | Acrescenta `latestOnly`, `Outcome` e `outcomeUnlessAborted`, e o tipo `LoadLatestScenes`: `UseCases.loadScenes` passa a devolver um `Outcome`, porque o último pedido de cada coluna vence. |
 | #16 | O `loadScenes` recebe o `signal` de cancelamento e o entrega à porta `SceneFetcher`; com o sinal já abortado, registra `scenes.load_superseded` (`debug`, em `scenesLoadSuperseded`) em vez de `scenes.loaded` ou `scenes.load_failed`. |
+| #18 | Acrescenta o caso de uso `createScene`: cria a cena na primeira etapa, ao fim da coluna, com o id novo e os dois carimbos, grava pela porta `SceneCreator` e registra `scene.created` ou `scene.create_rejected`. Ainda não está em `UseCases`. |
 
 ## Histórico de mudanças internas
 
