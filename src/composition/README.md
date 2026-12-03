@@ -24,14 +24,16 @@ verificados por teste (`dependencyRule` e `sideEffectsOnlyInInfrastructure`).
   página), o cliente HTTP (com a base da API, o prazo `HTTP_TIMEOUT_MS` de dez segundos, ponto de
   partida a decidir com a medição, e o `Fetcher`), o `httpSceneFetcher`, os dois gravadores (`placementSaver`, o
   `httpScenePlacementSaver`, e `sceneSaver`, o `httpSceneSaver`), o `sceneCreator` (o
-  `httpSceneCreator`) e o `randomIdSource`. O
+  `httpSceneCreator`), o `productionFetcher` (o `httpProductionFetcher`) e o `randomIdSource`. O
   `Fetcher` chega por parâmetro, para o teste trocar a rede. `browserFetcher` é o `fetch` do navegador,
   chamado por uma função própria, porque o `fetch` chamado como método de outro objeto dá
   `Illegal invocation`.
 - **`buildUseCases`** — monta os casos de uso com os adaptadores: cada um recebe só as portas de que
   precisa: o `moveScene` recebe o `placementSaver`, o `updateScene` recebe o `sceneSaver`, e o
-  `createScene` recebe o `sceneCreator`. O resultado é um `UseCases` com o `loadScenes`, o
-  `createScene`, o `moveScene` e o `updateScene`, o tipo que a apresentação conhecerá. Criar uma cena
+  `createScene` recebe o `sceneCreator`, e o `loadProductions` recebe o `productionFetcher`, por
+  `latestOnly` com uma chave só: a última busca das produções vence. O resultado é um `UseCases` com
+  o `loadProductions`, o `loadScenes`, o `createScene`, o `moveScene` e o `updateScene`, o tipo que a
+  apresentação conhecerá. Criar uma cena
   não passa pela fila: o id é novo, e não há outra escrita da mesma cena a ordenar. As escritas de uma cena passam pela **mesma** fila, uma instância criada aqui
   (`serialByKey`, por `serializedBySceneId`, com o id da cena como chave): mover e editar a mesma
   cena rodam uma por vez, e a leitura de uma coluna não espera ninguém. A leitura passa por
@@ -138,6 +140,7 @@ Peças sem teste próprio, só de tipos, que o compilador confere e que cada pe�
 | #15 | `buildUseCases` passa o `loadScenes` por `latestOnly`, com a coluna como chave: `UseCases.loadScenes` devolve um `Outcome`, e a leitura superada é descartada. |
 | #16 | `buildUseCases` passa o sinal do `latestOnly` ao `loadScenes`, que o leva até o `fetch`: a requisição da leitura superada para de esperar. `sinksByEnvironment` passa a dar ao console do desenvolvimento o mínimo `debug`. |
 | #19 | `buildAdapters` passa a entregar o `sceneCreator` (o `httpSceneCreator`), e `buildUseCases` monta o `createScene` com ele; o `UseCases` ganha o `createScene`, que não passa pela fila de escritas. |
+| #22 | `buildAdapters` passa a entregar o `productionFetcher` (o `httpProductionFetcher`), e `buildUseCases` monta o `loadProductions` com ele, por `latestOnly`; o `UseCases` ganha o `loadProductions`. |
 
 ## Histórico de mudanças internas
 

@@ -7,6 +7,7 @@ import { columnDropTarget } from '@/domain/board/placement/columnDropTarget';
 import { idSourceFake } from '@tests/fakes/idSourceFake';
 import { instantSourceFake } from '@tests/fakes/instantSourceFake';
 import { logRecorderFake } from '@tests/fakes/logRecorderFake';
+import { productionFetcherFake } from '@tests/fakes/productionFetcherFake';
 import { sceneCreatorFake } from '@tests/fakes/sceneCreatorFake';
 import { sceneFetcherFake } from '@tests/fakes/sceneFetcherFake';
 import { scenePlacementSaverFake } from '@tests/fakes/scenePlacementSaverFake';
@@ -28,12 +29,14 @@ const setup = () => {
   const placementSaver = scenePlacementSaverFake();
   const sceneSaver = sceneSaverFake();
   const sceneCreator = sceneCreatorFake();
+  const productionFetcher = productionFetcherFake();
   const log = logRecorderFake();
   return {
     fetcher,
     placementSaver,
     sceneSaver,
     sceneCreator,
+    productionFetcher,
     log,
     useCases: buildUseCases({
       fetcher,
@@ -41,6 +44,7 @@ const setup = () => {
       instants: instantSourceFake(anInstant('2026-12-01T10:00:00.000Z')),
       log,
       placementSaver,
+      productionFetcher,
       sceneSaver,
       sceneCreator,
     }),
@@ -48,6 +52,50 @@ const setup = () => {
 };
 
 describe('composition · buildUseCases', () => {
+  it('monta o `loadProductions` com as portas dos adaptadores', async () => {
+    const { productionFetcher, log, useCases } = setup();
+    const result = await useCases.loadProductions();
+    expect({
+      loaded: result.kind === 'completed' && 'value' in outcomeOf(result.value),
+      requests: productionFetcher.actionIds.length,
+      events: log.events.map(({ event }) => event),
+    }).toEqual({ loaded: true, requests: 1, events: ['productions.loaded'] });
+  });
+
+  it('faz a última busca de produções vencer, e não a resposta que chega por último', async () => {
+    const old = deferred<void>();
+    const fresh = deferred<void>();
+    const next = inOrder(old, fresh);
+    const inner = productionFetcherFake();
+    const log = logRecorderFake();
+    const signals: AbortSignal[] = [];
+    const { loadProductions } = buildUseCases({
+      fetcher: sceneFetcherFake(),
+      ids: idSourceFake(),
+      instants: instantSourceFake(anInstant('2026-12-01T10:00:00.000Z')),
+      log,
+      placementSaver: scenePlacementSaverFake(),
+      productionFetcher: {
+        fetchAll: (actionId, signal) => {
+          signals.push(signal);
+          return next().then(() => inner.fetchAll(actionId, signal));
+        },
+      },
+      sceneCreator: sceneCreatorFake(),
+      sceneSaver: sceneSaverFake(),
+    });
+    const first = loadProductions();
+    const second = loadProductions();
+    fresh.resolve();
+    old.resolve();
+    expect([(await first).kind, (await second).kind]).toEqual(['superseded', 'completed']);
+    expect(signals.map(({ aborted }) => aborted)).toEqual([true, false]);
+    expect(log.events.map(({ event }) => event)).toEqual([
+      'productions.loaded',
+      'productions.load_superseded',
+    ]);
+  });
+
   it('monta o `moveScene` com as portas dos adaptadores', async () => {
     const { placementSaver, sceneSaver, log, useCases } = setup();
     const scene = aScene({ step: 2 });
@@ -95,6 +143,7 @@ describe('composition · buildUseCases', () => {
         savePlacement: (scene, actionId) =>
           gate.promise.then(() => inner.savePlacement(scene, actionId)),
       },
+      productionFetcher: productionFetcherFake(),
       sceneCreator,
       sceneSaver: sceneSaverFake(),
     });
@@ -121,6 +170,7 @@ describe('composition · buildUseCases', () => {
         savePlacement: (scene, actionId) =>
           gate.promise.then(() => inner.savePlacement(scene, actionId)),
       },
+      productionFetcher: productionFetcherFake(),
       sceneCreator: sceneCreatorFake(),
       sceneSaver,
     });
@@ -173,6 +223,7 @@ describe('composition · buildUseCases', () => {
       log,
       placementSaver: scenePlacementSaverFake(),
       sceneSaver: sceneSaverFake(),
+      productionFetcher: productionFetcherFake(),
       sceneCreator: sceneCreatorFake(),
     });
     const first = loadScenes(aScenePageQuery({ step: 2 }));
@@ -199,6 +250,7 @@ describe('composition · buildUseCases', () => {
       log: logRecorderFake(),
       placementSaver: scenePlacementSaverFake(),
       sceneSaver: sceneSaverFake(),
+      productionFetcher: productionFetcherFake(),
       sceneCreator: sceneCreatorFake(),
     });
     const first = loadScenes(aScenePageQuery({ step: 2 }));

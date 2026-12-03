@@ -245,8 +245,8 @@ domain/                                    # TypeScript puro: sem React, sem DOM
 ├── text/
 │   └── rule/                              # regras de texto que os campos compartilham: hasNoControlCharacters, hasNoControlExceptNewline, isAtMostLength
 ├── production/
-│   ├── Production.ts
-│   ├── id/                                # ProductionId, productionId
+│   ├── Production.ts                      # id, nome e descrição: só se lê do servidor
+│   ├── id/                                # ProductionId, parseProductionId
 │   └── selection/                         # Selection (none | selected) — a ausência da seleção é um estado
 ├── errors/                                # hierarquia por categoria de falha — ver qualidade/ERROS.md
 │   ├── DomainError.ts                     # união base
@@ -276,7 +276,8 @@ domain/                                    # TypeScript puro: sem React, sem DOM
     ├── ScenePlacementSaver.ts             # papel: gravar a etapa e a posição (mover e reordenar são a mesma escrita)
     ├── SceneGatewayError.ts               # as falhas que uma operação sobre cenas no servidor devolve
     ├── SceneGateway.ts                    # só compõe os papéis acima
-    ├── ProductionFetcher.ts
+    ├── ProductionFetcher.ts               # buscar as produções, com o sinal de cancelamento
+    ├── ProductionGatewayError.ts          # as falhas de integração de uma leitura de produções
     ├── ProductionGateway.ts
     ├── IdSource.ts                        # gerar identificadores (correlação, ids de cena criada na interface)
     └── DiagnosticsSource.ts               # as últimas linhas do buffer, para o diagnóstico exportável
@@ -316,7 +317,7 @@ application/                               # depende só de `domain`
 │   ├── updateScene/                       # editar título, descrição, episódio e local; carimba o `updatedAt`
 │   └── createScene/                       # criar uma cena na primeira etapa, ao fim da coluna; carimba `createdAt` e `updatedAt`
 └── production/
-    └── loadProductions/
+    └── loadProductions/                   # LoadProductions, LoadLatestProductions (a última busca vence), createLoadProductions e os três eventos
 ```
 
 ### `src/infrastructure`
@@ -354,7 +355,7 @@ infrastructure/                            # implementa as portas de `domain`; c
 │   ├── titleFrom.ts, descriptionFrom.ts, episodeFrom.ts, recordLocationFrom.ts
 │   ├── scenePlacementToJson.ts            # Scene → corpo do PATCH de lugar (a borda de saída)
 │   └── ScenePlacementPayload.ts
-├── production/                            # httpProductionFetcher, productionFromJson, httpProductionGateway
+├── production/                            # httpProductionFetcher, productionFromJson, productionsFromJson, productionIdFrom, productionNameFrom, httpProductionGateway
 ├── log/                                   # uma subpasta por motivo de mudança — runtime/OBSERVABILIDADE.md
 │   ├── contract/
 │   │   └── LogSink.ts                     # para onde o log vai (interno a esta camada): write(level, line)

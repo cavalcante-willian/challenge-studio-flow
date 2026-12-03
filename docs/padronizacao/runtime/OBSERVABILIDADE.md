@@ -430,6 +430,9 @@ ninguém lê ocupa o buffer (que é pequeno) e o tempo de quem investiga.
 | `http.request_superseded` | `debug` | `actionId`, `method`, `path`, `durationMs` — pedido superado ou desmontado ([`ASSINCRONIA.md`](ASSINCRONIA.md#3-ordem-das-respostas-o-último-pedido-vence)) |
 | `scenes.loaded` | `info` | `actionId`, `step`, `count`, `total` |
 | `scenes.load_failed` | nível da categoria | `actionId`, `step`, `code`, `category` |
+| `productions.loaded` | `info` | `actionId`, `count` |
+| `productions.load_failed` | nível da categoria | `actionId`, `code`, `category` |
+| `productions.load_superseded` | `debug` | `actionId` — uma busca mais nova das produções superou esta, e o resultado dela foi descartado |
 | `scenes.load_superseded` | `debug` | `actionId`, `step` — um pedido mais novo da mesma coluna superou este, e o resultado dele, página ou falha, foi descartado |
 | `scene.move_started` | `debug` | `actionId`, `sceneId`, `from`, `to` |
 | `scene.moved` | `info` | `actionId`, `sceneId`, `from`, `to` |

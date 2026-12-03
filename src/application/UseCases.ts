@@ -1,3 +1,5 @@
+// editorconfig-checker-disable-next-line
+import { type LoadLatestProductions } from '@/application/production/loadProductions/LoadLatestProductions';
 import { type CreateScene } from '@/application/scene/createScene/CreateScene';
 import { type LoadLatestScenes } from '@/application/scene/loadScenes/LoadLatestScenes';
 import { type MoveScene } from '@/application/scene/moveScene/MoveScene';
@@ -8,6 +10,7 @@ import { type UpdateScene } from '@/application/scene/updateScene/UpdateScene';
  * constrói, com os adaptadores, é a composição.
  */
 export interface UseCases {
+  readonly loadProductions: LoadLatestProductions;
   readonly loadScenes: LoadLatestScenes;
   readonly createScene: CreateScene;
   readonly moveScene: MoveScene;

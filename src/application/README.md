@@ -18,6 +18,17 @@ Dá à interface as operações do quadro, cada uma como uma função que devolv
 Uma falha é o valor da promessa, e não uma exceção: quem chama é obrigado, pelo tipo, a tratar cada
 caso.
 
+- **`production/loadProductions`** — carregar as produções, que a pessoa escolhe para abrir o quadro.
+  O caso de uso cria um `ActionId` por busca, pede a lista à porta `ProductionFetcher` com o
+  `AbortSignal` de quem pediu e devolve as produções como o servidor as entregou, ou a falha
+  (`NetworkFailure`, `UnexpectedStatus` ou `MalformedResponse`). Nenhuma produção é uma lista vazia,
+  e não um erro. O resultado é registrado **quando já é conhecido**, **um evento por busca**:
+  `productions.loaded` (`info`), com o gesto e quantas vieram, e `productions.load_failed`, no nível
+  da categoria, com o gesto, o código e a categoria; nenhum evento leva nomes, descrições, a
+  mensagem do erro nem o corpo da resposta. Se o sinal já foi abortado quando o resultado chega, uma
+  busca mais nova superou esta, e o resultado, lista ou falha, vira só `productions.load_superseded`
+  (`debug`). `LoadLatestProductions` é o tipo do caso de uso com `latestOnly`, em que a última busca
+  vence, e a composição o entrega em `UseCases`.
 - **`scene/moveScene`** — mover uma cena para onde foi solta, e gravar. É uma operação só para os dois
   gestos, porque os dois são a mesma escrita: soltar sobre outra etapa e soltar noutro lugar da mesma
   coluna mudam a `step` e a `position` da cena. O pedido (`MoveSceneCommand`) traz a cena e o alvo da
@@ -107,7 +118,7 @@ caso.
   instância. `outcomeUnlessAborted` decide o desfecho de um pedido que acabou de esperar, e
   `LoadLatestScenes` é o tipo do `loadScenes` com essa proteção.
 
-Na raiz, `UseCases` reúne os casos de uso (`loadScenes`, `createScene`, `moveScene` e `updateScene`) numa só forma: é o que a
+Na raiz, `UseCases` reúne os casos de uso (`loadProductions`, `loadScenes`, `createScene`, `moveScene` e `updateScene`) numa só forma: é o que a
 composição entrega à interface, que conhece os tipos e nunca a construção.
 
 ## Estrutura
@@ -132,6 +143,15 @@ src/application
 │   ├── serialByKey.ts                        # a fábrica da fila: uma tarefa por vez para a mesma chave
 │   ├── serializedBySceneId.ts                # um caso de uso de escrita na fila, com o id da cena
 │   └── SerialRunner.ts                       # o tipo de quem roda tarefas em fila por chave
+├── production                                # os casos de uso sobre produções
+│   └── loadProductions                       # carregar as produções, em que a última busca vence
+│       ├── createLoadProductions.ts          # a fábrica: recebe as portas, devolve a função pronta
+│       ├── LoadLatestProductions.ts          # o tipo do caso de uso em que a última busca vence
+│       ├── LoadProductions.ts                # o tipo da função do caso de uso
+│       ├── LoadProductionsDeps.ts            # as portas: buscar, registrar o log e gerar o ActionId
+│       ├── productionsLoaded.ts              # o evento productions.loaded: as produções chegaram
+│       ├── productionsLoadFailed.ts          # o evento productions.load_failed, no nível da categoria
+│       └── productionsLoadSuperseded.ts      # o evento productions.load_superseded: uma busca mais nova venceu
 ├── scene                                     # os casos de uso sobre cenas
 │   ├── createScene                           # criar uma cena na primeira etapa, ao fim da coluna
 │   │   ├── createCreateScene.ts              # a fábrica: recebe as portas, devolve a função pronta
@@ -233,6 +253,9 @@ Atualize-a a cada PR que mudar a árvore.
 | `createMoveScene` | `createMoveScene.test.ts` (carimba a atualização com o instante da porta e deixa o carimbo de criação, avança para o fim da etapa seguinte, reordena na mesma etapa, devolve a cena como o servidor a confirmou, não altera a recebida; recusa pular e voltar etapa e a posição sem espaço **sem gravar nada**; devolve cada uma das quatro falhas do servidor; cria um `ActionId` por gesto e o entrega à gravação; registra um evento só por gesto, no nível certo, sem alterar o resultado) |
 | `sceneMoved` | `sceneMoved.test.ts` (o evento `scene.moved` em `info`, com o gesto, a cena e as duas etapas, e só esses campos) |
 | `sceneMoveRejected` | `sceneMoveRejected.test.ts` (o nível de cada uma das sete falhas, o código e a categoria, e sem a mensagem do erro nem o que ele guarda além do código) |
+| `createLoadProductions` | `createLoadProductions.test.ts` (devolve as produções na ordem do servidor, a lista vazia como lista e cada falha como veio; entrega ao servidor o `ActionId` e o mesmo sinal; um evento só por busca, no nível certo; com o sinal abortado, só `productions.load_superseded`, e o resultado volta como veio; sem o descarte do evento, três testes da aplicação e da composição caem) |
+| `productionsLoaded`, `productionsLoadFailed`, `productionsLoadSuperseded` | os três `*.test.ts` de mesmo nome (o evento com o gesto e a contagem, o nível de cada falha, o `debug` do superado, e nunca nomes nem a mensagem do erro) |
+| `LoadProductions`, `LoadLatestProductions`, `LoadProductionsDeps` | `createLoadProductions.test.ts` | são o tipo da função, o tipo com a última busca vencendo e as portas, sem valor em execução |
 | `createLoadScenes` | `createLoadScenes.test.ts` (devolve a página e o total como o servidor os entregou, passa a consulta inalterada, trata a coluna vazia como página sem cenas, devolve as falhas como vieram, cria um `ActionId` por busca e o entrega ao servidor, e registra um evento só por busca, sem alterar o resultado) |
 | `scenesLoadSuperseded` | `scenesLoadSuperseded.test.ts` (o evento em `debug`, com o gesto e a coluna, e nunca em `error`) |
 | `scenesLoaded` | `scenesLoaded.test.ts` (o evento `scenes.loaded` em `info`, com o gesto, a coluna, a contagem e o total, e nunca as cenas) |
@@ -279,6 +302,7 @@ Os fakes das portas (`scenePlacementSaverFake`, `sceneSaverFake`, `sceneFetcherF
 | #16 | O `loadScenes` recebe o `signal` de cancelamento e o entrega à porta `SceneFetcher`; com o sinal já abortado, registra `scenes.load_superseded` (`debug`, em `scenesLoadSuperseded`) em vez de `scenes.loaded` ou `scenes.load_failed`. |
 | #18 | Acrescenta o caso de uso `createScene`: cria a cena na primeira etapa, ao fim da coluna, com o id novo e os dois carimbos, grava pela porta `SceneCreator` e registra `scene.created` ou `scene.create_rejected`. Ainda não está em `UseCases`. |
 | #19 | O `createScene` entra em `UseCases`, e a composição o monta com o `httpSceneCreator`. |
+| #22 | Acrescenta o caso de uso `loadProductions`: busca as produções pela porta `ProductionFetcher` e registra `productions.loaded`, `productions.load_failed` ou `productions.load_superseded`. `UseCases.loadProductions` devolve um `Outcome`, porque a última busca vence. |
 
 ## Histórico de mudanças internas
 
