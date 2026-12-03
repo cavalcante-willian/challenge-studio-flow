@@ -10,6 +10,7 @@ import { type InvalidSceneId } from '@/domain/errors/validation/InvalidSceneId';
 import { type InvalidSceneTitle } from '@/domain/errors/validation/InvalidSceneTitle';
 import { type InvalidStepId } from '@/domain/errors/validation/InvalidStepId';
 import { type InvalidTotalCount } from '@/domain/errors/validation/InvalidTotalCount';
+import { type ValidationFailed } from '@/domain/errors/validation/ValidationFailed';
 
 /** Todos os erros de validação. Um caso novo da categoria entra só nesta união. */
 export type ValidationError =
@@ -24,4 +25,5 @@ export type ValidationError =
   | InvalidSceneId
   | InvalidSceneTitle
   | InvalidStepId
-  | InvalidTotalCount;
+  | InvalidTotalCount
+  | ValidationFailed;
