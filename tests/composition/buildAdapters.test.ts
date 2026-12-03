@@ -5,6 +5,7 @@ import { buildAdapters } from '@/composition/buildAdapters';
 import { type Environment } from '@/composition/environment/Environment';
 
 import { fetcherFake } from '@tests/fakes/fetcherFake';
+import { anActiveSignal } from '@tests/support/async/anActiveSignal';
 import { aPosition } from '@tests/support/factories/aPosition';
 import { aScene } from '@tests/support/factories/aScene';
 import { aSceneChanges } from '@tests/support/factories/aSceneChanges';
@@ -59,7 +60,11 @@ describe('composition · buildAdapters', () => {
       Promise.resolve(jsonResponseWithHeaders([confirmed], { 'X-Total-Count': '9' })),
     );
     const adapters = buildAdapters(environment('test'), fetcher);
-    const result = await adapters.fetcher.fetchPage(aScenePageQuery(), anActionId());
+    const result = await adapters.fetcher.fetchPage(
+      aScenePageQuery(),
+      anActionId(),
+      anActiveSignal(),
+    );
     expect({
       page: result.resolve(
         ({ scenes, total }) => [scenes.length, total],
