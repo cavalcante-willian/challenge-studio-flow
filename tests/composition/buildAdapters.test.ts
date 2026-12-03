@@ -7,6 +7,7 @@ import { type Environment } from '@/composition/environment/Environment';
 import { fetcherFake } from '@tests/fakes/fetcherFake';
 import { anActiveSignal } from '@tests/support/async/anActiveSignal';
 import { aPosition } from '@tests/support/factories/aPosition';
+import { aProductionJson } from '@tests/support/factories/aProductionJson';
 import { aScene } from '@tests/support/factories/aScene';
 import { aSceneChanges } from '@tests/support/factories/aSceneChanges';
 import { aSceneId } from '@tests/support/factories/aSceneId';
@@ -63,6 +64,19 @@ describe('composition · buildAdapters', () => {
       saved: 'value' in outcomeOf(result),
       calls: fetcher.calls.map(({ url, init }) => [url, init.method]),
     }).toEqual({ saved: true, calls: [['http://api.test/v1/scenes', 'POST']] });
+  });
+
+  it('busca as produções na base da API do ambiente, com um `GET` em /productions', async () => {
+    const fetcher = fetcherFake(() => Promise.resolve(jsonResponse([aProductionJson()])));
+    const { productionFetcher } = buildAdapters(environment('test'), fetcher);
+    const result = await productionFetcher.fetchAll(anActionId('g-4'), anActiveSignal());
+    expect({
+      count: result.resolve(
+        (productions) => productions.length,
+        () => -1,
+      ),
+      calls: fetcher.calls.map(({ url, init }) => [url, init.method]),
+    }).toEqual({ count: 1, calls: [['http://api.test/v1/productions', 'GET']] });
   });
 
   it('busca uma página de cenas na base da API, com o total do cabeçalho', async () => {
