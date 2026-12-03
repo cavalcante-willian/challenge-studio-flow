@@ -672,21 +672,19 @@ export const sortScenesWrong = (scenes: Scene[], order: string): Scene[] => {
   há três mecanismos, e eles se somam:
   1. **O sistema de tipos** (`strict`): o que o tipo não admite não compila —
      ausência fora do tipo, valor fora da união literal.
-  2. **Uma tabela de regras por campo**, que é dado (ver
-     [`VALIDACAO.md`](../qualidade/VALIDACAO.md)), percorrida por um único
-     validador.
+  2. **Uma função de leitura por campo** (`parse*`), que é a dona da regra (ver
+     [`VALIDACAO.md`](../qualidade/VALIDACAO.md)), juntadas por um único ponto
+     de leitura do formulário.
   3. **Os atributos nativos do HTML** (`required`, `min`, `maxLength`, `type`),
      que o navegador já aplica.
 
 ```ts
-// CORRETO — pré-condição declarada, não ramificada
-// domain/scene/validation/sceneFieldRules.ts
-export const sceneFieldRules: Record<EditableSceneField, readonly FieldRule[]> = {
-  title: [required, maxLength(120)],
-  description: [maxLength(500)],
-  episode: [required],
-  recordLocation: [maxLength(120)],
-};
+// CORRETO — pré-condição declarada na função de leitura do campo, não ramificada
+// domain/scene/title/parseSceneTitle.ts
+export const parseSceneTitle = (text: string): Result<SceneTitle, InvalidSceneTitle> =>
+  mapResult(requireThat(isSceneTitle, invalidSceneTitleError)(text.trim()), (valid) =>
+    makeBrand<string, 'SceneTitle'>(valid),
+  );
 
 // presentation/scene/form/TitleField.tsx — o navegador também recebe a regra
 // <input type="text" required maxLength={SCENE_TITLE_MAX_LENGTH} />

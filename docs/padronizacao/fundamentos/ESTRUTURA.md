@@ -161,6 +161,12 @@ domain/                                    # TypeScript puro: sem React, sem DOM
 │   ├── chainResult.ts
 │   ├── collectResults.ts                  # uma lista de resultados vira um resultado: os valores, ou o primeiro erro
 │   └── fromAbsence.ts                     # o ponto único em que `undefined` é inspecionado
+├── validation/                            # a leitura de um formulário, sem parar no primeiro erro — qualidade/VALIDACAO.md
+│   ├── bothValid.ts                       # junta duas validações: os erros das duas se somam
+│   ├── FieldErrors.ts                     # as mensagens de cada campo, pelo nome do campo
+│   ├── mergeFieldErrors.ts                # junta dois conjuntos de erros de campo, na ordem em que chegam
+│   ├── NoField.ts                         # o resultado de um campo que não veio: nenhuma chave
+│   └── readOptionalField.ts               # lê um campo que pode não ter vindo; ausente não é lido nem recusado
 ├── match/
 │   ├── Handlers.ts                        # uma entrada obrigatória por `kind` da união
 │   └── matchKind.ts                       # despacho exaustivo — codigo/CONDICIONAIS.md §3
@@ -203,13 +209,15 @@ domain/                                    # TypeScript puro: sem React, sem DOM
 │   ├── title/                             # SceneTitle, SCENE_TITLE_MAX_LENGTH, parseSceneTitle, rule/isSceneTitle
 │   ├── description/                       # SceneDescription (várias linhas, opcional), parseSceneDescription
 │   ├── episode/                           # EpisodeNumber, parseEpisodeNumber: texto da API → inteiro positivo
-│   ├── edit/                              # SceneChanges (só os campos editados), editScene, hasChanges, changedFieldNames
+│   ├── edit/                              # SceneChanges (só os campos editados), editScene, hasChanges, changedFieldNames, SceneChangesInput e readSceneChanges (o ponto único de leitura do formulário de edição)
 │   ├── stamp/                             # Stamp (Null Object), recordedStamp, unrecordedStamp, parseStamp: `createdAt` e `updatedAt`, do sistema
 │   ├── page/                              # ScenePageQuery (coluna, página, tamanho) e ScenePage (cenas e total da coluna)
 │   ├── location/                          # RecordLocation (uma linha, opcional: o vazio vale), parseRecordLocation
 │   ├── position/                          # Position (chave de ordem ≥ 0, com espaçamento), parsePosition
 │   ├── draft/
 │   │   ├── NewScene.ts                    # a cena ainda não gravada: só o que a pessoa escreve
+│   │   ├── NewSceneInput.ts               # o que o formulário de criação entrega: um texto por campo
+│   │   ├── readNewScene.ts                # o ponto único de leitura do formulário de criação: todos os erros de uma vez
 │   │   └── sceneFromDraft.ts              # a única forma de criar: id, posição, primeira etapa e os dois carimbos
 │   └── rule/                              # isImmediateNextStep, isNotFinished, canMoveScene, MoveRequest
 ├── board/
@@ -239,7 +247,7 @@ domain/                                    # TypeScript puro: sem React, sem DOM
 │   ├── notFound/                          # SceneNotFound, ProductionNotFound
 │   ├── ruleViolation/                     # InvalidTransition, SceneAlreadyFinished, RejectedByServer
 │   ├── conflict/                          # Conflict (versão divergente)
-│   ├── validation/                        # ValidationError, InvalidSceneTitle, InvalidEpisodeNumber… (carregam `fieldErrors`)
+│   ├── validation/                        # ValidationError, InvalidSceneTitle, InvalidEpisodeNumber… (carregam `fieldErrors`) e ValidationFailed, que junta os de todos os campos
 │   └── integration/                       # NetworkFailure, UnexpectedStatus, MalformedResponse
 ├── action/
 │   ├── ActionId.ts                        # o identificador de um gesto da pessoa — runtime/OBSERVABILIDADE.md

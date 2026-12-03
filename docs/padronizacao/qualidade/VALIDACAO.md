@@ -33,8 +33,8 @@ teste.
 
 | Tema | Regra neste projeto |
 |---|---|
-| Onde mora a regra de campo | **uma tabela por formulário** (`sceneFieldRules`): dado, não código; cada regra é uma função pura com nome e mensagem |
-| Onde mora a regra de formato real | **na função de leitura do tipo** (`parseInstant`, `parseSceneTitle`…) — uma fonte só |
+| Onde mora a regra de campo | **na função de leitura do tipo** (`parseInstant`, `parseSceneTitle`…), que é a única dona dela, escrita como regras puras com nome e mensagem: uma fonte só |
+| Onde se lê um formulário | **`readNewScene` e `readSceneChanges`**: chamam o `parse*` de cada campo e juntam todos os erros com `bothValid`, de uma vez |
 | Quem aciona | o **hook do formulário**, ao enviar e ao sair do campo; a **função de leitura**, ao receber da API |
 | Resultado de validação | **`Result<T, ValidationError>`** — nunca exceção. O erro leva `fieldErrors` |
 | Atributos nativos do HTML | **reforço de interface** (`required`, `maxLength`, `min`), nunca a regra. O formulário usa `noValidate`: as mensagens são as do projeto |
@@ -52,14 +52,17 @@ fronteira**, antes de entrar na lógica. Nunca validação espalhada inline nas
 funções de negócio.
 
 ```ts
-// CORRETO — a regra mora na tabela; o caso de uso recebe um comando já válido
-// domain/scene/validation/sceneFieldRules.ts
-export const sceneFieldRules: Record<EditableSceneField, readonly FieldRule[]> = {
-  title: [required, maxLength(SCENE_TITLE_MAX_LENGTH), hasNoControlCharacters],
-  description: [maxLength(DESCRIPTION_MAX_LENGTH), hasNoControlExceptNewline],
-  episode: [required, isPositiveInteger],
-  recordLocation: [maxLength(RECORD_LOCATION_MAX_LENGTH), hasNoControlCharacters],
-};
+// CORRETO — a regra mora na função de leitura de cada campo (`parseSceneTitle`, `parseEpisodeNumber`…),
+// e a leitura do formulário só as chama e junta os erros; o caso de uso recebe um valor já válido
+// domain/scene/draft/readNewScene.ts
+export const readNewScene = (input: NewSceneInput): Result<NewScene, ValidationFailed> =>
+  mapResult(
+    bothValid(
+      bothValid(parseSceneTitle(input.title), parseSceneDescription(input.description)),
+      bothValid(parseEpisodeNumber(input.episode), parseRecordLocation(input.recordLocation)),
+    ),
+    ([[title, description], [episode, recordLocation]]) => ({ title, description, episode, recordLocation }),
+  );
 
 // ERRADO — validação espalhada no componente (foi o código inicial: nenhuma validação;
 // a data era lida com `new Date(value)` e os dois ramos do `if` faziam a mesma coisa)
@@ -93,7 +96,7 @@ nesta tabela no mesmo PR que o cria.**
 
 | Origem | Onde valida | O quê |
 |---|---|---|
-| **Campos do formulário** (modal de detalhes, criação de cena) | `validateFields` + `sceneFieldRules`, no hook do formulário | obrigatoriedade, tamanho, formato, caractere de controle |
+| **Campos do formulário** (modal de detalhes, criação de cena) | `readNewScene` e `readSceneChanges`, chamadas pelo hook do formulário | obrigatoriedade, tamanho, formato, caractere de controle |
 | **Resposta da API** (cenas, produções) | `sceneFromJson`, `productionFromJson`, em `infrastructure` | tipo de cada campo, valor dentro do conjunto (`step` de 1 a 5), formato de data; campo desconhecido é **ignorado**, campo obrigatório ausente é `MalformedResponse` |
 | **Eventos de arrastar** (`dnd-kit`) | `toDropTarget`, na borda do evento | o identificador (`string \| number`) vira `SceneId`; o alvo da soltura é reconhecido ou recusado. O `data.current` do `dnd-kit` é **`any`** e nunca é lido direto |
 | **Rota e parâmetros de URL** (`react-router`) | a função de leitura da rota, em `presentation/app` | o identificador tem a forma esperada |
@@ -189,30 +192,38 @@ a conversão acontece:
 
 | Origem | Ponto único |
 |---|---|
-| Formulário | `validateFields`, chamado pelo hook do formulário |
+| Formulário | `readNewScene` e `readSceneChanges`, chamadas pelo hook do formulário |
 | Resposta da API | as funções `*FromJson`, chamadas pelo adaptador |
 | Evento de arrastar | `toDropTarget` |
 | Ambiente | `readEnvironment` |
 
 ```ts
-// domain/validation/validateFields.ts — o único validador de formulário: percorre a tabela e coleta TUDO
-export const validateFields = <F extends string>(
-  fields: readonly F[],
-  rules: Readonly<Record<F, readonly FieldRule[]>>,
-  values: Readonly<Record<F, string>>,
-): Result<Readonly<Record<F, string>>, ValidationError> => {
-  const fieldErrors = Object.fromEntries(
-    fields
-      .map((field) => [field, messagesOf(rules[field], values[field])] as const)
-      .filter(([, messages]) => messages.length > 0),
+// domain/validation/bothValid.ts — junta duas validações SEM parar na primeira que falha
+export const bothValid = <A, B>(
+  first: Result<A, ValidationError>,
+  second: Result<B, ValidationError>,
+): Result<readonly [A, B], ValidationFailed> =>
+  first.resolve(
+    (a) => second.resolve((b) => success([a, b]), (error) => failure(validationFailedError([error]))),
+    (firstError) =>
+      second.resolve(
+        () => failure(validationFailedError([firstError])),
+        (secondError) => failure(validationFailedError([firstError, secondError])),
+      ),
   );
-  if (Object.keys(fieldErrors).length === 0) return success(values); // nível 11: o único guard
-  return failure(validationFailed(fieldErrors));
-};
+
+// domain/scene/edit/readSceneChanges.ts — a edição lê só os campos que vieram (`readOptionalField`)
+// e junta os erros do mesmo jeito: um campo ausente não é lido nem recusado
 ```
 
+`validationFailedError` junta os `fieldErrors` de todos os erros, e juntar o
+resultado de `bothValid` com outro continua valendo: os erros se somam. A leitura
+do formulário de criação exige o título e o episódio, e a de edição só lê o que
+mudou.
+
 - **Nenhum componente reimplementa a checagem** nem decide a mensagem. Quem
-  decide é a tabela, e quem a aplica é o hook.
+  decide é a função de leitura do tipo, e quem as junta é `readNewScene` ou
+  `readSceneChanges`, chamadas pelo hook.
 - **Nenhum adaptador devolve `as Tipo`** sobre o que a API respondeu: ele lê com
   `*FromJson`.
 - **O `data.current` do `dnd-kit`**, que é `any`, não é lido em nenhum lugar fora
@@ -318,19 +329,19 @@ Os caminhos de falha de entrada chegam ao **mesmo** objeto
 
 | Origem da falha | Como chega | Quem converte |
 |---|---|---|
-| Regra da tabela (borda) | `validateFields` devolve `failure(ValidationError)` | o próprio `validateFields` |
-| Função de leitura do tipo (domínio, forma) | `parse*` devolve `failure(ValidationError)` | a função de leitura |
+| Leitura do formulário (todos os campos) | `readNewScene` e `readSceneChanges` devolvem `failure(ValidationFailed)`, com os `fieldErrors` de todos os campos recusados | `bothValid`, por `validationFailedError` |
+| Função de leitura do tipo (domínio, forma) | `parse*` devolve `failure(ValidationError)`, preso ao seu campo | a função de leitura |
 | Resposta 400 do servidor, quando houver | `failureByStatus` | o adaptador (mantém os campos que o servidor apontar) |
 
 **Regras:**
 
-- **Todos os erros de uma vez.** `validateFields` coleta **todas** as violações
-  de **todos** os campos; parar no primeiro obriga a pessoa a um ciclo de
-  tentativa por campo.
+- **Todos os erros de uma vez.** `readNewScene` e `readSceneChanges` coletam
+  **todas** as violações de **todos** os campos, por `bothValid`; parar no
+  primeiro obriga a pessoa a um ciclo de tentativa por campo.
 - **A chave é o nome do campo do domínio** (`episode`, `title`) — o mesmo do
   formulário, e não o nome do elemento do HTML nem o da coluna do servidor.
 - **Ordem determinística.** As chaves e as mensagens saem **na ordem em que a
-  tabela as declara**, então duas execuções iguais produzem o mesmo resultado
+  leitura do formulário lê os campos** (título, descrição, episódio e local), então duas execuções iguais produzem o mesmo resultado
   (e o mesmo texto para o teste e para a tela).
 - **O valor rejeitado nunca vai à mensagem — nem ao log.** A mensagem diz *o que
   corrigir*, não *o que foi digitado* (`informe um número inteiro positivo`, e
@@ -517,8 +528,8 @@ Validação é cobertura de **prioridade alta** — primeira linha de defesa
 
 | Teste | Garante | Tipo |
 |---|---|---|
-| Uma regra por teste, caso feliz incluído (`sceneFieldRules`) | cada regra recusa e aceita o que deve | Unitário |
-| `validateFields` — vários campos inválidos | todos os erros de uma vez, na ordem da tabela | Unitário |
+| Uma regra por teste, caso feliz incluído (cada `parse*`) | cada regra recusa e aceita o que deve | Unitário |
+| `readNewScene` e `readSceneChanges` — vários campos inválidos | todos os erros de uma vez, na ordem dos campos, sem o valor digitado | Unitário |
 | `parseInstant` | recusa `2025-02-30T…` e o texto sem milissegundos; aceita `2024-02-29T…` | Unitário |
 | `parseEpisodeNumber` | recusa o zero, o fracionário e o com zero à esquerda; aceita `"10"` | Unitário |
 | `sceneFromJson` | recusa `step: "banana"` e `step: 99`; ignora campo desconhecido; recusa campo obrigatório ausente | Unitário |
@@ -537,7 +548,7 @@ Validação é cobertura de **prioridade alta** — primeira linha de defesa
 
 | Anti-padrão | Correto |
 |---|---|
-| Gravar o que está nos campos sem validar (o código inicial) | `validateFields` antes de qualquer caso de uso (seção 4) |
+| Gravar o que está nos campos sem validar (o código inicial) | `readNewScene` ou `readSceneChanges` antes de qualquer caso de uso (seção 4) |
 | Resposta da API afirmada com `as Scene[]` | `sceneFromJson` lê `unknown` e devolve `Result` (seções 2 e 4) |
 | Regra de formato dentro do componente ou do caso de uso | tabela de regras; função de leitura do tipo (seções 1 e 3) |
 | `new Date(texto)` para validar ou comparar um momento | `parseInstant` e comparação de texto (`VALORES.md`, seção 6) |
@@ -568,7 +579,7 @@ Validação é cobertura de **prioridade alta** — primeira linha de defesa
 Antes de abrir um PR que mexe em entrada de dados:
 
 - [ ] Todo ponto de entrada novo está na tabela da [seção 2](#2-pontos-de-entrada-externa)?
-- [ ] O formulário passa por `validateFields`, e o campo tem entrada na tabela de regras?
+- [ ] O formulário passa por `readNewScene` ou `readSceneChanges`, e o campo tem a sua função de leitura (`parse*`)?
 - [ ] Toda resposta da API é lida por `*FromJson`, sem `as` sobre `.json()`?
 - [ ] Todo `<input>`/`<textarea>` de texto tem `maxLength`, vindo da constante do domínio?
 - [ ] A regra de formato real está na função de leitura do tipo, e o HTML valida só o grosso?
