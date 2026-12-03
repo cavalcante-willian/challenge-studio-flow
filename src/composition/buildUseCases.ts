@@ -2,6 +2,7 @@ import { type UseCases } from '@/application/UseCases';
 import { latestOnly } from '@/application/async/latestOnly';
 import { serialByKey } from '@/application/async/serialByKey';
 import { serializedBySceneId } from '@/application/async/serializedBySceneId';
+import { createCreateScene } from '@/application/scene/createScene/createCreateScene';
 import { createLoadScenes } from '@/application/scene/loadScenes/createLoadScenes';
 import { createMoveScene } from '@/application/scene/moveScene/createMoveScene';
 import { createUpdateScene } from '@/application/scene/updateScene/createUpdateScene';
@@ -16,7 +17,8 @@ import { type ScenePageQuery } from '@/domain/scene/page/ScenePageQuery';
  * duas escritas da mesma cena rodam uma por vez. A leitura de uma coluna passa por `latestOnly`,
  * com a coluna como chave: se a mesma coluna é pedida de novo antes de a primeira resposta chegar,
  * só a mais nova vale, e colunas diferentes não se superam. O sinal do pedido chega até o `fetch`,
- * e a requisição velha para de esperar. A leitura não espera a fila das escritas.
+ * e a requisição velha para de esperar. A leitura não espera a fila das escritas. Criar uma cena
+ * não passa pela fila: o id é novo, e não há outra escrita da mesma cena a ordenar.
  */
 export const buildUseCases = ({
   fetcher,
@@ -24,6 +26,7 @@ export const buildUseCases = ({
   instants,
   log,
   placementSaver,
+  sceneCreator,
   sceneSaver,
 }: Adapters): UseCases => {
   const serial = serialByKey();
@@ -33,6 +36,7 @@ export const buildUseCases = ({
       (signal, query: ScenePageQuery) => loadScenes(query, signal),
       (query) => String(query.step),
     ),
+    createScene: createCreateScene({ creator: sceneCreator, ids, instants, log }),
     moveScene: serializedBySceneId(
       serial,
       createMoveScene({ ids, instants, log, saver: placementSaver }),

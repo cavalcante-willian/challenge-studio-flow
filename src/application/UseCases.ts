@@ -1,3 +1,4 @@
+import { type CreateScene } from '@/application/scene/createScene/CreateScene';
 import { type LoadLatestScenes } from '@/application/scene/loadScenes/LoadLatestScenes';
 import { type MoveScene } from '@/application/scene/moveScene/MoveScene';
 import { type UpdateScene } from '@/application/scene/updateScene/UpdateScene';
@@ -8,6 +9,7 @@ import { type UpdateScene } from '@/application/scene/updateScene/UpdateScene';
  */
 export interface UseCases {
   readonly loadScenes: LoadLatestScenes;
+  readonly createScene: CreateScene;
   readonly moveScene: MoveScene;
   readonly updateScene: UpdateScene;
 }

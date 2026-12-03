@@ -1,5 +1,6 @@
 import { type LogRecorder } from '@/domain/log/LogRecorder';
 import { type IdSource } from '@/domain/ports/IdSource';
+import { type SceneCreator } from '@/domain/ports/SceneCreator';
 import { type SceneFetcher } from '@/domain/ports/SceneFetcher';
 import { type ScenePlacementSaver } from '@/domain/ports/ScenePlacementSaver';
 import { type SceneSaver } from '@/domain/ports/SceneSaver';
@@ -13,4 +14,5 @@ export interface Adapters {
   readonly fetcher: SceneFetcher;
   readonly placementSaver: ScenePlacementSaver;
   readonly sceneSaver: SceneSaver;
+  readonly sceneCreator: SceneCreator;
 }
