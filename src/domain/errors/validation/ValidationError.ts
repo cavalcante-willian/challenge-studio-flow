@@ -5,6 +5,7 @@ import { type InvalidInstant } from '@/domain/errors/validation/InvalidInstant';
 import { type InvalidPageNumber } from '@/domain/errors/validation/InvalidPageNumber';
 import { type InvalidPageSize } from '@/domain/errors/validation/InvalidPageSize';
 import { type InvalidPosition } from '@/domain/errors/validation/InvalidPosition';
+import { type InvalidProductionId } from '@/domain/errors/validation/InvalidProductionId';
 import { type InvalidRecordLocation } from '@/domain/errors/validation/InvalidRecordLocation';
 import { type InvalidSceneId } from '@/domain/errors/validation/InvalidSceneId';
 import { type InvalidSceneTitle } from '@/domain/errors/validation/InvalidSceneTitle';
@@ -21,6 +22,7 @@ export type ValidationError =
   | InvalidPageNumber
   | InvalidPageSize
   | InvalidPosition
+  | InvalidProductionId
   | InvalidRecordLocation
   | InvalidSceneId
   | InvalidSceneTitle
