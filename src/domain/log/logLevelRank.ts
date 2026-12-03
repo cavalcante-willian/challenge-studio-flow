@@ -6,7 +6,8 @@ import { type LogLevel } from '@/domain/log/LogLevel';
  * entrada por nível.
  */
 export const logLevelRank: Record<LogLevel, number> = {
-  info: 0,
-  warn: 1,
-  error: 2,
+  debug: 0,
+  info: 1,
+  warn: 2,
+  error: 3,
 };
