@@ -7,7 +7,7 @@ import { type HttpFailure } from '@/infrastructure/http/contract/HttpFailure';
  * prazo, e o adaptador nunca toca em `fetch`.
  */
 export interface HttpRequest {
-  readonly method: 'GET' | 'PATCH';
+  readonly method: 'GET' | 'POST' | 'PATCH';
   /** A rota relativa à base (`/scenes/7`), com cada segmento já codificado. Vai ao log. */
   readonly path: string;
   /** Os parâmetros da consulta. O cliente os codifica, e eles nunca vão ao log. Vazio se não há. */

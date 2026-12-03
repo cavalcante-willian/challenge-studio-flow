@@ -72,6 +72,19 @@ describe('infrastructure · http · pipeline · createHttpClient', () => {
       );
     });
 
+    it('num `POST`, envia o corpo em JSON e trata o 201 como sucesso, com o corpo', async () => {
+      const { fetcher, client } = setup(() => Promise.resolve(jsonResponse(BODY, 201)));
+      const result = await client.request(
+        anHttpRequest({ method: 'POST', path: '/scenes', body: BODY }),
+      );
+      expect(fetcher.calls.map(({ url, init }) => [url, init.method, init.body])).toEqual([
+        ['http://localhost:3001/scenes', 'POST', JSON.stringify(BODY)],
+      ]);
+      expect('value' in outcomeOf(result) && outcomeOf(result)).toMatchObject({
+        value: { body: BODY },
+      });
+    });
+
     it('põe um prazo em toda requisição', async () => {
       const { fetcher, client } = setup(() => Promise.resolve(jsonResponse(BODY)));
       await client.request(anHttpRequest());

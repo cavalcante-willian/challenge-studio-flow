@@ -327,7 +327,7 @@ infrastructure/                            # implementa as portas de `domain`; c
 ├── scene/
 │   ├── httpSceneFetcher.ts                # um adaptador por papel da porta
 │   ├── httpSceneSaver.ts                  # PATCH dos campos editados, em texto, em /scenes/:id
-│   ├── httpSceneCreator.ts
+│   ├── httpSceneCreator.ts                # POST da cena inteira, em texto, em /scenes
 │   ├── httpScenePlacementSaver.ts         # PATCH de step e position em /scenes/:id
 │   ├── httpSceneGateway.ts                # só compõe os adaptadores acima
 │   ├── sceneFromJson.ts                   # unknown → Scene validada (a borda de entrada)

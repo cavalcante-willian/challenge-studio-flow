@@ -6,6 +6,7 @@ import { type Fetcher } from '@/infrastructure/http/contract/Fetcher';
 import { createHttpClient } from '@/infrastructure/http/pipeline/createHttpClient';
 import { randomIdSource } from '@/infrastructure/id/randomIdSource';
 import { sinkLogRecorder } from '@/infrastructure/log/recorder/sinkLogRecorder';
+import { httpSceneCreator } from '@/infrastructure/scene/httpSceneCreator';
 import { httpSceneFetcher } from '@/infrastructure/scene/httpSceneFetcher';
 import { httpScenePlacementSaver } from '@/infrastructure/scene/httpScenePlacementSaver';
 import { httpSceneSaver } from '@/infrastructure/scene/httpSceneSaver';
@@ -34,5 +35,6 @@ export const buildAdapters = (environment: Environment, fetcher: Fetcher): Adapt
     fetcher: httpSceneFetcher(http),
     placementSaver: httpScenePlacementSaver(http),
     sceneSaver: httpSceneSaver(http),
+    sceneCreator: httpSceneCreator(http),
   };
 };

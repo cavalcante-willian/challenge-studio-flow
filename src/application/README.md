@@ -69,8 +69,8 @@ caso.
   a cena e a etapa, e `scene.create_rejected`, no nível da categoria do erro, com o gesto, o código
   e a categoria. Nenhum evento leva o título, a mensagem do erro nem o corpo da resposta. Cada
   evento é uma peça só, `sceneCreated` e `sceneCreateRejected`. Criar não entra na fila de escritas
-  de uma cena: o id é novo, e não há outra escrita da mesma cena a ordenar. Ainda não está em
-  `UseCases`.
+  de uma cena: o id é novo, e não há outra escrita da mesma cena a ordenar. Está em `UseCases`, e a
+  composição o monta com o `httpSceneCreator`.
 - **`scene/updateScene`** — editar os campos de uma cena (título, descrição, episódio e local) e
   gravar. O pedido (`UpdateSceneCommand`) traz a cena e o que a pessoa mudou (`SceneChanges`, do
   domínio), já com valores do domínio: a leitura e a validação do texto digitado vêm antes. Não há
@@ -107,7 +107,7 @@ caso.
   instância. `outcomeUnlessAborted` decide o desfecho de um pedido que acabou de esperar, e
   `LoadLatestScenes` é o tipo do `loadScenes` com essa proteção.
 
-Na raiz, `UseCases` reúne os casos de uso (`loadScenes`, `moveScene` e `updateScene`) numa só forma: é o que a
+Na raiz, `UseCases` reúne os casos de uso (`loadScenes`, `createScene`, `moveScene` e `updateScene`) numa só forma: é o que a
 composição entrega à interface, que conhece os tipos e nunca a construção.
 
 ## Estrutura
@@ -278,6 +278,7 @@ Os fakes das portas (`scenePlacementSaverFake`, `sceneSaverFake`, `sceneFetcherF
 | #15 | Acrescenta `latestOnly`, `Outcome` e `outcomeUnlessAborted`, e o tipo `LoadLatestScenes`: `UseCases.loadScenes` passa a devolver um `Outcome`, porque o último pedido de cada coluna vence. |
 | #16 | O `loadScenes` recebe o `signal` de cancelamento e o entrega à porta `SceneFetcher`; com o sinal já abortado, registra `scenes.load_superseded` (`debug`, em `scenesLoadSuperseded`) em vez de `scenes.loaded` ou `scenes.load_failed`. |
 | #18 | Acrescenta o caso de uso `createScene`: cria a cena na primeira etapa, ao fim da coluna, com o id novo e os dois carimbos, grava pela porta `SceneCreator` e registra `scene.created` ou `scene.create_rejected`. Ainda não está em `UseCases`. |
+| #19 | O `createScene` entra em `UseCases`, e a composição o monta com o `httpSceneCreator`. |
 
 ## Histórico de mudanças internas
 

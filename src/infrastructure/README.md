@@ -64,6 +64,13 @@ domínio inteiro. É também o único lugar onde se captura exceção com `try/c
   texto vazio. Ficam fora de `http/` porque ler JSON
   não é falar com a rede.
 - **`scene/`** — o adaptador de cenas e a fronteira entre o JSON e o domínio.
+  `httpSceneCreator` implementa `SceneCreator` com um `POST` em `/scenes`, que o cliente HTTP passa a
+  aceitar (`HttpRequest.method` ganha `POST`; um `201` é sucesso, como todo `2xx`). O corpo é
+  `SceneCreatePayload`, a cena **inteira**, porque o servidor guarda o que recebe: o `id` que o cliente
+  gerou, os campos, a etapa, a posição e os dois carimbos como texto ISO-8601, com o episódio como
+  texto, montado por `sceneCreateToJson` sempre na mesma ordem. Nunca o `columnId` nem a `version`. Um
+  404 numa criação é um status inesperado, e um `id` repetido o servidor recusa com um status de erro,
+  que também é `UnexpectedStatus`. A resposta só vira `Scene` depois de validada.
   `httpScenePlacementSaver` implementa `ScenePlacementSaver` com um `PATCH` em `/scenes/{id}` (`PUT`
   substituiria o registro inteiro e apagaria o que o corpo não traz), com o id codificado na rota. O
   corpo é `ScenePlacementPayload`, com `step`, `position` e o carimbo da atualização (`updatedAt`),
@@ -230,12 +237,15 @@ src/infrastructure
 ├── scene                                     # o adaptador de cenas
 │   ├── descriptionFrom.ts                    # o campo description como SceneDescription
 │   ├── episodeFrom.ts                        # o campo episode: texto do servidor → EpisodeNumber
+│   ├── httpSceneCreator.ts                   # POST de uma cena nova em /scenes
 │   ├── httpSceneFetcher.ts                   # GET de uma página em /scenes
 │   ├── httpScenePlacementSaver.ts            # PATCH de step e position em /scenes/{id}
 │   ├── httpSceneSaver.ts                     # PATCH dos campos editados em /scenes/{id}
 │   ├── positionFrom.ts                       # o campo position como Position
 │   ├── recordLocationFrom.ts                 # o campo recordLocation como RecordLocation
 │   ├── sceneBoardFrom.ts                     # o que o quadro precisa: id, step e position
+│   ├── SceneCreatePayload.ts                 # o corpo do POST da criação: a cena inteira, em texto
+│   ├── sceneCreateToJson.ts                  # a borda de saída da criação: Scene → corpo
 │   ├── SceneEditPayload.ts                   # o corpo do PATCH da edição: campos em texto e updatedAt
 │   ├── sceneEditToJson.ts                    # a borda de saída da edição: campos → corpo
 │   ├── sceneDetailsFrom.ts                   # o que a pessoa vê e edita
@@ -332,6 +342,8 @@ Atualize-a a cada PR que mudar a árvore.
 | `scenePlacementToJson`, `sceneIdFrom`, `stepFrom`, `positionFrom` | os quatro `*.test.ts` de mesmo nome (só `step` e `position`, na mesma ordem, e o campo ausente, vazio, fora do fluxo, negativo ou fracionário recusado) |
 | `sceneFromJson` | `sceneFromJson.test.ts` (a cena válida com o episódio já como número, os campos desconhecidos ignorados, entre eles o `recordDate` do código inicial, a descrição e o local ausentes ou nulos lidos como vazios, os carimbos lidos ou ausentes, as pontas do título tiradas, os corpos inválidos, e que o corpo recebido não vai ao erro) |
 | `sceneEditToJson` | `sceneEditToJson.test.ts` (só os campos da edição e o `updatedAt`, o episódio como texto, o texto vazio como valor, e nunca o id, a etapa, a posição nem o carimbo de criação) |
+| `sceneCreateToJson` | `sceneCreateToJson.test.ts` (a cena inteira, com o episódio como texto e os carimbos como texto ISO, o texto vazio como valor, nunca o `columnId` nem a `version`, e sempre na mesma ordem) |
+| `httpSceneCreator` | `httpSceneCreator.test.ts` (o `POST` em `/scenes` com a cena inteira e o gesto, o episódio como texto no corpo, a cena como o servidor a confirmou, o 404 como `UnexpectedStatus`, `MalformedResponse` e a falha do cliente repassada; com o verbo trocado, dois testes caem) |
 | `httpSceneSaver` | `httpSceneSaver.test.ts` (o `PATCH` só com os campos da edição, o id codificado na rota, a cena como o servidor a confirmou, o 404 como `SceneNotFound`, `MalformedResponse` e a falha do cliente repassada) |
 | `httpScenePlacementSaver` | `httpScenePlacementSaver.test.ts` (o `PATCH`, o id codificado na rota, a cena como o servidor a confirmou, o 404 como `SceneNotFound` com o id da cena e a resposta inválida como `MalformedResponse`) |
 | `sensitiveFieldNames`, `isSensitiveName`, `MASKED_VALUE` | os três `*.test.ts` de mesmo nome (a lista fechada, `Authorization` e `api_key` reconhecidos sem diferenciar caixa nem separador, e `tokenCount` e `t` não) |
@@ -367,6 +379,7 @@ Peças sem teste próprio, só de tipos, que o compilador confere e que cada pe�
 | #13 | Acrescenta `httpSceneSaver`, que grava a edição dos campos de uma cena com um `PATCH` só com os campos editados, em texto, e o `updatedAt` (`SceneEditPayload` e `sceneEditToJson`). |
 | #16 | `HttpRequest` ganha o `signal` opcional, combinado com o prazo por `requestSignal`; um `AbortError` é falha de transporte `cancelled`, registrada como `http.request_superseded` (`debug`) pela tabela `loggerByFailureKind`; o `console` ganha o método `debug`; `httpSceneFetcher` leva o sinal ao cliente. |
 | #17 | `secretPatterns` passa a se chamar `knownSecretPatterns`: o tipo é `SecretPattern`, a lista das formas conhecidas é `knownSecretPatterns`, e os dois nomes deixam de diferir só pelo plural e pela primeira letra. |
+| #19 | Acrescenta `httpSceneCreator`, que grava a cena nova com um `POST` em `/scenes`, com a cena inteira em texto (`SceneCreatePayload` e `sceneCreateToJson`); `HttpRequest.method` ganha `POST`. |
 
 ## Histórico de mudanças internas
 
