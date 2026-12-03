@@ -777,7 +777,7 @@ export default defineConfig({
   server: { port: 3000 },
   preview: { headers: securityHeaders },
   build: { sourcemap: 'hidden' },
-  test: { environment: 'jsdom', setupFiles: ['./tests/support/setup.ts'], restoreMocks: true },
+  test: { environment: 'jsdom', setupFiles: ['./tests/setup.ts'], restoreMocks: true },
 });
 ```
 
