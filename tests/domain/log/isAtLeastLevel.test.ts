@@ -5,6 +5,10 @@ import { isAtLeastLevel } from '@/domain/log/isAtLeastLevel';
 
 describe('domain · log · isAtLeastLevel', () => {
   it.each<[LogLevel, LogLevel]>([
+    ['debug', 'debug'],
+    ['info', 'debug'],
+    ['warn', 'debug'],
+    ['error', 'debug'],
     ['info', 'info'],
     ['warn', 'info'],
     ['error', 'info'],
@@ -16,6 +20,9 @@ describe('domain · log · isAtLeastLevel', () => {
   });
 
   it.each<[LogLevel, LogLevel]>([
+    ['debug', 'info'],
+    ['debug', 'warn'],
+    ['debug', 'error'],
     ['info', 'warn'],
     ['info', 'error'],
     ['warn', 'error'],

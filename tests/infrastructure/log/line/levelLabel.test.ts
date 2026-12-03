@@ -6,6 +6,7 @@ import { levelLabel } from '@/infrastructure/log/line/levelLabel';
 
 describe('infrastructure · log · line · levelLabel', () => {
   it.each<[LogLevel, string]>([
+    ['debug', 'DEBUG   '],
     ['info', 'INFO    '],
     ['warn', 'WARN    '],
     ['error', 'ERROR   '],
