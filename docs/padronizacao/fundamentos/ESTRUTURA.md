@@ -400,19 +400,22 @@ presentation/                              # React, estilos e eventos do navegad
 ├── app/
 │   ├── App.tsx                            # o componente raiz da aplicação
 │   └── appRoutes.tsx                      # a configuração de rotas
-├── layout/                                # Layout, Header, Sidebar, navigationItems
+├── layout/                                # Layout, Header, Sidebar, sidebarLinkClass, mainNavigation, NavigationItem, layoutCopy
 ├── ui/                                    # primitivos de interface, sem regra de negócio
 │   ├── cn.ts                              # une classes de estilo
 │   ├── button/                            # Button.tsx, ButtonProps.ts, buttonVariants.ts
-│   ├── input/
-│   ├── card/
-│   └── dialog/                            # o diálogo (Headless UI) sem conteúdo do projeto
+│   ├── input/                             # Input.tsx, InputProps.ts
+│   ├── card/                              # Card.tsx, CardProps.ts
+│   └── dialog/                            # Dialog.tsx, DialogProps.ts, dialogCopy.ts: o diálogo (Headless UI) sem conteúdo do projeto
 ├── common/                                # peças de tela reaproveitadas por mais de um conceito
 │   ├── ErrorMessages.tsx                  # lista de zero ou um alerta — codigo/CONDICIONAIS.md (JSX)
+│   ├── ErrorMessagesProps.ts
 │   └── … (BoardSkeleton, Spinner, NoErrorMessage)
 ├── context/
 │   ├── UseCasesContext.ts                 # o contexto dos casos de uso
 │   ├── UseCasesProvider.tsx               # recebe os casos de uso já montados — NÃO os constrói
+│   ├── UseCasesProviderProps.ts
+│   ├── failWithoutUseCases.ts             # falha com a mensagem que diz o que falta, sem provedor
 │   └── useUseCases.ts
 ├── board/                                 # o quadro (kanban)
 │   ├── Board.tsx
