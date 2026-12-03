@@ -9,9 +9,9 @@ import { type ScenePageQuery } from '@/domain/scene/page/ScenePageQuery';
 import { aScenePage } from '@tests/support/factories/aScenePage';
 
 /**
- * Uma implementação de `SceneFetcher` em memória, só para teste. Guarda as consultas que recebeu e
- * os `ActionId` que vieram com elas, na ordem, e responde com `reply`: por padrão, uma página sem
- * cenas.
+ * Uma implementação de `SceneFetcher` em memória, só para teste. Guarda as consultas que recebeu,
+ * os `ActionId` e os sinais de cancelamento que vieram com elas, na ordem, e responde com `reply`:
+ * por padrão, uma página sem cenas.
  */
 export const sceneFetcherFake = (
   reply: (query: ScenePageQuery) => Result<ScenePage, SceneGatewayError> = () =>
@@ -19,15 +19,19 @@ export const sceneFetcherFake = (
 ): SceneFetcher & {
   readonly queries: readonly ScenePageQuery[];
   readonly actionIds: readonly ActionId[];
+  readonly signals: readonly AbortSignal[];
 } => {
   const queries: ScenePageQuery[] = [];
   const actionIds: ActionId[] = [];
+  const signals: AbortSignal[] = [];
   return {
     queries,
     actionIds,
-    fetchPage: (query, actionId) => {
+    signals,
+    fetchPage: (query, actionId, signal) => {
       queries.push(query);
       actionIds.push(actionId);
+      signals.push(signal);
       return Promise.resolve(reply(query));
     },
   };

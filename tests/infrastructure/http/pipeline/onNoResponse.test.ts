@@ -35,6 +35,23 @@ describe('infrastructure · http · pipeline · onNoResponse', () => {
     },
   );
 
+  it('registra o cancelamento como cancelado, e não como falha, e devolve a falha', async () => {
+    vi.spyOn(performance, 'now').mockReturnValue(5100);
+    const log = logRecorderFake();
+    const result = await onNoResponse(anExchange(log), {
+      failure: networkFailureError(),
+      failureKind: 'cancelled',
+    });
+    expect(outcomeOf(result)).toEqual({ error: networkFailureError() });
+    expect(log.events).toEqual([
+      {
+        level: 'debug',
+        event: 'http.request_superseded',
+        fields: { actionId: 'gesto-1', method: 'PATCH', path: '/scenes/7', durationMs: 5000 },
+      },
+    ]);
+  });
+
   it('não registra a conclusão de uma resposta que não houve', async () => {
     const log = logRecorderFake();
     await onNoResponse(anExchange(log), {

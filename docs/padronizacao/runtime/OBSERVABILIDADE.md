@@ -64,8 +64,8 @@ Todo log passa pela **interface única do projeto**, injetada onde é usada. Nen
 código — fora do adaptador — chama `console`.
 
 ```ts
-// domain/log/LogLevel.ts — os níveis entram quando há quem os emita: hoje, info | warn | error
-export type LogLevel = 'info' | 'warn' | 'error';
+// domain/log/LogLevel.ts — os níveis entram quando há quem os emita: hoje, debug | info | warn | error
+export type LogLevel = 'debug' | 'info' | 'warn' | 'error';
 
 // domain/log/LogField.ts — o dado, separado do evento
 export interface LogField { readonly name: string; readonly value: unknown }
@@ -427,9 +427,10 @@ ninguém lê ocupa o buffer (que é pequeno) e o tempo de quem investiga.
 | `app.unhandled_rejection` | `critical` | `errorName`, `errorMessage`, `stack` (achatada) |
 | `http.request_completed` | `info`; `warn` se `409`; `error` se `5xx` (um `4xx` de negócio, como `404`/`422`, é resultado esperado) | `actionId`, `method`, `path` (sem a consulta), `status`, `durationMs` |
 | `http.request_failed` | `error` | `actionId`, `method`, `path`, `failureKind` (`network` \| `timeout` \| `malformed`), `durationMs` |
-| `http.request_superseded` | `debug` | `actionId`, `method`, `path` — pedido superado ou desmontado ([`ASSINCRONIA.md`](ASSINCRONIA.md#3-ordem-das-respostas-o-último-pedido-vence)) |
+| `http.request_superseded` | `debug` | `actionId`, `method`, `path`, `durationMs` — pedido superado ou desmontado ([`ASSINCRONIA.md`](ASSINCRONIA.md#3-ordem-das-respostas-o-último-pedido-vence)) |
 | `scenes.loaded` | `info` | `actionId`, `step`, `count`, `total` |
 | `scenes.load_failed` | nível da categoria | `actionId`, `step`, `code`, `category` |
+| `scenes.load_superseded` | `debug` | `actionId`, `step` — um pedido mais novo da mesma coluna superou este, e o resultado dele, página ou falha, foi descartado |
 | `scene.move_started` | `debug` | `actionId`, `sceneId`, `from`, `to` |
 | `scene.moved` | `info` | `actionId`, `sceneId`, `from`, `to` |
 | `scene.move_rejected` | nível da categoria | `actionId`, `sceneId`, `code`, `category` |

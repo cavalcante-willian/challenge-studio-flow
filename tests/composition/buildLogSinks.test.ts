@@ -8,6 +8,7 @@ import { type LogLevel } from '@/domain/log/LogLevel';
 type Spies = Record<LogLevel, MockInstance>;
 
 const spyOnWriters = (): Spies => ({
+  debug: vi.spyOn(console, 'debug').mockImplementation(() => undefined),
   info: vi.spyOn(console, 'info').mockImplementation(() => undefined),
   warn: vi.spyOn(console, 'warn').mockImplementation(() => undefined),
   error: vi.spyOn(console, 'error').mockImplementation(() => undefined),
@@ -17,19 +18,22 @@ const spyOnWriters = (): Spies => ({
 const writtenLevels = (environment: EnvironmentName): LogLevel[] => {
   const spies = spyOnWriters();
   buildLogSinks(environment).forEach((sink) => {
+    sink.write('debug', 'd');
     sink.write('info', 'i');
     sink.write('warn', 'w');
     sink.write('error', 'e');
   });
-  return (['info', 'warn', 'error'] as const).filter((level) => spies[level].mock.calls.length > 0);
+  return (['debug', 'info', 'warn', 'error'] as const).filter(
+    (level) => spies[level].mock.calls.length > 0,
+  );
 };
 
 describe('composition · buildLogSinks', () => {
-  it('no desenvolvimento o console recebe todos os níveis', () => {
-    expect(writtenLevels('development')).toEqual(['info', 'warn', 'error']);
+  it('no desenvolvimento o console recebe todos os níveis, inclusive o `debug`', () => {
+    expect(writtenLevels('development')).toEqual(['debug', 'info', 'warn', 'error']);
   });
 
-  it('em produção o console recebe só `warn` e `error`', () => {
+  it('em produção o console recebe só `warn` e `error`, e nunca o `debug`', () => {
     expect(writtenLevels('production')).toEqual(['warn', 'error']);
   });
 

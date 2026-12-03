@@ -48,7 +48,11 @@ caso.
   cenas vieram e o total, e `scenes.load_failed`, no nível da categoria (uma falha do servidor é
   `error`), com o gesto, a coluna, o código do erro e a categoria. Nenhum evento leva as cenas, a
   mensagem do erro nem o corpo da resposta. Cada evento é uma peça só, `scenesLoaded` e
-  `scenesLoadFailed`.
+  `scenesLoadFailed`. O caso de uso recebe também o `signal` de cancelamento e o entrega ao servidor:
+  se ele já foi abortado quando o resultado chega, um pedido mais novo da mesma coluna superou este,
+  e o resultado, página ou falha, vira só `scenes.load_superseded` (`debug`, com o gesto e a coluna,
+  em `scenesLoadSuperseded`), nunca `scenes.loaded` nem `scenes.load_failed`; quem cancelou descarta
+  o resultado, que o caso de uso devolve como veio.
 
 - **`scene/updateScene`** — editar os campos de uma cena (título, descrição, episódio e local) e
   gravar. O pedido (`UpdateSceneCommand`) traz a cena e o que a pessoa mudou (`SceneChanges`, do
@@ -79,8 +83,9 @@ caso.
   coluna): ao começar um pedido, o anterior da mesma chave é abortado, e o resultado de um pedido
   superado, quando enfim chega, é descartado. O desfecho é um `Outcome`: `completed` com o valor, ou
   `superseded`, que **não é erro**: não vai à tela, não é registrado como falha e não atualiza o
-  estado. Chaves diferentes não se superam. `run` recebe o `AbortSignal` do pedido; o descarte do
-  resultado superado não depende de o sinal chegar ao `fetch`, o que ainda não acontece. O estado
+  estado. Chaves diferentes não se superam. `run` recebe o `AbortSignal` do pedido, que chega até o
+  `fetch`, e a requisição velha para de esperar; o descarte do resultado superado não depende
+  disso, e vale mesmo que a resposta velha chegue. O estado
   (o último pedido de cada chave) mora no fechamento da fábrica, e a composição cria **uma**
   instância. `outcomeUnlessAborted` decide o desfecho de um pedido que acabou de esperar, e
   `LoadLatestScenes` é o tipo do `loadScenes` com essa proteção.
@@ -117,7 +122,8 @@ src/application
 │   │   ├── LoadLatestScenes.ts               # o tipo do loadScenes em que o último pedido da coluna vence
 │   │   ├── LoadScenes.ts                     # o tipo da função do caso de uso
 │   │   ├── scenesLoaded.ts                   # o evento scenes.loaded: a página chegou
-│   │   └── scenesLoadFailed.ts               # o evento scenes.load_failed, no nível da categoria
+│   │   ├── scenesLoadFailed.ts               # o evento scenes.load_failed, no nível da categoria
+│   │   └── scenesLoadSuperseded.ts           # o evento scenes.load_superseded: um pedido mais novo venceu
 │   ├── moveScene                             # mover para outra etapa ou reordenar na coluna
 │   │   ├── createMoveScene.ts                # a fábrica: recebe as portas, devolve a função pronta
 │   │   ├── MoveSceneCommand.ts               # a cena e o alvo da soltura
@@ -203,6 +209,7 @@ Atualize-a a cada PR que mudar a árvore.
 | `sceneMoved` | `sceneMoved.test.ts` (o evento `scene.moved` em `info`, com o gesto, a cena e as duas etapas, e só esses campos) |
 | `sceneMoveRejected` | `sceneMoveRejected.test.ts` (o nível de cada uma das sete falhas, o código e a categoria, e sem a mensagem do erro nem o que ele guarda além do código) |
 | `createLoadScenes` | `createLoadScenes.test.ts` (devolve a página e o total como o servidor os entregou, passa a consulta inalterada, trata a coluna vazia como página sem cenas, devolve as falhas como vieram, cria um `ActionId` por busca e o entrega ao servidor, e registra um evento só por busca, sem alterar o resultado) |
+| `scenesLoadSuperseded` | `scenesLoadSuperseded.test.ts` (o evento em `debug`, com o gesto e a coluna, e nunca em `error`) |
 | `scenesLoaded` | `scenesLoaded.test.ts` (o evento `scenes.loaded` em `info`, com o gesto, a coluna, a contagem e o total, e nunca as cenas) |
 | `serialByKey` | `serialByKey.test.ts` (a segunda tarefa da mesma chave só começa depois da primeira, mesmo lenta; três tarefas na ordem de chegada; o valor devolvido sem mudar; uma tarefa que falha não trava a seguinte e entrega a falha só a quem a chamou; a fila volta a rodar logo quando esvazia; chaves diferentes e instâncias diferentes não esperam umas pelas outras; as promessas são controladas à mão, e sem a fila cinco testes caem) |
 | `serializedBySceneId` | `serializedBySceneId.test.ts` (passa o pedido e devolve o desfecho sem mudar, uma escrita por vez para a mesma cena, cenas diferentes em paralelo, e casos de uso diferentes na mesma fila) |
@@ -241,6 +248,7 @@ Os fakes das portas (`scenePlacementSaverFake`, `sceneSaverFake`, `sceneFetcherF
 | #13 | O `updateScene` entra em `UseCases`, e a composição o monta com o `httpSceneSaver`. |
 | #14 | Acrescenta `async`: `serialByKey` (a fila por chave), `serializedBySceneId` e `SerialRunner`, para as escritas de uma cena rodarem uma por vez. |
 | #15 | Acrescenta `latestOnly`, `Outcome` e `outcomeUnlessAborted`, e o tipo `LoadLatestScenes`: `UseCases.loadScenes` passa a devolver um `Outcome`, porque o último pedido de cada coluna vence. |
+| #16 | O `loadScenes` recebe o `signal` de cancelamento e o entrega à porta `SceneFetcher`; com o sinal já abortado, registra `scenes.load_superseded` (`debug`, em `scenesLoadSuperseded`) em vez de `scenes.loaded` ou `scenes.load_failed`. |
 
 ## Histórico de mudanças internas
 

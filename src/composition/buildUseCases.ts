@@ -15,9 +15,8 @@ import { type ScenePageQuery } from '@/domain/scene/page/ScenePageQuery';
  * As escritas de uma cena (mover e editar) passam pela **mesma** fila, uma instância criada aqui:
  * duas escritas da mesma cena rodam uma por vez. A leitura de uma coluna passa por `latestOnly`,
  * com a coluna como chave: se a mesma coluna é pedida de novo antes de a primeira resposta chegar,
- * só a mais nova vale, e colunas diferentes não se superam. A leitura não espera a fila das
- * escritas, e ainda não leva o sinal de cancelamento até o `fetch`: o resultado superado é
- * descartado, mas a requisição velha segue até o fim.
+ * só a mais nova vale, e colunas diferentes não se superam. O sinal do pedido chega até o `fetch`,
+ * e a requisição velha para de esperar. A leitura não espera a fila das escritas.
  */
 export const buildUseCases = ({
   fetcher,
@@ -31,7 +30,7 @@ export const buildUseCases = ({
   const loadScenes = createLoadScenes({ fetcher, ids, log });
   return {
     loadScenes: latestOnly(
-      (_signal, query: ScenePageQuery) => loadScenes(query),
+      (signal, query: ScenePageQuery) => loadScenes(query, signal),
       (query) => String(query.step),
     ),
     moveScene: serializedBySceneId(

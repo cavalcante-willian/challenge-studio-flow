@@ -153,9 +153,11 @@ e o cálculo de **onde uma cena solta fica**. Nenhum código de negócio usa `Da
   a mesma escrita. Recebe o `ActionId` do gesto, e o adaptador devolve a cena
   como o servidor a confirmou ou uma `SceneGatewayError` (`SceneNotFound` ou um erro de integração), e
   nunca lança. `SceneFetcher` busca **uma página** de cenas de uma coluna: recebe a consulta
-  (`ScenePageQuery`) e o `ActionId`, e devolve a página (`ScenePage`) como o servidor a entregou, já na
-  ordem da coluna, ou uma `SceneGatewayError`. A paginação é do servidor, e o adaptador nunca busca a
-  lista inteira para cortar na memória. Ler não muda nada, e por isso repetir a busca é seguro.
+  (`ScenePageQuery`), o `ActionId` e o `AbortSignal` de quem pediu, e devolve a página (`ScenePage`)
+  como o servidor a entregou, já na ordem da coluna, ou uma `SceneGatewayError`. Quando o sinal é
+  abortado, o adaptador para de esperar a resposta, e quem cancelou descarta o resultado. A
+  paginação é do servidor, e o adaptador nunca busca a lista inteira para cortar na memória. Ler não
+  muda nada, e por isso repetir a busca, e cancelá-la, é seguro.
   `SceneSaver` grava a edição dos campos de uma cena: recebe a cena já editada, o que a edição muda
   (`SceneChanges`) e o `ActionId`, e o adaptador envia só esses campos e o carimbo da atualização, e
   devolve a cena como o servidor a confirmou ou uma `SceneGatewayError`. Nunca reenvia o lugar nem o
@@ -179,8 +181,8 @@ e o cálculo de **onde uma cena solta fica**. Nenhum código de negócio usa `Da
   `record`, que um adaptador ou um fake implementa. O evento é um nome estável (`scene.moved`), e os
   dados vão em `LogField` nomeados (`logFieldOf`), nunca dentro de uma frase. `logAt` registra no nível
   dado, e `logLevelOf` escreve como tabela o nível de cada categoria de erro: uma recusa de regra é
-  `info`, uma cena que sumiu é `warn`, uma falha do servidor é `error`. `LogLevel` tem só os níveis que
-  alguém emite hoje. `logLevelRank` dá a cada nível um número, da menor gravidade para a maior, e
+  `info`, uma cena que sumiu é `warn`, uma falha do servidor é `error`, e um pedido superado, que é
+  só um detalhe para quem desenvolve, é `debug`. `LogLevel` tem só os níveis que alguém emite hoje. `logLevelRank` dá a cada nível um número, da menor gravidade para a maior, e
   `isAtLeastLevel` diz se um nível é tão grave quanto um mínimo: é o que permite a um destino do log
   deixar passar só o que vale a partir de um nível.
 
@@ -273,7 +275,7 @@ src/domain
 │   ├── LogField.ts                           # um dado do evento: nome e valor
 │   ├── logLevelOf.ts                         # categoria do erro → nível, como tabela
 │   ├── logLevelRank.ts                       # a gravidade de cada nível, como número
-│   ├── LogLevel.ts                           # info | warn | error
+│   ├── LogLevel.ts                           # debug | info | warn | error
 │   └── LogRecorder.ts                        # a única operação que um adaptador implementa
 ├── number                                    # número
 │   └── rule                                  # regras de número
@@ -535,6 +537,7 @@ Peças sem teste próprio, só de tipos, que o compilador confere e que cada pe�
 | #10 | A `Scene` passa a ter os carimbos `createdAt` e `updatedAt`, do sistema, com `Stamp` (Null Object), `recordedStamp`, `unrecordedStamp` e `parseStamp`. `placeScene` passa a receber o instante e a gravá-lo em `updatedAt`, o que muda a sua assinatura. O `ScenePlacementSaver` passa a gravar também o carimbo da atualização. |
 | #11 | Sai a data de gravação editável: a `Scene` perde o `recordDate`, e saem `RecordDate`, `parseRecordDate`, as regras do B4 (`DateCheck`, `isNotInThePast`, `requireNotInThePast`) e os erros `RecordDateInPast` e `InvalidCalendarDate`. Saem também o tipo `CalendarDate` e o `parseCalendarDate`, que só o `recordDate` usava. Ficam as regras de `time/calendarDate`, que o `Instant` usa. |
 | #12 | Acrescenta a edição dos campos de uma cena (`scene/edit`: `SceneChanges`, `editScene`, `hasChanges` e `changedFieldNames`) e a porta `SceneSaver`, que grava a edição. Passam a valer `noUncheckedIndexedAccess` e `exactOptionalPropertyTypes`, que os documentos já mandavam ligar e o `tsconfig` não ligava. |
+| #16 | `LogLevel` ganha o nível `debug`, o menor: `logLevelRank` passa a ter quatro níveis, e a `SceneFetcher` recebe o `AbortSignal` de quem pediu. |
 
 ## Histórico de mudanças internas
 

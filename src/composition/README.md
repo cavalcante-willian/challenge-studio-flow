@@ -16,7 +16,8 @@ verificados por teste (`dependencyRule` e `sideEffectsOnlyInInfrastructure`).
   `EnvironmentName` por uma tabela (`environmentByMode`), e a URL passa por `isApiBaseUrl`, que exige
   `http` ou `https` e uma URL que o navegador interprete. `viteEnv.d.ts` dá tipo ao `import.meta.env`.
 - **`buildLogSinks`** — os destinos do log por ambiente, por tabela (`sinksByEnvironment`): no
-  desenvolvimento o console recebe `info` e acima, em produção só `warn` e acima, e nos testes nenhum.
+  desenvolvimento o console recebe `debug` e acima, em produção só `warn` e acima (o `debug` nunca
+  chega lá), e nos testes nenhum.
   Mudar de ambiente é mudar a tabela, e um ambiente novo no tipo quebra o build ali.
 - **`buildAdapters`** — constrói os adaptadores do ambiente: o `sinkLogRecorder` (com o relógio do
   sistema, os destinos do ambiente e um `sessionId` gerado **uma vez**, igual em toda linha da carga da
@@ -33,9 +34,9 @@ verificados por teste (`dependencyRule` e `sideEffectsOnlyInInfrastructure`).
   (`serialByKey`, por `serializedBySceneId`, com o id da cena como chave): mover e editar a mesma
   cena rodam uma por vez, e a leitura de uma coluna não espera ninguém. A leitura passa por
   `latestOnly`, com a coluna como chave: se a mesma coluna é pedida de novo antes de a primeira
-  resposta chegar, só a mais nova vale, e colunas diferentes não se superam. O sinal de cancelamento
-  ainda não chega ao `fetch`: o resultado superado é descartado, mas a requisição velha segue até o
-  fim.
+  resposta chegar, só a mais nova vale, e colunas diferentes não se superam. O sinal do pedido chega
+  até o `fetch` (`loadScenes`, `SceneFetcher` e `HttpRequest`), e a requisição velha para de
+  esperar.
 - **`bootstrap`** — a inicialização: lê o ambiente, constrói os adaptadores e monta os casos de uso. Se
   o ambiente não serve, devolve `InvalidEnvironment` sem construir nada.
 
@@ -133,6 +134,7 @@ Peças sem teste próprio, só de tipos, que o compilador confere e que cada pe�
 | #13 | `buildAdapters` passa a entregar dois gravadores: `placementSaver` (era `saver`) e `sceneSaver`, o `httpSceneSaver`; `buildUseCases` monta o `updateScene` com o segundo, e o `UseCases` ganha o `updateScene`. |
 | #14 | `buildUseCases` cria **uma** fila (`serialByKey`) e a dá ao `moveScene` e ao `updateScene` por `serializedBySceneId`: as escritas da mesma cena, de qualquer um dos dois, rodam uma por vez. |
 | #15 | `buildUseCases` passa o `loadScenes` por `latestOnly`, com a coluna como chave: `UseCases.loadScenes` devolve um `Outcome`, e a leitura superada é descartada. |
+| #16 | `buildUseCases` passa o sinal do `latestOnly` ao `loadScenes`, que o leva até o `fetch`: a requisição da leitura superada para de esperar. `sinksByEnvironment` passa a dar ao console do desenvolvimento o mínimo `debug`. |
 
 ## Histórico de mudanças internas
 

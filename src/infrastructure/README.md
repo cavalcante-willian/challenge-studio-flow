@@ -32,11 +32,15 @@ domínio inteiro. É também o único lugar onde se captura exceção com `try/c
       concatenação de texto, preservando o caminho da base (`/v1`) e codificando cada parâmetro, na
       ordem em que vêm; `requestHeaders` envia o `ActionId` como `X-Request-Id`, e `contentTypeHeader`
       declara o formato do corpo só quando há corpo, para uma leitura não declarar um corpo que não
-      existe; `requestInit` leva o verbo, o corpo em JSON, `credentials: 'omit'` e um
-      prazo (`AbortSignal.timeout`).
+      existe; `requestInit` leva o verbo, o corpo em JSON, `credentials: 'omit'` e o sinal, que
+      `requestSignal` monta: o prazo (`AbortSignal.timeout`) combinado, por `AbortSignal.any`, com o
+      `signal` de quem pediu (`HttpRequest.signal`, opcional), e a requisição aborta pelo que vier
+      primeiro.
     - **`transport/`** (passo 4): `send` é o único passo que toca a rede e converte a rejeição do
-      `fetch` em falha de domínio. `toTransportFailure` e `isTimeout` distinguem o prazo estourado da
-      rede indisponível, e só o log vê a diferença: para a pessoa, os dois são `NetworkFailure`.
+      `fetch` em falha de domínio. `toTransportFailure` distingue o prazo estourado (`isTimeout`,
+      `TimeoutError`), o cancelamento de quem pediu (`isCancellation`, `AbortError`, por
+      `cancelledOrNetwork`) e a rede indisponível, e só o log vê a diferença: para quem chama, os três
+      são `NetworkFailure`, e o valor de uma requisição cancelada nunca é lido.
     - **`response/`** (passos 5 e 6): `classify` decide **pelo status, antes de olhar o corpo**: o 404 é o
       que a rota diz (`failureByStatus`), e qualquer outro status de erro é `UnexpectedStatus`
       (`failureFor`). Isso importa porque o 400 e o 500 do servidor do desafio respondem HTML, e o 500
@@ -44,8 +48,10 @@ domínio inteiro. É também o único lugar onde se captura exceção com `try/c
       corpo de erro nunca é lido. `readBody` lê só o corpo de sucesso, como `unknown`, e `successOf` o
       entrega junto da leitura dos cabeçalhos da resposta.
     - **`completion/`** (passo 7): `httpRequestCompleted` (`http.request_completed`, `info` ou `error`
-      se o status é 5xx), `httpRequestFailed` (`http.request_failed`, `error`) e `observeBody`, que
-      registra o corpo malformado sem alterar o resultado. A duração vem do relógio monotônico
+      se o status é 5xx), `httpRequestFailed` (`http.request_failed`, `error`), `requestSuperseded`
+      (`http.request_superseded`, `debug`: ser superado não é falha) e `observeBody`, que registra o corpo
+      malformado sem alterar o resultado. `onNoResponse` escolhe o evento pela tabela
+      `loggerByFailureKind`, uma entrada por tipo de falha de transporte, e não por `if`. A duração vem do relógio monotônico
       (`monotonicNow` e `elapsedSince`), e nunca da diferença entre dois `Date.now()`. Nenhum evento leva o
       corpo da requisição nem o da resposta.
 - **`json/`** — os leitores de campo do JSON (`recordFrom`, `arrayFrom`, `textFrom`,
@@ -78,7 +84,8 @@ domínio inteiro. É também o único lugar onde se captura exceção com `try/c
   cena não tem mais. O `episode` chega como **texto** (`"10"`), como o contrato manda, e um número no
   JSON é recusado. A descrição e o local são opcionais: ausentes ou `null` valem o mesmo que vazios.
 
-  `httpSceneFetcher` implementa `SceneFetcher` com um `GET` em `/scenes`. A paginação é do servidor:
+  `httpSceneFetcher` implementa `SceneFetcher` com um `GET` em `/scenes`, levando ao cliente o sinal
+  de cancelamento de quem pediu. A paginação é do servidor:
   `scenePageQueryToParams` monta a consulta sempre na mesma ordem (a etapa, a ordenação por posição
   com desempate pelo id, a página e o limite), com o campo e o sentido fixos, e nunca a partir de
   texto de fora. O limite vai sempre, para nunca depender do padrão do servidor. Um 404 numa listagem
@@ -145,8 +152,11 @@ src/infrastructure
 │       │   ├── elapsedSince.ts               # quanto tempo passou, pelo relógio monotônico
 │       │   ├── httpRequestCompleted.ts       # http.request_completed
 │       │   ├── httpRequestFailed.ts          # http.request_failed
+│       │   ├── loggerByFailureKind.ts        # o registro de cada tipo de falha de transporte, como dado
 │       │   ├── monotonicNow.ts               # a única leitura de relógio do cliente
-│       │   └── observeBody.ts                # registra o corpo malformado, sem alterar o resultado
+│       │   ├── NoResponseLogger.ts           # o tipo de quem registra uma requisição sem resposta
+│       │   ├── observeBody.ts                # registra o corpo malformado, sem alterar o resultado
+│       │   └── requestSuperseded.ts          # http.request_superseded: quem pediu cancelou
 │       ├── createHttpClient.ts               # só a ordem dos passos
 │       ├── Exchange.ts                       # log, pedido e hora de início de uma requisição
 │       ├── HttpOutcome.ts                    # o desfecho: a resposta de sucesso, ou a falha
@@ -156,7 +166,8 @@ src/infrastructure
 │       │   ├── buildUrl.ts                   # base, rota e consulta com URL, sem concatenar texto
 │       │   ├── contentTypeHeader.ts          # o formato do corpo, só quando há corpo
 │       │   ├── requestHeaders.ts             # Accept, Content-Type e X-Request-Id
-│       │   └── requestInit.ts                # verbo, corpo, credenciais e prazo
+│       │   ├── requestInit.ts                # verbo, corpo, credenciais e sinal
+│       │   └── requestSignal.ts              # o prazo combinado com o cancelamento de quem pediu
 │       ├── response                          # passos 5 e 6: classificar e ler o corpo
 │       │   ├── classify.ts                   # decide pelo status, antes de olhar o corpo
 │       │   ├── failureByStatus.ts            # o que cada status de erro significa, como dado
@@ -164,6 +175,8 @@ src/infrastructure
 │       │   ├── readBody.ts                   # o corpo de sucesso como unknown
 │       │   └── successOf.ts                  # o sucesso: o corpo e a leitura dos cabeçalhos
 │       └── transport                         # passo 4: enviar
+│           ├── cancelledOrNetwork.ts         # cancelado por quem pediu, ou a rede falhou?
+│           ├── isCancellation.ts             # foi quem pediu que cancelou?
 │           ├── isTimeout.ts                  # foi o prazo que estourou?
 │           ├── send.ts                       # o único passo que toca a rede
 │           ├── toTransportFailure.ts         # o que o fetch lançou, como falha de domínio
@@ -301,12 +314,15 @@ Atualize-a a cada PR que mudar a árvore.
 |---|---|
 | `createHttpClient` | `createHttpClient.test.ts`, o pipeline inteiro contra o `fetcherFake`: a URL, o verbo, os cabeçalhos, o corpo e o prazo que saem; 200, 404, 500 e 400 em HTML, corpo malformado, rede e prazo; que **nunca rejeita**; e o log de cada caso, sem o corpo |
 | `onResponse`, `onNoResponse` | os dois `*.test.ts` de mesmo nome (a conclusão registrada, a duração, e **classificar antes de ler**: o 500 em HTML não tem o corpo lido) |
-| `buildUrl`, `contentTypeHeader`, `requestHeaders`, `requestInit` | os quatro `*.test.ts` de mesmo nome (base com e sem caminho, barras, segmento já codificado, a consulta codificada na ordem em que vem, o corpo vazio que não declara formato, `X-Request-Id`, sem credencial, prazo que dispara com `TimeoutError`) |
-| `send`, `toTransportFailure`, `isTimeout` | os três `*.test.ts` de mesmo nome (a resposta passa como veio, o status não importa, a rejeição vira falha de transporte, e prazo e rede se distinguem) |
+| `buildUrl`, `contentTypeHeader`, `requestHeaders`, `requestInit` | os quatro `*.test.ts` de mesmo nome (base com e sem caminho, barras, segmento já codificado, a consulta codificada na ordem em que vem, o corpo vazio que não declara formato, `X-Request-Id`, sem credencial, prazo que dispara com `TimeoutError`, e o sinal de quem pediu que aborta a requisição) |
+| `requestSignal` | `requestSignal.test.ts` (só o prazo quando não há sinal, o sinal de quem pediu que aborta com `AbortError`, o prazo que continua valendo com ele, e o sinal já abortado que nasce abortado; sem combinar o sinal, quatro testes caem) |
+| `send`, `toTransportFailure`, `isTimeout` | os três `*.test.ts` de mesmo nome (a resposta passa como veio, o status não importa, a rejeição vira falha de transporte, e prazo, cancelamento e rede se distinguem) |
+| `isCancellation`, `cancelledOrNetwork` | os dois `*.test.ts` de mesmo nome (só um `AbortError` é cancelamento, e prazo, rede, texto, objeto solto, `null` e `undefined` não) |
+| `requestSuperseded`, `loggerByFailureKind`, `NoResponseLogger` | `requestSuperseded.test.ts` e `loggerByFailureKind.test.ts` (o evento em `debug` com o gesto, a rota e a duração, nunca a consulta nem o corpo; uma entrada por tipo de falha de transporte, e nenhuma a mais; `NoResponseLogger` é só o tipo) |
 | `classify`, `failureByStatus`, `failureFor`, `readBody`, `successOf` | os cinco `*.test.ts` de mesmo nome (só o 404 tem significado próprio, todo outro status é `UnexpectedStatus` com o status, um corpo que não é JSON ou está vazio é `MalformedResponse`, e o cabeçalho lido sem diferenciar a caixa, ou `null` se não veio) |
 | `arrayFrom`, `isDigitsOnly`, `countFrom` | os três `*.test.ts` de mesmo nome (a lista como veio, e o objeto, o `null` e o texto recusados; só algarismos de um a quinze, e o vazio, o sinal, o ponto e a notação científica recusados, sem `Number("")` virar zero) |
 | `totalCountFrom`, `TOTAL_COUNT_HEADER`, `scenesFromJson`, `scenePageFrom`, `scenePageQueryToParams` | os cinco `*.test.ts` de mesmo nome (o total do cabeçalho, e o ausente ou inválido recusado; a lista de cenas na ordem, a coluna vazia que não é erro e a cena inválida que derruba a página inteira; o total que não sai do tamanho da página; e a consulta na ordem fixa, com o limite sempre presente) |
-| `httpSceneFetcher` | `httpSceneFetcher.test.ts` (o `GET` em `/scenes` com a consulta, sem corpo e com o gesto, a página lida com o total, o 404 como `UnexpectedStatus`, o total ausente como `MalformedResponse` e as falhas do cliente repassadas) |
+| `httpSceneFetcher` | `httpSceneFetcher.test.ts` (o `GET` em `/scenes` com a consulta, sem corpo e com o gesto, o mesmo sinal levado ao cliente, a página lida com o total, o 404 como `UnexpectedStatus`, o total ausente como `MalformedResponse` e as falhas do cliente repassadas) |
 | `httpRequestCompleted`, `httpRequestFailed`, `observeBody`, `elapsedSince`, `monotonicNow` | os cinco `*.test.ts` de mesmo nome (o nível por status, os campos combinados e **só** eles, e o relógio monotônico, que não depende do `Date`) |
 | `isRecord`, `recordFrom`, `textFrom`, `numberFrom` | os quatro `*.test.ts` de mesmo nome (cada tipo aceito, e `null`, lista, texto e número recusados onde não servem) |
 | `ABSENT_VALUES`, `optionalTextFrom` | os dois `*.test.ts` de mesmo nome (`undefined` e `null` lidos como o texto vazio, o texto como veio, e número, booleano, lista e objeto recusados) |
@@ -349,6 +365,7 @@ Peças sem teste próprio, só de tipos, que o compilador confere e que cada pe�
 | #10 | `sceneFromJson` passa a ler os carimbos `createdAt` e `updatedAt` (`sceneStampsFrom` e `stampFrom`): ausentes valem a cena nunca carimbada. O `PATCH` de lugar passa a levar o `updatedAt`, e nunca o `createdAt`, e o `ScenePlacementPayload` ganha o campo. |
 | #11 | Sai o leitor `recordDateFrom`: o `recordDate` do código inicial passa a ser um campo que o domínio não conhece, e é ignorado na leitura, como o `columnId` e o `version`. |
 | #13 | Acrescenta `httpSceneSaver`, que grava a edição dos campos de uma cena com um `PATCH` só com os campos editados, em texto, e o `updatedAt` (`SceneEditPayload` e `sceneEditToJson`). |
+| #16 | `HttpRequest` ganha o `signal` opcional, combinado com o prazo por `requestSignal`; um `AbortError` é falha de transporte `cancelled`, registrada como `http.request_superseded` (`debug`) pela tabela `loggerByFailureKind`; o `console` ganha o método `debug`; `httpSceneFetcher` leva o sinal ao cliente. |
 
 ## Histórico de mudanças internas
 

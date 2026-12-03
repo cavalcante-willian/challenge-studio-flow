@@ -7,22 +7,27 @@ import { consoleLogSink } from '@/infrastructure/log/sink/consoleLogSink';
 type Spies = Record<LogLevel, MockInstance>;
 
 const spyOnWriters = (): Spies => ({
+  debug: vi.spyOn(console, 'debug').mockImplementation(() => undefined),
   info: vi.spyOn(console, 'info').mockImplementation(() => undefined),
   warn: vi.spyOn(console, 'warn').mockImplementation(() => undefined),
   error: vi.spyOn(console, 'error').mockImplementation(() => undefined),
 });
 
 const writtenLevels = (spies: Spies): LogLevel[] =>
-  (['info', 'warn', 'error'] as const).filter((level) => spies[level].mock.calls.length > 0);
+  (['debug', 'info', 'warn', 'error'] as const).filter(
+    (level) => spies[level].mock.calls.length > 0,
+  );
 
 describe('infrastructure · log · sink · consoleLogSink', () => {
   it.each<[LogLevel, LogLevel[]]>([
+    ['debug', ['debug', 'info', 'warn', 'error']],
     ['info', ['info', 'warn', 'error']],
     ['warn', ['warn', 'error']],
     ['error', ['error']],
   ])('com o mínimo %s, escreve só os níveis %j', (minimum, expected) => {
     const spies = spyOnWriters();
     const sink = consoleLogSink(minimum);
+    sink.write('debug', 'linha debug');
     sink.write('info', 'linha info');
     sink.write('warn', 'linha warn');
     sink.write('error', 'linha error');

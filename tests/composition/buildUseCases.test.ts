@@ -116,13 +116,18 @@ describe('composition · buildUseCases', () => {
     const fresh = deferred<void>();
     const next = inOrder(old, fresh);
     const inner = sceneFetcherFake();
+    const log = logRecorderFake();
+    const signals: AbortSignal[] = [];
     const { loadScenes } = buildUseCases({
       fetcher: {
-        fetchPage: (query, actionId) => next().then(() => inner.fetchPage(query, actionId)),
+        fetchPage: (query, actionId, signal) => {
+          signals.push(signal);
+          return next().then(() => inner.fetchPage(query, actionId, signal));
+        },
       },
       ids: idSourceFake(),
       instants: instantSourceFake(anInstant('2026-12-01T10:00:00.000Z')),
-      log: logRecorderFake(),
+      log,
       placementSaver: scenePlacementSaverFake(),
       sceneSaver: sceneSaverFake(),
     });
@@ -131,14 +136,19 @@ describe('composition · buildUseCases', () => {
     fresh.resolve();
     old.resolve();
     expect([(await first).kind, (await second).kind]).toEqual(['superseded', 'completed']);
+    expect(signals.map(({ aborted }) => aborted)).toEqual([true, false]);
+    expect(log.events.map(({ event }) => event)).toEqual([
+      'scenes.loaded',
+      'scenes.load_superseded',
+    ]);
   });
 
   it('não faz uma coluna superar a leitura de outra', async () => {
     const gate = deferred<void>();
     const { loadScenes } = buildUseCases({
       fetcher: {
-        fetchPage: (query, actionId) =>
-          gate.promise.then(() => sceneFetcherFake().fetchPage(query, actionId)),
+        fetchPage: (query, actionId, signal) =>
+          gate.promise.then(() => sceneFetcherFake().fetchPage(query, actionId, signal)),
       },
       ids: idSourceFake(),
       instants: instantSourceFake(anInstant('2026-12-01T10:00:00.000Z')),
