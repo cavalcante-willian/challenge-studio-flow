@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
 import { isAllowedMove } from '@/domain/scene/rule/isAllowedMove';
-import { stepIds } from '@/domain/step/stepIds';
+import { allStepIds } from '@/domain/step/allStepIds';
 
 describe('domain · scene · rule · isAllowedMove', () => {
-  it.each(stepIds)('permite ficar na etapa %i, inclusive na última', (step) => {
+  it.each(allStepIds)('permite ficar na etapa %i, inclusive na última', (step) => {
     expect(isAllowedMove({ from: step, to: step })).toBe(true);
   });
 
@@ -23,6 +23,6 @@ describe('domain · scene · rule · isAllowedMove', () => {
   });
 
   it('recusa sair da última etapa', () => {
-    expect(stepIds.filter((to) => isAllowedMove({ from: 5, to }))).toEqual([5]);
+    expect(allStepIds.filter((to) => isAllowedMove({ from: 5, to }))).toEqual([5]);
   });
 });

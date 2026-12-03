@@ -61,7 +61,7 @@ e o cálculo de **onde uma cena solta fica**. Nenhum código de negócio usa `Da
   `InvalidRecordLocation` (`SFL-VAL-LOC-001`), estes quatro presos ao campo de que falam. Nenhuma mensagem repete o valor recebido. Cada erro tem o tipo e a fábrica
   `<tipo>Error`; o sufixo evita dois arquivos que só diferem na caixa, que não convivem em macOS nem
   em Windows. O código é um literal no formato `SFL-<CATEGORIA>-<ÁREA>-<SEQ>`.
-- **`step`** — o fluxo de uma cena. `StepId` é a união fechada de 1 a 5, e `stepIds` as lista na ordem.
+- **`step`** — o fluxo de uma cena. `StepId` é a união fechada de 1 a 5, e `allStepIds` as lista na ordem.
   `stepLabels` guarda o nome de cada etapa num só lugar. `nextStepsOf` escreve o fluxo como tabela: cada
   etapa aponta só para a seguinte, e a última para nenhuma, de modo que mudar o fluxo é mudar a tabela,
   e o compilador exige uma entrada por etapa. `parseStepId` lê um número vindo de fora como etapa, ou
@@ -380,11 +380,11 @@ src/domain
 │       ├── SCENE_TITLE_MAX_LENGTH.ts         # 80: o maior título
 │       └── SceneTitle.ts                     # texto de uma linha, com marca
 ├── step                                      # as etapas do fluxo
+│   ├── allStepIds.ts                         # as cinco etapas, na ordem
 │   ├── canMove.ts                            # pode ir de uma etapa a outra?
 │   ├── nextStepsOf.ts                        # o fluxo como tabela
 │   ├── parseStepId.ts                        # um número de fora como etapa, ou InvalidStepId
 │   ├── stepById.ts                           # cada etapa pelo número: a consulta de parseStepId
-│   ├── stepIds.ts                            # as cinco etapas, na ordem
 │   ├── StepId.ts                             # a união fechada 1 | 2 | 3 | 4 | 5
 │   └── stepLabels.ts                         # o nome de cada etapa
 ├── text                                      # texto
@@ -485,7 +485,7 @@ Atualize-a a cada PR que mudar a árvore.
 | `mapResult`, `chainResult`, `chainResultAsync` | os três `*.test.ts` de mesmo nome (o erro passa sem chamar a transformação nem o próximo passo; a promessa resolve com a falha, e não rejeita) |
 | `allOf`, `anyOf`, `requireThat` | os três `*.test.ts` de mesmo nome (lista vazia, parada na primeira regra que decide, a entrada ou o erro montado a partir dela) |
 | `makeBrand`, `Brand` | `makeBrand.test.ts` (o mesmo valor em execução, o tipo marcado, e a troca recusada pelo compilador) |
-| `canMove`, `nextStepsOf`, `stepIds`, `stepLabels`, `StepId` | os cinco `*.test.ts` de mesmo nome (a matriz do fluxo, uma entrada por etapa, a etapa 6 recusada no tipo) |
+| `canMove`, `nextStepsOf`, `allStepIds`, `stepLabels`, `StepId` | os cinco `*.test.ts` de mesmo nome (a matriz do fluxo, uma entrada por etapa, a etapa 6 recusada no tipo) |
 | `hasNoControlCharacters`, `hasNoControlExceptNewline`, `isAtMostLength` | os três `*.test.ts` de mesmo nome (tabulação, quebra de linha, `\u0000` e `\u007f`; a quebra de linha que só a regra de várias linhas aceita; e o emoji contado como um caractere) |
 | `SCENE_TITLE_MAX_LENGTH`, `isSceneTitle`, `parseSceneTitle` | os três `*.test.ts` de mesmo nome (o limite de 80, o título vazio, só de espaços, longo demais e com controle recusados, as pontas tiradas e o meio intacto, e `"  Cena  "` igual a `"Cena"`) |
 | `DESCRIPTION_MAX_LENGTH`, `isSceneDescription`, `parseSceneDescription` | os três `*.test.ts` de mesmo nome (o limite de 500, a quebra de linha aceita, o vazio como descrição vazia, e a tabulação e o excesso recusados) |
@@ -538,6 +538,7 @@ Peças sem teste próprio, só de tipos, que o compilador confere e que cada pe�
 | #11 | Sai a data de gravação editável: a `Scene` perde o `recordDate`, e saem `RecordDate`, `parseRecordDate`, as regras do B4 (`DateCheck`, `isNotInThePast`, `requireNotInThePast`) e os erros `RecordDateInPast` e `InvalidCalendarDate`. Saem também o tipo `CalendarDate` e o `parseCalendarDate`, que só o `recordDate` usava. Ficam as regras de `time/calendarDate`, que o `Instant` usa. |
 | #12 | Acrescenta a edição dos campos de uma cena (`scene/edit`: `SceneChanges`, `editScene`, `hasChanges` e `changedFieldNames`) e a porta `SceneSaver`, que grava a edição. Passam a valer `noUncheckedIndexedAccess` e `exactOptionalPropertyTypes`, que os documentos já mandavam ligar e o `tsconfig` não ligava. |
 | #16 | `LogLevel` ganha o nível `debug`, o menor: `logLevelRank` passa a ter quatro níveis, e a `SceneFetcher` recebe o `AbortSignal` de quem pediu. |
+| #17 | `stepIds` passa a se chamar `allStepIds`: o tipo é `StepId`, a lista de todas as etapas é `allStepIds`, e os dois nomes deixam de diferir só pelo plural e pela primeira letra. |
 
 ## Histórico de mudanças internas
 

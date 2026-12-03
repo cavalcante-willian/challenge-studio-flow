@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
+import { allStepIds } from '@/domain/step/allStepIds';
 import { nextStepsOf } from '@/domain/step/nextStepsOf';
-import { stepIds } from '@/domain/step/stepIds';
 
 describe('domain · step · nextStepsOf', () => {
   it('tem uma entrada para cada etapa', () => {
-    expect(Object.keys(nextStepsOf).map(Number)).toEqual([...stepIds]);
+    expect(Object.keys(nextStepsOf).map(Number)).toEqual([...allStepIds]);
   });
 
   it('leva cada etapa só à seguinte', () => {
@@ -14,6 +14,6 @@ describe('domain · step · nextStepsOf', () => {
 
   it('só aponta para etapas que existem', () => {
     const targets = Object.values(nextStepsOf).flat();
-    expect(targets.every((target) => stepIds.includes(target))).toBe(true);
+    expect(targets.every((target) => allStepIds.includes(target))).toBe(true);
   });
 });
