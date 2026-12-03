@@ -23,7 +23,7 @@ export default defineConfig({
   envDir: './env/',
   test: {
     environment: 'jsdom',
-    setupFiles: ['./src/test/setup.ts'],
+    setupFiles: ['./tests/setup.ts'],
     // Os testes do código herdado (`.legacyignore`) não rodam: ele só fica como referência.
     exclude: [...configDefaults.exclude, ...legacyEntries().map(toGlob)],
     env: { VITE_API_URL: 'http://api.test' },
