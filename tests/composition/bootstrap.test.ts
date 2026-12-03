@@ -10,8 +10,12 @@ describe('composition · bootstrap', () => {
   it('com um ambiente válido, devolve os casos de uso montados', () => {
     const outcome = outcomeOf(bootstrap({ MODE: 'test', VITE_API_URL: 'http://api.test' }));
     expect(
-      'value' in outcome && [typeof outcome.value.moveScene, typeof outcome.value.updateScene],
-    ).toEqual(['function', 'function']);
+      'value' in outcome && [
+        typeof outcome.value.createScene,
+        typeof outcome.value.moveScene,
+        typeof outcome.value.updateScene,
+      ],
+    ).toEqual(['function', 'function', 'function']);
   });
 
   it('com um ambiente inválido, devolve o erro e não monta nada', () => {

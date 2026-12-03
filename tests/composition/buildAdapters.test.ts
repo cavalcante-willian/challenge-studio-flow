@@ -55,6 +55,16 @@ describe('composition · buildAdapters', () => {
     }).toEqual({ saved: true, calls: [['http://api.test/v1/scenes/7', 'PATCH']] });
   });
 
+  it('grava a cena nova na base da API do ambiente, com um `POST` em /scenes', async () => {
+    const fetcher = fetcherFake(() => Promise.resolve(jsonResponse(confirmed)));
+    const { sceneCreator } = buildAdapters(environment('test'), fetcher);
+    const result = await sceneCreator.saveNew(scene, anActionId('g-3'));
+    expect({
+      saved: 'value' in outcomeOf(result),
+      calls: fetcher.calls.map(({ url, init }) => [url, init.method]),
+    }).toEqual({ saved: true, calls: [['http://api.test/v1/scenes', 'POST']] });
+  });
+
   it('busca uma página de cenas na base da API, com o total do cabeçalho', async () => {
     const fetcher = fetcherFake(() =>
       Promise.resolve(jsonResponseWithHeaders([confirmed], { 'X-Total-Count': '9' })),

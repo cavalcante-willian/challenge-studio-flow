@@ -7,6 +7,7 @@ import { columnDropTarget } from '@/domain/board/placement/columnDropTarget';
 import { idSourceFake } from '@tests/fakes/idSourceFake';
 import { instantSourceFake } from '@tests/fakes/instantSourceFake';
 import { logRecorderFake } from '@tests/fakes/logRecorderFake';
+import { sceneCreatorFake } from '@tests/fakes/sceneCreatorFake';
 import { sceneFetcherFake } from '@tests/fakes/sceneFetcherFake';
 import { scenePlacementSaverFake } from '@tests/fakes/scenePlacementSaverFake';
 import { sceneSaverFake } from '@tests/fakes/sceneSaverFake';
@@ -14,6 +15,7 @@ import { deferred } from '@tests/support/async/deferred';
 import { flushMicrotasks } from '@tests/support/async/flushMicrotasks';
 import { inOrder } from '@tests/support/async/inOrder';
 import { aColumnOf } from '@tests/support/factories/aColumnOf';
+import { aNewScene } from '@tests/support/factories/aNewScene';
 import { aScene } from '@tests/support/factories/aScene';
 import { aSceneChanges } from '@tests/support/factories/aSceneChanges';
 import { aSceneId } from '@tests/support/factories/aSceneId';
@@ -25,11 +27,13 @@ const setup = () => {
   const fetcher = sceneFetcherFake();
   const placementSaver = scenePlacementSaverFake();
   const sceneSaver = sceneSaverFake();
+  const sceneCreator = sceneCreatorFake();
   const log = logRecorderFake();
   return {
     fetcher,
     placementSaver,
     sceneSaver,
+    sceneCreator,
     log,
     useCases: buildUseCases({
       fetcher,
@@ -38,6 +42,7 @@ const setup = () => {
       log,
       placementSaver,
       sceneSaver,
+      sceneCreator,
     }),
   };
 };
@@ -66,6 +71,43 @@ describe('composition · buildUseCases', () => {
     }).toEqual({ updated: true, edits: 1, placements: 0, events: ['scene.updated'] });
   });
 
+  it('monta o `createScene` com a porta de criação, e só ela grava a cena nova', async () => {
+    const { placementSaver, sceneSaver, sceneCreator, log, useCases } = setup();
+    const result = await useCases.createScene({ draft: aNewScene(), column: aColumnOf(1, []) });
+    expect({
+      created: 'value' in outcomeOf(result),
+      creations: sceneCreator.saved.length,
+      others: placementSaver.saved.length + sceneSaver.saved.length,
+      events: log.events.map(({ event }) => event),
+    }).toEqual({ created: true, creations: 1, others: 0, events: ['scene.created'] });
+  });
+
+  it('não põe a criação na fila de uma cena: ela não espera o movimento de outra', async () => {
+    const gate = deferred<void>();
+    const inner = scenePlacementSaverFake();
+    const sceneCreator = sceneCreatorFake();
+    const { moveScene, createScene } = buildUseCases({
+      fetcher: sceneFetcherFake(),
+      ids: idSourceFake(),
+      instants: instantSourceFake(anInstant('2026-12-01T10:00:00.000Z')),
+      log: logRecorderFake(),
+      placementSaver: {
+        savePlacement: (scene, actionId) =>
+          gate.promise.then(() => inner.savePlacement(scene, actionId)),
+      },
+      sceneCreator,
+      sceneSaver: sceneSaverFake(),
+    });
+    const moving = moveScene({
+      scene: aScene({ id: aSceneId('7'), step: 2 }),
+      target: columnDropTarget(aColumnOf(3, [])),
+    });
+    await createScene({ draft: aNewScene(), column: aColumnOf(1, []) });
+    expect(sceneCreator.saved).toHaveLength(1);
+    gate.resolve();
+    await moving;
+  });
+
   it('faz a edição esperar o movimento da mesma cena, e não o de outra', async () => {
     const gate = deferred<void>();
     const inner = scenePlacementSaverFake();
@@ -79,6 +121,7 @@ describe('composition · buildUseCases', () => {
         savePlacement: (scene, actionId) =>
           gate.promise.then(() => inner.savePlacement(scene, actionId)),
       },
+      sceneCreator: sceneCreatorFake(),
       sceneSaver,
     });
     const moving = moveScene({
@@ -130,6 +173,7 @@ describe('composition · buildUseCases', () => {
       log,
       placementSaver: scenePlacementSaverFake(),
       sceneSaver: sceneSaverFake(),
+      sceneCreator: sceneCreatorFake(),
     });
     const first = loadScenes(aScenePageQuery({ step: 2 }));
     const second = loadScenes(aScenePageQuery({ step: 2 }));
@@ -155,6 +199,7 @@ describe('composition · buildUseCases', () => {
       log: logRecorderFake(),
       placementSaver: scenePlacementSaverFake(),
       sceneSaver: sceneSaverFake(),
+      sceneCreator: sceneCreatorFake(),
     });
     const first = loadScenes(aScenePageQuery({ step: 2 }));
     const second = loadScenes(aScenePageQuery({ step: 3 }));
