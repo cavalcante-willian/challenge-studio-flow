@@ -243,7 +243,7 @@ domain/                                    # TypeScript puro: sem React, sem DOM
 │   └── newActionId.ts                     # a única forma de criar um, a partir da porta IdSource
 ├── log/                                   # o vocabulário de log: sem `console` e sem biblioteca — runtime/OBSERVABILIDADE.md
 │   ├── LogRecorder.ts                     # a ÚNICA operação que um adaptador ou um fake implementa: record(level, event, fields)
-│   ├── LogLevel.ts                        # info | warn | error (os demais níveis entram quando houver quem os emita)
+│   ├── LogLevel.ts                        # debug | info | warn | error (`critical` entra quando houver quem o emita)
 │   ├── LogField.ts
 │   ├── logFieldOf.ts                      # o campo nomeado; o sufixo evita colidir com LogField.ts em macOS e Windows
 │   ├── logAt.ts                           # registra no nível dado; uma função por nível só nasce com quem a use
@@ -284,7 +284,8 @@ application/                               # depende só de `domain`
 │   │   ├── LoadScenesDeps.ts              # as portas de que ele precisa
 │   │   ├── createLoadScenes.ts            # a fábrica: recebe as portas, devolve a função pronta
 │   │   ├── scenesLoaded.ts                # o evento de log `scenes.loaded`
-│   │   └── scenesLoadFailed.ts
+│   │   ├── scenesLoadFailed.ts
+│   │   └── scenesLoadSuperseded.ts        # o evento de log `scenes.load_superseded`, em `debug`
 │   ├── moveScene/                         # mover para outra etapa e reordenar na coluna: a mesma operação
 │   │   ├── MoveScene.ts
 │   │   ├── MoveSceneDeps.ts
@@ -314,8 +315,8 @@ infrastructure/                            # implementa as portas de `domain`; c
 │   └── pipeline/                          # os 7 passos de qualidade/API.md §4, uma pasta por etapa
 │       ├── createHttpClient.ts            # só a ordem: mede, monta, envia e escolhe o ramo
 │       ├── onResponse.ts, onNoResponse.ts # os dois ramos; Exchange.ts e HttpOutcome.ts são os tipos deles
-│       ├── request/                       # passos 1 a 3: buildUrl, requestHeaders, requestInit
-│       ├── transport/                     # passo 4: send, toTransportFailure, isTimeout
+│       ├── request/                       # passos 1 a 3: buildUrl, requestHeaders, requestInit, requestSignal
+│       ├── transport/                     # passo 4: send, toTransportFailure, isTimeout, isCancellation
 │       ├── response/                      # passos 5 e 6: classify, failureByStatus, failureFor, readBody
 │       └── completion/                    # passo 7: httpRequestCompleted, httpRequestFailed, observeBody, elapsedSince
 ├── json/                                  # leitores de campo do JSON, que servem a qualquer adaptador

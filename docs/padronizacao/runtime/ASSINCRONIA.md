@@ -166,8 +166,11 @@ export const outcomeUnlessAborted = <T>(signal: AbortSignal, value: T): Outcome<
 ```
 
 A composição cria **uma** instância e liga o `loadScenes` a ela com a coluna como chave
-(`UseCases.loadScenes` devolve um `Outcome`). **O sinal ainda não chega ao `fetch`**: o
-resultado superado é descartado, mas a requisição velha segue até o fim.
+(`UseCases.loadScenes` devolve um `Outcome`). **O sinal chega até o `fetch`**
+(`loadScenes`, `SceneFetcher` e `HttpRequest.signal`, combinado com o prazo por
+`AbortSignal.any`), e a requisição velha para de esperar. O que o cancelamento deixa
+como registro é só `debug`: `http.request_superseded` e `scenes.load_superseded`, e o
+resultado superado, página ou falha, nunca vira `scenes.loaded` nem `scenes.load_failed`.
 
 **Regras:**
 
