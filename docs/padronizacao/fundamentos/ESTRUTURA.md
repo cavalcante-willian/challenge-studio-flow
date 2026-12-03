@@ -91,7 +91,7 @@ vale aqui, em dois tempos:
 
 | Hoje | Destino |
 |---|---|
-| `reducers/scenes.ts` | regras em `domain/board` e `domain/scene`; o reducer em `presentation/board/state` |
+| `reducers/scenes.ts` | regras e estado em `domain/board` e `domain/scene`; o despacho do reducer em `presentation/board/state` |
 | `pages/Studio/index.tsx` | `presentation/board/*` (quadro, colunas, arrastar) e `application/scene/*` (carregar, mover) |
 | `components/column` | `presentation/board/BoardColumn.tsx` — sem estado interno de "desabilitado" |
 | `components/scene` | `presentation/scene/card` — um cartão, **sem** modal embutido |
@@ -221,9 +221,16 @@ domain/                                    # TypeScript puro: sem React, sem DOM
 │   │   └── sceneFromDraft.ts              # a única forma de criar: id, posição, primeira etapa e os dois carimbos
 │   └── rule/                              # isImmediateNextStep, isNotFinished, canMoveScene, MoveRequest
 ├── board/
-│   ├── Board.ts
+│   ├── Board.ts                           # uma coluna por etapa: Record<StepId, Column>
+│   ├── emptyBoard.ts, mapColumns.ts       # o quadro vazio e o único lugar que monta um quadro de outro
+│   ├── replaceColumn.ts, findScene.ts, removeScene.ts, insertScene.ts, moveSceneTo.ts
 │   ├── groupScenesByStep.ts               # uma passada, não uma por coluna — qualidade/PERFORMANCE.md
 │   ├── scenesOfStep.ts
+│   ├── state/                             # confirmado + pendentes — runtime/ASSINCRONIA.md §5
+│   │   ├── BoardState.ts                  # `confirmed` (o que o servidor confirmou) + `pending` (o que ainda não foi)
+│   │   ├── PendingMove.ts, OperationId.ts, newOperationId.ts
+│   │   ├── emptyBoardState.ts, displayedBoard.ts, isPendingScene.ts
+│   │   └── moveStarted.ts, moveConfirmed.ts, moveFailed.ts, columnLoaded.ts   # uma função por ação
 │   └── placement/                         # soltar uma cena: sobre a coluna ou sobre outra cena
 │       ├── DropTarget.ts                  # interface — cada alvo sabe calcular onde a cena fica
 │       ├── columnDropTarget.ts
@@ -413,13 +420,9 @@ presentation/                              # React, estilos e eventos do navegad
 │   ├── BoardColumnProps.ts
 │   ├── ScenesBoardContent.tsx             # a tabela por `kind` do carregamento — codigo/CONDICIONAIS.md §3
 │   ├── useBoard.ts                        # junta carregar + estado + mover
-│   ├── state/
-│   │   ├── BoardState.ts                  # `confirmed` (o que o servidor confirmou) + `pending` (o que ainda não foi)
-│   │   ├── PendingOperation.ts
-│   │   ├── displayedBoard.ts              # o confirmado com os pendentes por cima
+│   ├── state/                             # só o despacho: o estado e as transições são de `domain/board/state`
 │   │   ├── BoardAction.ts                 # união por `kind`
-│   │   ├── boardReducer.ts                # só despacha por tabela; cada ação é uma função do domínio
-│   │   └── applySceneMoved.ts             # uma função por ação
+│   │   └── boardReducer.ts                # só despacha por tabela; cada ação é uma função do domínio
 │   └── dnd/
 │       ├── DRAG_ACTIVATION_DELAY_MS.ts
 │       ├── DRAG_TOLERANCE_PX.ts

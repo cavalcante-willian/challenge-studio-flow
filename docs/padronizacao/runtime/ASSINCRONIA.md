@@ -302,15 +302,15 @@ operações **pendentes**. O que a tela mostra é o confirmado com os pendentes
 aplicados por cima:
 
 ```ts
-// presentation/board/state/BoardState.ts
+// domain/board/state/BoardState.ts — o estado é do domínio do quadro, e não de React
 export interface BoardState {
   readonly confirmed: Board;                       // o que o servidor confirmou
-  readonly pending: readonly PendingOperation[];   // o que a pessoa fez e ainda não foi confirmado
+  readonly pending: readonly PendingMove[];        // o que a pessoa fez e ainda não foi confirmado
 }
 
-// presentation/board/state/displayedBoard.ts — confirmado + pendentes, em ordem
-export const displayedBoard = (state: BoardState): Board =>
-  state.pending.reduce(applyPending, state.confirmed);
+// domain/board/state/displayedBoard.ts — confirmado + pendentes, em ordem
+export const displayedBoard = ({ confirmed, pending }: BoardState): Board =>
+  pending.reduce((board, move) => moveSceneTo(board, move.sceneId, move.placement), confirmed);
 
 // ações: começar (entra em `pending`), confirmar (vai para `confirmed`), falhar (sai de `pending`)
 ```

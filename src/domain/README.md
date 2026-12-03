@@ -168,6 +168,24 @@ e o cálculo de **onde uma cena solta fica**. Nenhum código de negócio usa `Da
   última cena mais o espaçamento (o primeiro espaçamento numa coluna vazia), para a cena que nasce:
   vale para as cenas que a coluna traz, e uma que o servidor tem e a coluna não carregou pode ficar
   depois dela.
+
+  `Board` é o quadro: uma coluna para cada etapa (`Record<StepId, Column>`), mesmo vazia, e por isso
+  nenhuma etapa fica sem coluna. `emptyBoard` é o quadro antes de qualquer carga, e `mapColumns` é o
+  único lugar que monta um quadro a partir de outro. `replaceColumn`, `removeScene`, `insertScene` (na
+  ordem de sempre, posição e depois id) e `moveSceneTo` o transformam sem alterar o recebido, e
+  `findScene` diz a cena carregada, ou `undefined`. Mover uma cena que não está carregada não muda o
+  quadro.
+
+  `board/state` é o estado que a tela mostra: `BoardState` guarda o que o servidor **confirmou** e os
+  movimentos **pendentes** (`PendingMove`, ligado a uma `OperationId`), e `displayedBoard` é o
+  confirmado com os pendentes por cima, na ordem em que a pessoa os fez, de modo que dois movimentos
+  da mesma cena se compõem. As transições são uma função por ação: `moveStarted` põe o movimento no
+  fim dos pendentes; `moveConfirmed` o tira e põe no confirmado a cena **como o servidor a devolveu**;
+  `moveFailed` tira o movimento e os que a **mesma** cena fez depois, e nunca os de outras cenas, em
+  vez de restaurar um retrato do quadro, que desfaria também o que não falhou; `columnLoaded` troca a
+  coluna confirmada de uma etapa, e os pendentes seguem por cima. `isPendingScene` diz se a cena tem
+  um movimento ainda não confirmado, para a tela marcá-la. Só mover e reordenar são mostrados antes
+  da confirmação: criar e editar esperam por ela.
 - **`ports`** — os contratos que o domínio exige do mundo de fora; a infraestrutura os implementa, e a
   dependência aponta sempre para o domínio. Cada operação é um papel em seu arquivo.
   `ScenePlacementSaver` grava o lugar de uma cena (a etapa e a posição) e o carimbo da atualização, e
@@ -231,7 +249,27 @@ src/domain
 │   ├── ActionId.ts                           # o identificador de um gesto, com marca
 │   └── newActionId.ts                        # a única forma de criar um, pela porta IdSource
 ├── board                                     # o quadro
+│   ├── Board.ts                              # uma coluna por etapa: Record<StepId, Column>
 │   ├── Column.ts                             # a etapa e as suas cenas, na ordem da coluna
+│   ├── emptyBoard.ts                         # o quadro antes de qualquer carga
+│   ├── findScene.ts                          # a cena carregada de um id, ou undefined
+│   ├── insertScene.ts                        # a cena na coluna da etapa dela, na ordem de sempre
+│   ├── mapColumns.ts                         # o único lugar que monta um quadro a partir de outro
+│   ├── moveSceneTo.ts                        # a cena no lugar dado, só para a tela mostrar
+│   ├── removeScene.ts                        # o quadro sem a cena, em qualquer coluna
+│   ├── replaceColumn.ts                      # a coluna de uma etapa trocada por outra
+│   ├── state                                 # o que a tela mostra: confirmado e pendentes
+│   │   ├── BoardState.ts                     # o confirmado e os movimentos pendentes
+│   │   ├── columnLoaded.ts                   # uma coluna chegou do servidor: vira o confirmado
+│   │   ├── displayedBoard.ts                 # o confirmado com os pendentes por cima
+│   │   ├── emptyBoardState.ts                # o estado antes de qualquer carga
+│   │   ├── isPendingScene.ts                 # a cena tem um movimento ainda não confirmado?
+│   │   ├── moveConfirmed.ts                  # o servidor confirmou: a cena como ele a devolveu
+│   │   ├── moveFailed.ts                     # falhou: tira o movimento e os seguintes da mesma cena
+│   │   ├── moveStarted.ts                    # a pessoa fez um movimento: entra nos pendentes
+│   │   ├── newOperationId.ts                 # a única forma de criar um OperationId
+│   │   ├── OperationId.ts                    # o identificador de uma operação pendente, com marca
+│   │   └── PendingMove.ts                    # um movimento ainda não confirmado
 │   └── placement                             # onde a cena solta fica
 │       ├── columnDropTarget.ts               # soltar sobre a coluna: vai para o fim dela
 │       ├── DropTarget.ts                     # interface: cada alvo calcula o lugar da cena
@@ -550,6 +588,9 @@ Atualize-a a cada PR que mudar a árvore.
 | `placeScene` | `placeScene.test.ts` (avança, reordena, reordena na última etapa, três recusas, a cena recebida não muda, e o `updatedAt` carimbado com o instante dado, trocando o anterior e deixando o `createdAt` como estava) |
 | `recordedStamp`, `unrecordedStamp`, `parseStamp` | os três `*.test.ts` de mesmo nome (o instante registrado como texto, o carimbo ausente como texto vazio sem inventar data, o vazio lido como a cena nunca carimbada, e o texto sem milissegundos, com fuso, com dia inexistente ou com espaço nas pontas recusado com `InvalidInstant`) |
 | `othersInColumn`, `placeInSlot`, `isMovingDownWithin`, `slotNextTo` | os quatro `*.test.ts` de mesmo nome (cada encaixe, coluna vazia, subir, descer, vir de outra coluna) |
+| `emptyBoard`, `mapColumns`, `replaceColumn`, `findScene`, `removeScene`, `insertScene`, `moveSceneTo` | os sete `*.test.ts` de mesmo nome (cinco colunas, uma por etapa, e nenhuma a mais; cada operação só toca o que deve, mantém a ordem de posição e depois id, não altera o quadro recebido, e mover uma cena que não está carregada devolve o mesmo quadro) |
+| `displayedBoard`, `isPendingScene`, `moveStarted`, `moveConfirmed`, `moveFailed`, `columnLoaded`, `emptyBoardState`, `newOperationId` | os oito `*.test.ts` de mesmo nome (o confirmado com os pendentes por cima, e dois da mesma cena que se compõem; a falha de `m1` tira `m1` e `m3`, da mesma cena, e deixa `m2`, de outra, com `a` de volta à etapa 1 e `b` na 2; a confirmação põe a cena como o servidor a devolveu; sem tirar os seguintes da mesma cena, dois testes caem) |
+| `Board`, `BoardState`, `PendingMove`, `OperationId` | os testes de quem os usa | são tipos, sem valor em execução |
 | `columnDropTarget`, `sceneDropTarget` | os dois `*.test.ts` de mesmo nome (a posição final de cada caso, e `NoRoomForPosition` com as vizinhas coladas) |
 | Estrutura da camada | os dez testes de `tests/architecture`: `dependencyRule`, `absoluteImports`, `noBarrels`, `oneExportPerFile`, `makeBrandUsage`, `noImportCycles`, `errorCodes`, `testsMirrorSource`, `noCaseCollisions` e `sideEffectsOnlyInInfrastructure` |
 
@@ -589,6 +630,7 @@ Peças sem teste próprio, só de tipos, que o compilador confere e que cada pe�
 | #17 | `stepIds` passa a se chamar `allStepIds`: o tipo é `StepId`, a lista de todas as etapas é `allStepIds`, e os dois nomes deixam de diferir só pelo plural e pela primeira letra. |
 | #18 | Acrescenta a criação de uma cena: `scene/draft` (`NewScene` e `sceneFromDraft`), `FIRST_STEP`, `endOfColumn` e a porta `SceneCreator`, que grava a cena nova. |
 | #20 | Acrescenta a leitura dos formulários: `ValidationFailed` (`SFL-VAL-FRM-001`), o pacote `validation` (`bothValid`, `mergeFieldErrors`, `readOptionalField`) e `readNewScene` e `readSceneChanges`, que leem o texto digitado e devolvem todos os erros de campo de uma vez. |
+| #21 | Acrescenta o estado do quadro: `Board` (uma coluna por etapa) e as operações sobre ele, e `board/state` (`BoardState` com o confirmado e os movimentos pendentes, `displayedBoard`, e `moveStarted`, `moveConfirmed`, `moveFailed` e `columnLoaded`). O estado é do domínio, e não de React, porque as transições são regras. |
 
 ## Histórico de mudanças internas
 
