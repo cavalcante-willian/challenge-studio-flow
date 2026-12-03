@@ -61,7 +61,8 @@ e o cálculo de **onde uma cena solta fica**. Nenhum código de negócio usa `Da
   `InvalidRecordLocation` (`SFL-VAL-LOC-001`), estes quatro presos ao campo de que falam. Nenhuma mensagem repete o valor recebido. Cada erro tem o tipo e a fábrica
   `<tipo>Error`; o sufixo evita dois arquivos que só diferem na caixa, que não convivem em macOS nem
   em Windows. O código é um literal no formato `SFL-<CATEGORIA>-<ÁREA>-<SEQ>`.
-- **`step`** — o fluxo de uma cena. `StepId` é a união fechada de 1 a 5, e `allStepIds` as lista na ordem.
+- **`step`** — o fluxo de uma cena. `StepId` é a união fechada de 1 a 5, e `allStepIds` as lista na
+  ordem. `FIRST_STEP` é a primeira, a cena roteirizada, onde toda cena nova nasce.
   `stepLabels` guarda o nome de cada etapa num só lugar. `nextStepsOf` escreve o fluxo como tabela: cada
   etapa aponta só para a seguinte, e a última para nenhuma, de modo que mudar o fluxo é mudar a tabela,
   e o compilador exige uma entrada por etapa. `parseStepId` lê um número vindo de fora como etapa, ou
@@ -97,6 +98,11 @@ e o cálculo de **onde uma cena solta fica**. Nenhum código de negócio usa `Da
   cena, e só aceita ficar na mesma etapa (reordenar) ou avançar para a seguinte, devolvendo
   `InvalidTransition` no resto. Mover é uma atualização: `placeScene` recebe o instante e o grava em
   `updatedAt`, sem tocar o `createdAt`.
+- **`scene/draft`** — a cena ainda não gravada. `NewScene` é só o que a pessoa escreve ao criá-la
+  (título, descrição, episódio e local), já como valores do domínio; não tem `id`, etapa, posição nem
+  carimbos. `sceneFromDraft` é a única forma de criar uma cena: dá ao rascunho o `id` e a `position`
+  que vieram de fora, a primeira etapa (`FIRST_STEP`) e os dois carimbos, que são o mesmo instante,
+  porque criar é a primeira atualização.
 - **`scene/edit`** — a edição dos campos de uma cena. `SceneChanges` é o que uma edição muda: só
   título, descrição, episódio e local, e só os que a pessoa mudou. Um campo ausente não é tocado, e
   `undefined` não é um valor (`exactOptionalPropertyTypes`, ligado no `tsconfig`). Não há `id`, etapa,
@@ -145,7 +151,10 @@ e o cálculo de **onde uma cena solta fica**. Nenhum código de negócio usa `Da
   calcula onde a cena solta fica. `DropTarget` é a interface de um alvo: `columnDropTarget` manda a
   cena para o fim da coluna, e `sceneDropTarget` a faz ocupar o lugar de outra (subindo ou vindo de
   outra coluna, entra antes; descendo, depois). Os dois reduzem a mesma operação, `placeInSlot`, e quem
-  chama não precisa escolher entre eles com um `if`.
+  chama não precisa escolher entre eles com um `if`. `endOfColumn` dá a posição do fim da coluna, a da
+  última cena mais o espaçamento (o primeiro espaçamento numa coluna vazia), para a cena que nasce:
+  vale para as cenas que a coluna traz, e uma que o servidor tem e a coluna não carregou pode ficar
+  depois dela.
 - **`ports`** — os contratos que o domínio exige do mundo de fora; a infraestrutura os implementa, e a
   dependência aponta sempre para o domínio. Cada operação é um papel em seu arquivo.
   `ScenePlacementSaver` grava o lugar de uma cena (a etapa e a posição) e o carimbo da atualização, e
@@ -161,7 +170,10 @@ e o cálculo de **onde uma cena solta fica**. Nenhum código de negócio usa `Da
   `SceneSaver` grava a edição dos campos de uma cena: recebe a cena já editada, o que a edição muda
   (`SceneChanges`) e o `ActionId`, e o adaptador envia só esses campos e o carimbo da atualização, e
   devolve a cena como o servidor a confirmou ou uma `SceneGatewayError`. Nunca reenvia o lugar nem o
-  carimbo de criação. `IdSource` gera identificadores: o domínio não sorteia nada.
+  carimbo de criação. `SceneCreator` grava uma cena nova: recebe a cena inteira, com o `id` que quem
+  chama gerou antes (criar não é idempotente, e o id fixo torna detectável repetir um pedido
+  perdido) e o `ActionId`, e devolve a cena como o servidor a confirmou ou uma `SceneGatewayError`.
+  `IdSource` gera identificadores: o domínio não sorteia nada.
 - **`page`** — o vocabulário da paginação. `PageNumber` é a página, a partir de 1; `PageSize` é quantos
   itens cabem nela, de 1 até `MAX_PAGE_SIZE` (100); e `TotalCount` é quantos itens a lista inteira tem,
   inclusive zero. Cada um tem marca e um único ponto de criação (`parsePageNumber`, `parsePageSize` e
@@ -210,6 +222,7 @@ src/domain
 │   └── placement                             # onde a cena solta fica
 │       ├── columnDropTarget.ts               # soltar sobre a coluna: vai para o fim dela
 │       ├── DropTarget.ts                     # interface: cada alvo calcula o lugar da cena
+│       ├── endOfColumn.ts                    # a posição do fim da coluna, para a cena que nasce
 │       ├── isMovingDownWithin.ts             # a cena está na coluna, acima do destino
 │       ├── othersInColumn.ts                 # as cenas da coluna sem a movida
 │       ├── placeInSlot.ts                    # o lugar da cena num encaixe da coluna
@@ -294,6 +307,7 @@ src/domain
 │   └── TotalCount.ts                         # quantos itens a lista inteira tem, com marca
 ├── ports                                     # contratos que o domínio exige do mundo de fora
 │   ├── IdSource.ts                           # gerar identificadores
+│   ├── SceneCreator.ts                       # gravar uma cena nova
 │   ├── SceneFetcher.ts                       # buscar uma página de cenas de uma coluna
 │   ├── SceneGatewayError.ts                  # SceneNotFound | erro de integração
 │   ├── ScenePlacementSaver.ts                # gravar a etapa, a posição e o carimbo de uma cena
@@ -321,6 +335,9 @@ src/domain
 │   │   ├── rule                              # regras da descrição
 │   │   │   └── isSceneDescription.ts         # cabe no limite e só tem a quebra de linha como controle
 │   │   └── SceneDescription.ts               # texto de várias linhas, com marca
+│   ├── draft                                 # a cena ainda não gravada
+│   │   ├── NewScene.ts                       # o que a pessoa escreve ao criar: sem id, lugar nem carimbos
+│   │   └── sceneFromDraft.ts                 # a única forma de criar: id, posição, primeira etapa e carimbos
 │   ├── edit                                  # a edição dos campos de uma cena
 │   │   ├── changedFieldNames.ts              # os nomes dos campos que a edição muda
 │   │   ├── editScene.ts                      # a única forma de editar: os campos e o updatedAt
@@ -382,6 +399,7 @@ src/domain
 ├── step                                      # as etapas do fluxo
 │   ├── allStepIds.ts                         # as cinco etapas, na ordem
 │   ├── canMove.ts                            # pode ir de uma etapa a outra?
+│   ├── FIRST_STEP.ts                         # a primeira etapa: onde toda cena nova nasce
 │   ├── nextStepsOf.ts                        # o fluxo como tabela
 │   ├── parseStepId.ts                        # um número de fora como etapa, ou InvalidStepId
 │   ├── stepById.ts                           # cada etapa pelo número: a consulta de parseStepId
@@ -515,6 +533,8 @@ Peças sem teste próprio, só de tipos, que o compilador confere e que cada pe�
 | `DomainErrorShape`, `DomainError`, `ErrorCategory`, as quatro `*ErrorShape` e as quatro uniões de categoria (`RuleViolationError`, `ValidationError`, `NotFoundError`, `IntegrationError`) | os testes das fábricas de erro | só existem como contrato de uma variante, e cada variante os exercita |
 | `InvalidTransition`, `NoRoomForPosition`, `InvalidPosition`, `SceneNotFound`, `NetworkFailure`, `UnexpectedStatus`, `MalformedResponse` | o teste da fábrica de mesmo nome | o tipo é o que a fábrica devolve |
 | `InstantSource`, `Instant` | `sinkLogRecorder.test.ts`, em `tests/infrastructure`, com o fake `instantSourceFake` | são o contrato da porta e a forma do dado; o fake devolve os instantes que o teste escolhe |
+| `sceneFromDraft`, `endOfColumn`, `FIRST_STEP` | os três `*.test.ts` de mesmo nome (a cena nasce na primeira etapa com o id, a posição e os campos dados e os dois carimbos iguais; a posição do fim é um espaçamento acima da última, o primeiro espaçamento numa coluna vazia, e `InvalidPosition` quando já não é um inteiro seguro; sem olhar o fim da coluna, seis testes caem) |
+| `SceneCreator`, `NewScene` | `createCreateScene.test.ts`, em `tests/application`, com o fake `sceneCreatorFake` | são o contrato da porta e a forma dos dados; o caso de uso prova que a cena chega à porta com o `ActionId`, e o que cada falha faz |
 | `SceneSaver`, `SceneChanges` | `createUpdateScene.test.ts`, em `tests/application`, com o fake `sceneSaverFake` | são o contrato da porta e a forma dos dados; o caso de uso prova que a edição chega à porta com o que ela muda e o `ActionId`, e o que cada falha dela faz |
 | `ScenePlacementSaver`, `SceneGatewayError`, `IdSource` | `createMoveScene.test.ts`, em `tests/application`, com os fakes `scenePlacementSaverFake` e `idSourceFake` | são o contrato da porta; o caso de uso que a consome prova o que cada falha dela faz e que o `ActionId` chega até ela |
 | `SceneFetcher`, `ScenePageQuery`, `ScenePage`, `PageNumber`, `PageSize`, `TotalCount` | `createLoadScenes.test.ts`, em `tests/application`, com o fake `sceneFetcherFake` | são o contrato da porta e as formas dos dados; o caso de uso prova que a consulta chega inalterada, que o `ActionId` a acompanha e o que cada falha faz |
@@ -539,6 +559,7 @@ Peças sem teste próprio, só de tipos, que o compilador confere e que cada pe�
 | #12 | Acrescenta a edição dos campos de uma cena (`scene/edit`: `SceneChanges`, `editScene`, `hasChanges` e `changedFieldNames`) e a porta `SceneSaver`, que grava a edição. Passam a valer `noUncheckedIndexedAccess` e `exactOptionalPropertyTypes`, que os documentos já mandavam ligar e o `tsconfig` não ligava. |
 | #16 | `LogLevel` ganha o nível `debug`, o menor: `logLevelRank` passa a ter quatro níveis, e a `SceneFetcher` recebe o `AbortSignal` de quem pediu. |
 | #17 | `stepIds` passa a se chamar `allStepIds`: o tipo é `StepId`, a lista de todas as etapas é `allStepIds`, e os dois nomes deixam de diferir só pelo plural e pela primeira letra. |
+| #18 | Acrescenta a criação de uma cena: `scene/draft` (`NewScene` e `sceneFromDraft`), `FIRST_STEP`, `endOfColumn` e a porta `SceneCreator`, que grava a cena nova. |
 
 ## Histórico de mudanças internas
 

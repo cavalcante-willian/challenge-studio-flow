@@ -191,6 +191,7 @@ domain/                                    # TypeScript puro: sem React, sem DOM
 ├── step/                                  # as etapas do fluxo
 │   ├── StepId.ts                          # união literal 1 | 2 | 3 | 4 | 5
 │   ├── allStepIds.ts                      # as cinco etapas, na ordem
+│   ├── FIRST_STEP.ts                      # a primeira etapa: onde toda cena nova nasce
 │   ├── nextStepsOf.ts                     # Record<StepId, readonly StepId[]> — a última etapa tem lista vazia
 │   ├── stepLabels.ts                      # Record<StepId, string>
 │   ├── canMove.ts                         # "só avança uma etapa" — a regra mora num lugar só
@@ -208,7 +209,8 @@ domain/                                    # TypeScript puro: sem React, sem DOM
 │   ├── location/                          # RecordLocation (uma linha, opcional: o vazio vale), parseRecordLocation
 │   ├── position/                          # Position (chave de ordem ≥ 0, com espaçamento), parsePosition
 │   ├── draft/
-│   │   └── NewScene.ts                    # a cena ainda não gravada: sem id e sem posição
+│   │   ├── NewScene.ts                    # a cena ainda não gravada: só o que a pessoa escreve
+│   │   └── sceneFromDraft.ts              # a única forma de criar: id, posição, primeira etapa e os dois carimbos
 │   └── rule/                              # isImmediateNextStep, isNotFinished, canMoveScene, MoveRequest
 ├── board/
 │   ├── Board.ts
@@ -220,6 +222,7 @@ domain/                                    # TypeScript puro: sem React, sem DOM
 │       ├── sceneDropTarget.ts
 │       ├── Placement.ts
 │       ├── placeInSlot.ts                 # o lugar da cena num encaixe da coluna (o vão entre duas vizinhas)
+│       ├── endOfColumn.ts                 # a posição do fim da coluna, para a cena que nasce
 │       └── slotNextTo.ts                  # o encaixe de uma cena solta sobre outra
 ├── page/                                  # a paginação: PageNumber, PageSize, TotalCount, MAX_PAGE_SIZE, DEFAULT_PAGE_SIZE e os `parse*`
 ├── number/
@@ -296,7 +299,7 @@ application/                               # depende só de `domain`
 │   │   ├── sceneMoved.ts                  # evento `scene.moved`
 │   │   └── sceneMoveRejected.ts           # evento `scene.move_rejected`
 │   ├── updateScene/                       # editar título, descrição, episódio e local; carimba o `updatedAt`
-│   └── createScene/                       # criar uma cena no quadro
+│   └── createScene/                       # criar uma cena na primeira etapa, ao fim da coluna; carimba `createdAt` e `updatedAt`
 └── production/
     └── loadProductions/
 ```
