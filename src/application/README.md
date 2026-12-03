@@ -75,6 +75,16 @@ caso.
   começa na vez dela: é aí que o caso de uso lê o relógio e grava. A fila vale dentro desta aba: duas
   abas continuam podendo se sobrescrever, e só a versão e o `409` do servidor protegeriam disso.
 
+  Para a leitura, `latestOnly` faz de uma operação uma em que **o último pedido vence**, por chave (a
+  coluna): ao começar um pedido, o anterior da mesma chave é abortado, e o resultado de um pedido
+  superado, quando enfim chega, é descartado. O desfecho é um `Outcome`: `completed` com o valor, ou
+  `superseded`, que **não é erro**: não vai à tela, não é registrado como falha e não atualiza o
+  estado. Chaves diferentes não se superam. `run` recebe o `AbortSignal` do pedido; o descarte do
+  resultado superado não depende de o sinal chegar ao `fetch`, o que ainda não acontece. O estado
+  (o último pedido de cada chave) mora no fechamento da fábrica, e a composição cria **uma**
+  instância. `outcomeUnlessAborted` decide o desfecho de um pedido que acabou de esperar, e
+  `LoadLatestScenes` é o tipo do `loadScenes` com essa proteção.
+
 Na raiz, `UseCases` reúne os casos de uso (`loadScenes`, `moveScene` e `updateScene`) numa só forma: é o que a
 composição entrega à interface, que conhece os tipos e nunca a construção.
 
@@ -93,7 +103,10 @@ cada PR que mudar a árvore:
 ```text
 src/application
 ├── README.md                                 # este arquivo
-├── async                                     # a ordem das escritas
+├── async                                     # a ordem das escritas e das leituras
+│   ├── latestOnly.ts                         # o último pedido da chave vence, e o superado é descartado
+│   ├── Outcome.ts                            # completed | superseded
+│   ├── outcomeUnlessAborted.ts               # o desfecho de um pedido que acabou de esperar
 │   ├── serialByKey.ts                        # a fábrica da fila: uma tarefa por vez para a mesma chave
 │   ├── serializedBySceneId.ts                # um caso de uso de escrita na fila, com o id da cena
 │   └── SerialRunner.ts                       # o tipo de quem roda tarefas em fila por chave
@@ -101,6 +114,7 @@ src/application
 │   ├── loadScenes                            # carregar uma página de cenas de uma coluna
 │   │   ├── createLoadScenes.ts               # a fábrica: recebe as portas, devolve a função pronta
 │   │   ├── LoadScenesDeps.ts                 # as portas: buscar, registrar o log e gerar o ActionId
+│   │   ├── LoadLatestScenes.ts               # o tipo do loadScenes em que o último pedido da coluna vence
 │   │   ├── LoadScenes.ts                     # o tipo da função do caso de uso
 │   │   ├── scenesLoaded.ts                   # o evento scenes.loaded: a página chegou
 │   │   └── scenesLoadFailed.ts               # o evento scenes.load_failed, no nível da categoria
@@ -193,6 +207,9 @@ Atualize-a a cada PR que mudar a árvore.
 | `serialByKey` | `serialByKey.test.ts` (a segunda tarefa da mesma chave só começa depois da primeira, mesmo lenta; três tarefas na ordem de chegada; o valor devolvido sem mudar; uma tarefa que falha não trava a seguinte e entrega a falha só a quem a chamou; a fila volta a rodar logo quando esvazia; chaves diferentes e instâncias diferentes não esperam umas pelas outras; as promessas são controladas à mão, e sem a fila cinco testes caem) |
 | `serializedBySceneId` | `serializedBySceneId.test.ts` (passa o pedido e devolve o desfecho sem mudar, uma escrita por vez para a mesma cena, cenas diferentes em paralelo, e casos de uso diferentes na mesma fila) |
 | `SerialRunner` | `serialByKey.test.ts` | é o tipo da função, sem valor em execução |
+| `latestOnly` | `latestOnly.test.ts` (o último pedido da chave vence, qualquer que seja a ordem em que as respostas voltam; o sinal do anterior é abortado e o do novo não; um pedido que já terminou não é superado; uma cadeia de três deixa só o último; chaves e instâncias diferentes não se superam; os argumentos chegam depois do sinal; as promessas são controladas à mão, e sem o aborto seis testes caem) |
+| `outcomeUnlessAborted` | `outcomeUnlessAborted.test.ts` (o valor completo quando o sinal está intacto, e `superseded` sem o valor quando foi abortado) |
+| `Outcome`, `LoadLatestScenes` | `latestOnly.test.ts`, `buildUseCases.test.ts` | são tipos, sem valor em execução |
 | `createUpdateScene` | `createUpdateScene.test.ts` (grava a cena com os campos novos e o carimbo da atualização, entrega à porta o que a edição muda, deixa o carimbo de criação, a etapa e a posição, devolve a cena como o servidor a confirmou, e não altera a recebida; a edição vazia não grava, não carimba, não registra e não gasta um `ActionId`; devolve cada falha do servidor como veio; cria um `ActionId` por edição; e registra um evento só, no nível certo, sem os valores) |
 | `sceneUpdated`, `sceneUpdateRejected` | os dois `*.test.ts` de mesmo nome (o evento com o gesto, a cena e os nomes dos campos em ordem alfabética, o nível de cada falha, e nunca os valores, a mensagem do erro nem o corpo) |
 | `scenesLoadFailed` | `scenesLoadFailed.test.ts` (o nível de cada falha, o código e a categoria, e sem a mensagem do erro) |
@@ -223,6 +240,7 @@ Os fakes das portas (`scenePlacementSaverFake`, `sceneSaverFake`, `sceneFetcherF
 | #12 | Acrescenta o caso de uso `updateScene`: edita título, descrição, episódio e local pela porta `SceneSaver`, carimba o `updatedAt` e registra um evento por edição (`scene.updated` e `scene.update_rejected`). Ainda não está em `UseCases`. |
 | #13 | O `updateScene` entra em `UseCases`, e a composição o monta com o `httpSceneSaver`. |
 | #14 | Acrescenta `async`: `serialByKey` (a fila por chave), `serializedBySceneId` e `SerialRunner`, para as escritas de uma cena rodarem uma por vez. |
+| #15 | Acrescenta `latestOnly`, `Outcome` e `outcomeUnlessAborted`, e o tipo `LoadLatestScenes`: `UseCases.loadScenes` passa a devolver um `Outcome`, porque o último pedido de cada coluna vence. |
 
 ## Histórico de mudanças internas
 

@@ -12,6 +12,7 @@ import { scenePlacementSaverFake } from '@tests/fakes/scenePlacementSaverFake';
 import { sceneSaverFake } from '@tests/fakes/sceneSaverFake';
 import { deferred } from '@tests/support/async/deferred';
 import { flushMicrotasks } from '@tests/support/async/flushMicrotasks';
+import { inOrder } from '@tests/support/async/inOrder';
 import { aColumnOf } from '@tests/support/factories/aColumnOf';
 import { aScene } from '@tests/support/factories/aScene';
 import { aSceneChanges } from '@tests/support/factories/aSceneChanges';
@@ -104,9 +105,50 @@ describe('composition · buildUseCases', () => {
     const { fetcher, log, useCases } = setup();
     const result = await useCases.loadScenes(aScenePageQuery({ step: 4 }));
     expect({
-      loaded: 'value' in outcomeOf(result),
+      loaded: result.kind === 'completed' && 'value' in outcomeOf(result.value),
       queries: fetcher.queries.map(({ step }) => step),
       events: log.events.map(({ event }) => event),
     }).toEqual({ loaded: true, queries: [4], events: ['scenes.loaded'] });
+  });
+
+  it('faz o último pedido da coluna vencer, e não a resposta que chega por último', async () => {
+    const old = deferred<void>();
+    const fresh = deferred<void>();
+    const next = inOrder(old, fresh);
+    const inner = sceneFetcherFake();
+    const { loadScenes } = buildUseCases({
+      fetcher: {
+        fetchPage: (query, actionId) => next().then(() => inner.fetchPage(query, actionId)),
+      },
+      ids: idSourceFake(),
+      instants: instantSourceFake(anInstant('2026-12-01T10:00:00.000Z')),
+      log: logRecorderFake(),
+      placementSaver: scenePlacementSaverFake(),
+      sceneSaver: sceneSaverFake(),
+    });
+    const first = loadScenes(aScenePageQuery({ step: 2 }));
+    const second = loadScenes(aScenePageQuery({ step: 2 }));
+    fresh.resolve();
+    old.resolve();
+    expect([(await first).kind, (await second).kind]).toEqual(['superseded', 'completed']);
+  });
+
+  it('não faz uma coluna superar a leitura de outra', async () => {
+    const gate = deferred<void>();
+    const { loadScenes } = buildUseCases({
+      fetcher: {
+        fetchPage: (query, actionId) =>
+          gate.promise.then(() => sceneFetcherFake().fetchPage(query, actionId)),
+      },
+      ids: idSourceFake(),
+      instants: instantSourceFake(anInstant('2026-12-01T10:00:00.000Z')),
+      log: logRecorderFake(),
+      placementSaver: scenePlacementSaverFake(),
+      sceneSaver: sceneSaverFake(),
+    });
+    const first = loadScenes(aScenePageQuery({ step: 2 }));
+    const second = loadScenes(aScenePageQuery({ step: 3 }));
+    gate.resolve();
+    expect([(await first).kind, (await second).kind]).toEqual(['completed', 'completed']);
   });
 });
