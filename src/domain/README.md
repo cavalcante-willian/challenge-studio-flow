@@ -186,8 +186,18 @@ e o cálculo de **onde uma cena solta fica**. Nenhum código de negócio usa `Da
   coluna confirmada de uma etapa, e os pendentes seguem por cima. `isPendingScene` diz se a cena tem
   um movimento ainda não confirmado, para a tela marcá-la. Só mover e reordenar são mostrados antes
   da confirmação: criar e editar esperam por ela.
+- **`production`** — a produção que a pessoa escolhe para abrir o quadro. `Production` tem o `id`
+  (`ProductionId`, que não se confunde com o id de uma cena), o `name` e a `description`: só se lê do
+  servidor, e por isso o nome e a descrição são o texto que ele devolve, sem regra de entrada
+  própria, e a descrição, quando falta, é o texto vazio. `parseProductionId` é o único ponto de
+  criação de `ProductionId` e recusa o texto vazio (`InvalidProductionId`, `SFL-VAL-PRD-001`). A regra
+  `isNonBlankText`, que o id de cena também usa, mora em `text/rule`, com as outras regras de texto
+  que mais de um campo compartilha.
 - **`ports`** — os contratos que o domínio exige do mundo de fora; a infraestrutura os implementa, e a
   dependência aponta sempre para o domínio. Cada operação é um papel em seu arquivo.
+  `ProductionFetcher` busca **todas** as produções: recebe o `ActionId` e o `AbortSignal` de quem
+  pediu, e devolve a lista como o servidor a entregou, na ordem dele, ou uma `ProductionGatewayError`,
+  que é só de integração, porque uma listagem não tem recurso que possa sumir.
   `ScenePlacementSaver` grava o lugar de uma cena (a etapa e a posição) e o carimbo da atualização, e
   mais nada: o carimbo de criação nunca é reenviado. Mover para outra etapa e reordenar na coluna são
   a mesma escrita. Recebe o `ActionId` do gesto, e o adaptador devolve a cena
@@ -320,6 +330,8 @@ src/domain
 │       ├── InvalidPageSize.ts                # SFL-VAL-PAG-002: tamanho fora de 1 até o teto
 │       ├── invalidPositionError.ts           # fábrica de InvalidPosition
 │       ├── InvalidPosition.ts                # SFL-VAL-POS-001: não é uma posição
+│       ├── invalidProductionIdError.ts       # fábrica de InvalidProductionId
+│       ├── InvalidProductionId.ts            # SFL-VAL-PRD-001: não é um id de produção
 │       ├── invalidRecordLocationError.ts     # fábrica de InvalidRecordLocation
 │       ├── InvalidRecordLocation.ts          # SFL-VAL-LOC-001: o local não serve
 │       ├── invalidSceneIdError.ts            # fábrica de InvalidSceneId
@@ -360,12 +372,19 @@ src/domain
 │   └── TotalCount.ts                         # quantos itens a lista inteira tem, com marca
 ├── ports                                     # contratos que o domínio exige do mundo de fora
 │   ├── IdSource.ts                           # gerar identificadores
+│   ├── ProductionFetcher.ts                  # buscar as produções, com o sinal de cancelamento
+│   ├── ProductionGatewayError.ts             # as falhas de integração de uma leitura de produções
 │   ├── SceneCreator.ts                       # gravar uma cena nova
 │   ├── SceneFetcher.ts                       # buscar uma página de cenas de uma coluna
 │   ├── SceneGatewayError.ts                  # SceneNotFound | erro de integração
 │   ├── ScenePlacementSaver.ts                # gravar a etapa, a posição e o carimbo de uma cena
 │   └── SceneSaver.ts                         # gravar a edição dos campos de uma cena
 ├── README.md                                 # este arquivo
+├── production                                # a produção que a pessoa escolhe para abrir o quadro
+│   ├── id                                    # a identidade da produção
+│   │   ├── parseProductionId.ts              # o único ponto de criação de ProductionId
+│   │   └── ProductionId.ts                   # tipo de marca do id
+│   └── Production.ts                         # id, nome e descrição: só se lê do servidor
 ├── result                                    # o resultado de quem pode falhar
 │   ├── chainResultAsync.ts                   # encadear um passo assíncrono que pode falhar
 │   ├── chainResult.ts                        # encadear um passo que também pode falhar
@@ -408,8 +427,6 @@ src/domain
 │   │       └── isPositiveIntegerText.ts      # inteiro positivo em decimal, de até nove algarismos
 │   ├── id                                    # a identidade da cena
 │   │   ├── parseSceneId.ts                   # o único ponto de criação de SceneId
-│   │   ├── rule                              # regras do id
-│   │   │   └── isNonBlankText.ts             # o texto tem ao menos um caractere que não é espaço
 │   │   └── SceneId.ts                        # tipo de marca do id
 │   ├── location                              # o local de gravação da cena
 │   │   ├── parseRecordLocation.ts            # o único ponto de criação de RecordLocation
@@ -466,7 +483,8 @@ src/domain
 │   └── rule                                  # regras que os campos de texto compartilham
 │       ├── hasNoControlCharacters.ts         # sem nenhum caractere de controle
 │       ├── hasNoControlExceptNewline.ts      # sem controle, exceto a quebra de linha
-│       └── isAtMostLength.ts                 # cabe em N caracteres, contados por caractere
+│       ├── isAtMostLength.ts                 # cabe em N caracteres, contados por caractere
+│       └── isNonBlankText.ts                 # o texto tem ao menos um caractere que não é espaço
 ├── time                                      # tempo
 │   ├── calendarDate                          # as regras do dia do calendário, sem Date
 │   │   ├── DateParts.ts                      # ano, mês e dia como números
@@ -558,6 +576,7 @@ Atualize-a a cada PR que mudar a árvore.
 | `success`, `failure` e a operação-base `resolve` | `success.test.ts`, `failure.test.ts` |
 | `newActionId`, `ActionId` | `newActionId.test.ts` (usa o identificador da porta, pede um novo a cada gesto, e o tipo recusa um texto solto) |
 | `logFieldOf`, `logAt`, `logLevelOf` | os três `*.test.ts` de mesmo nome (o nome e o valor separados, o nível dado e os campos na ordem, e uma entrada por categoria de erro, sem nenhuma a mais) |
+| `parseProductionId` | `parseProductionId.test.ts` (o texto lido como o próprio id, e o vazio e o só de espaços recusados com `InvalidProductionId`) |
 | `parseSceneId`, `isNonBlankText`, `parseStepId`, `stepById` | os quatro `*.test.ts` de mesmo nome (o texto vazio e só de espaços recusados, as cinco etapas aceitas, e a etapa 0, a 6, a fracionária e `NaN` recusadas) |
 | `logLevelRank`, `isAtLeastLevel` | os dois `*.test.ts` de mesmo nome (os níveis em ordem crescente de gravidade, uma entrada por nível, e todas as combinações de nível e mínimo) |
 | `parseInstant`, `isInstant` e as cinco regras de `time/instant/rule` | os sete `*.test.ts` de mesmo nome (o texto sem milissegundos, sem o `Z` ou com fuso recusado, `2025-02-30` e `2024-02-29`, e a hora 24, o minuto 60 e o segundo 60 recusados) |
@@ -577,7 +596,7 @@ Atualize-a a cada PR que mudar a árvore.
 | `bothValid`, `mergeFieldErrors`, `readOptionalField`, `validationFailedError` | os quatro `*.test.ts` de mesmo nome (duas validações que valem trazem os dois valores; uma que falha ou as duas trazem os erros de todas as que falharam, na ordem, e juntar o resultado com outro soma os erros; as mensagens do mesmo campo ficam na ordem em que chegam; um campo ausente não é lido, e o vazio que veio é lido; o erro de formulário junta os `fieldErrors` e não repete nenhum valor) |
 | `readNewScene`, `readSceneChanges` | os dois `*.test.ts` de mesmo nome (os campos lidos como valores do domínio; o título e o episódio obrigatórios na criação; só os campos que vieram na edição, e um campo recusado não esconde os outros; todos os erros de uma vez, na ordem dos campos, e nenhum valor digitado na mensagem; sem juntar os erros, seis testes caem) |
 | `NewSceneInput`, `SceneChangesInput`, `FieldErrors`, `NoField`, `ValidationFailed` | os testes de quem os usa | são tipos, sem valor em execução |
-| As dezoito fábricas de erro | `invalidPageNumberError.test.ts`, `invalidPageSizeError.test.ts`, `invalidTotalCountError.test.ts`, `invalidEnvironmentError.test.ts`, `invalidSceneTitleError.test.ts`, `invalidDescriptionError.test.ts`, `invalidEpisodeNumberError.test.ts`, `invalidRecordLocationError.test.ts`, `invalidTransitionError.test.ts`, `noRoomForPositionError.test.ts`, `invalidPositionError.test.ts`, `invalidInstantError.test.ts`, `invalidSceneIdError.test.ts`, `invalidStepIdError.test.ts`, `sceneNotFoundError.test.ts`, `networkFailureError.test.ts`, `unexpectedStatusError.test.ts`, `malformedResponseError.test.ts` (categoria, `kind`, código e mensagem; as de título, descrição, episódio e local presas ao campo; a de `sceneNotFound` e a de `unexpectedStatus` não repetem o id nem o status na mensagem) |
+| As fábricas de erro | `invalidProductionIdError.test.ts`, `invalidPageNumberError.test.ts`, `invalidPageSizeError.test.ts`, `invalidTotalCountError.test.ts`, `invalidEnvironmentError.test.ts`, `invalidSceneTitleError.test.ts`, `invalidDescriptionError.test.ts`, `invalidEpisodeNumberError.test.ts`, `invalidRecordLocationError.test.ts`, `invalidTransitionError.test.ts`, `noRoomForPositionError.test.ts`, `invalidPositionError.test.ts`, `invalidInstantError.test.ts`, `invalidSceneIdError.test.ts`, `invalidStepIdError.test.ts`, `sceneNotFoundError.test.ts`, `networkFailureError.test.ts`, `unexpectedStatusError.test.ts`, `malformedResponseError.test.ts` (categoria, `kind`, código e mensagem; as de título, descrição, episódio e local presas ao campo; a de `sceneNotFound` e a de `unexpectedStatus` não repetem o id nem o status na mensagem) |
 | `isValidPosition`, `parsePosition`, `Position` | os três `*.test.ts` de mesmo nome (bordas dos inteiros seguros, fracionário, negativo, `NaN` e infinito) |
 | `POSITION_STEP`, `hasRoomBetween`, `gapAtSlot`, `positionBetween` | os quatro `*.test.ts` de mesmo nome (todos os encaixes de uma coluna, o ponto médio arredondado para baixo, `NoRoomForPosition` e `InvalidPosition`) |
 | `partsOf`, `monthLength`, `longMonths` | os três `*.test.ts` de mesmo nome (separar o texto em ano, mês e dia, ano bissexto, meses de 30 e 31 dias) |
@@ -631,6 +650,7 @@ Peças sem teste próprio, só de tipos, que o compilador confere e que cada pe�
 | #18 | Acrescenta a criação de uma cena: `scene/draft` (`NewScene` e `sceneFromDraft`), `FIRST_STEP`, `endOfColumn` e a porta `SceneCreator`, que grava a cena nova. |
 | #20 | Acrescenta a leitura dos formulários: `ValidationFailed` (`SFL-VAL-FRM-001`), o pacote `validation` (`bothValid`, `mergeFieldErrors`, `readOptionalField`) e `readNewScene` e `readSceneChanges`, que leem o texto digitado e devolvem todos os erros de campo de uma vez. |
 | #21 | Acrescenta o estado do quadro: `Board` (uma coluna por etapa) e as operações sobre ele, e `board/state` (`BoardState` com o confirmado e os movimentos pendentes, `displayedBoard`, e `moveStarted`, `moveConfirmed`, `moveFailed` e `columnLoaded`). O estado é do domínio, e não de React, porque as transições são regras. |
+| #22 | Acrescenta as produções: `Production`, `ProductionId` com `parseProductionId` (e `InvalidProductionId`, `SFL-VAL-PRD-001`), e a porta `ProductionFetcher`, com `ProductionGatewayError`. A regra `isNonBlankText` sai de `scene/id/rule` para `text/rule`, porque o id de cena e o de produção a compartilham. |
 
 ## Histórico de mudanças internas
 

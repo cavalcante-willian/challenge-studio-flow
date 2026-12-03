@@ -63,6 +63,16 @@ domínio inteiro. É também o único lugar onde se captura exceção com `try/c
   `optionalTextFrom` lê o campo opcional: ausente e `null` significam o mesmo, "sem valor", e viram o
   texto vazio. Ficam fora de `http/` porque ler JSON
   não é falar com a rede.
+- **`production/`** — o adaptador de produções e a fronteira entre o JSON e o domínio.
+  `httpProductionFetcher` implementa `ProductionFetcher` com um `GET` em `/productions`, levando ao
+  cliente o sinal de cancelamento de quem pediu. Uma listagem não tem recurso que possa sumir, e por
+  isso um 404 é um status inesperado, e a falha do cliente, que o tipo admite como integração ou
+  recurso que sumiu, é estreitada para integração por `integrationFailureOf` (em `http/contract`). A
+  resposta vira a lista de `Production` em `productionsFromJson`, que lê cada item com
+  `productionFromJson`: o `id` (`productionIdFrom`) e o `name` (`productionNameFrom`, com algum
+  caractere que não é espaço) são obrigatórios, a `description` é opcional e ausente vale o texto
+  vazio, e um campo desconhecido é ignorado. Uma lista com um item inválido não é entregue pela
+  metade, e é `MalformedResponse`.
 - **`scene/`** — o adaptador de cenas e a fronteira entre o JSON e o domínio.
   `httpSceneCreator` implementa `SceneCreator` com um `POST` em `/scenes`, que o cliente HTTP passa a
   aceitar (`HttpRequest.method` ganha `POST`; um `201` é sucesso, como todo `2xx`). O corpo é
@@ -233,6 +243,12 @@ src/infrastructure
 │   └── sink                                  # os destinos
 │       ├── consoleLogSink.ts                 # escreve no console, do nível mínimo para cima
 │       └── consoleWriters.ts                 # o método do console de cada nível
+├── production                                # o adaptador de produções
+│   ├── httpProductionFetcher.ts              # GET das produções em /productions
+│   ├── productionFromJson.ts                 # a borda de entrada: unknown → Production
+│   ├── productionIdFrom.ts                   # o campo id como ProductionId
+│   ├── productionNameFrom.ts                 # o campo name: texto com algum caractere que não é espaço
+│   └── productionsFromJson.ts                # a borda de entrada de uma lista de produções
 ├── README.md                                 # este arquivo
 ├── scene                                     # o adaptador de cenas
 │   ├── descriptionFrom.ts                    # o campo description como SceneDescription
@@ -343,6 +359,9 @@ Atualize-a a cada PR que mudar a árvore.
 | `sceneFromJson` | `sceneFromJson.test.ts` (a cena válida com o episódio já como número, os campos desconhecidos ignorados, entre eles o `recordDate` do código inicial, a descrição e o local ausentes ou nulos lidos como vazios, os carimbos lidos ou ausentes, as pontas do título tiradas, os corpos inválidos, e que o corpo recebido não vai ao erro) |
 | `sceneEditToJson` | `sceneEditToJson.test.ts` (só os campos da edição e o `updatedAt`, o episódio como texto, o texto vazio como valor, e nunca o id, a etapa, a posição nem o carimbo de criação) |
 | `sceneCreateToJson` | `sceneCreateToJson.test.ts` (a cena inteira, com o episódio como texto e os carimbos como texto ISO, o texto vazio como valor, nunca o `columnId` nem a `version`, e sempre na mesma ordem) |
+| `productionIdFrom`, `productionNameFrom`, `productionFromJson`, `productionsFromJson` | os quatro `*.test.ts` de mesmo nome (o id e o nome lidos, a descrição ausente ou `null` como texto vazio, um campo desconhecido ignorado, e cada campo obrigatório ausente, vazio ou de outro tipo como `MalformedResponse`; a lista na ordem do servidor, a vazia como lista, e uma lista com um item inválido recusada inteira) |
+| `httpProductionFetcher` | `httpProductionFetcher.test.ts` (o `GET` em `/productions` sem consulta nem corpo e com o gesto, o mesmo sinal levado ao cliente, as produções lidas na ordem do corpo, o 404 como `UnexpectedStatus`, a falha de recurso que sumiu estreitada para 404 inesperado, `MalformedResponse` e a falha do cliente repassada) |
+| `integrationFailureOf` | `integrationFailureOf.test.ts` (a falha de integração passa como veio, e a de recurso que sumiu vira um 404 inesperado) |
 | `httpSceneCreator` | `httpSceneCreator.test.ts` (o `POST` em `/scenes` com a cena inteira e o gesto, o episódio como texto no corpo, a cena como o servidor a confirmou, o 404 como `UnexpectedStatus`, `MalformedResponse` e a falha do cliente repassada; com o verbo trocado, dois testes caem) |
 | `httpSceneSaver` | `httpSceneSaver.test.ts` (o `PATCH` só com os campos da edição, o id codificado na rota, a cena como o servidor a confirmou, o 404 como `SceneNotFound`, `MalformedResponse` e a falha do cliente repassada) |
 | `httpScenePlacementSaver` | `httpScenePlacementSaver.test.ts` (o `PATCH`, o id codificado na rota, a cena como o servidor a confirmou, o 404 como `SceneNotFound` com o id da cena e a resposta inválida como `MalformedResponse`) |
@@ -380,6 +399,7 @@ Peças sem teste próprio, só de tipos, que o compilador confere e que cada pe�
 | #16 | `HttpRequest` ganha o `signal` opcional, combinado com o prazo por `requestSignal`; um `AbortError` é falha de transporte `cancelled`, registrada como `http.request_superseded` (`debug`) pela tabela `loggerByFailureKind`; o `console` ganha o método `debug`; `httpSceneFetcher` leva o sinal ao cliente. |
 | #17 | `secretPatterns` passa a se chamar `knownSecretPatterns`: o tipo é `SecretPattern`, a lista das formas conhecidas é `knownSecretPatterns`, e os dois nomes deixam de diferir só pelo plural e pela primeira letra. |
 | #19 | Acrescenta `httpSceneCreator`, que grava a cena nova com um `POST` em `/scenes`, com a cena inteira em texto (`SceneCreatePayload` e `sceneCreateToJson`); `HttpRequest.method` ganha `POST`. |
+| #22 | Acrescenta `httpProductionFetcher`, que busca as produções com um `GET` em `/productions`, e os leitores `productionFromJson`, `productionsFromJson`, `productionIdFrom` e `productionNameFrom`; `integrationFailureOf` estreita a falha do cliente para integração numa listagem. |
 
 ## Histórico de mudanças internas
 
