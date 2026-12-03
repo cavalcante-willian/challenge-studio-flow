@@ -10,9 +10,12 @@ import { logRecorderFake } from '@tests/fakes/logRecorderFake';
 import { sceneFetcherFake } from '@tests/fakes/sceneFetcherFake';
 import { scenePlacementSaverFake } from '@tests/fakes/scenePlacementSaverFake';
 import { sceneSaverFake } from '@tests/fakes/sceneSaverFake';
+import { deferred } from '@tests/support/async/deferred';
+import { flushMicrotasks } from '@tests/support/async/flushMicrotasks';
 import { aColumnOf } from '@tests/support/factories/aColumnOf';
 import { aScene } from '@tests/support/factories/aScene';
 import { aSceneChanges } from '@tests/support/factories/aSceneChanges';
+import { aSceneId } from '@tests/support/factories/aSceneId';
 import { aScenePageQuery } from '@tests/support/factories/aScenePageQuery';
 import { anInstant } from '@tests/support/factories/anInstant';
 import { outcomeOf } from '@tests/support/outcomeOf';
@@ -60,6 +63,41 @@ describe('composition · buildUseCases', () => {
       placements: placementSaver.saved.length,
       events: log.events.map(({ event }) => event),
     }).toEqual({ updated: true, edits: 1, placements: 0, events: ['scene.updated'] });
+  });
+
+  it('faz a edição esperar o movimento da mesma cena, e não o de outra', async () => {
+    const gate = deferred<void>();
+    const inner = scenePlacementSaverFake();
+    const sceneSaver = sceneSaverFake();
+    const { moveScene, updateScene } = buildUseCases({
+      fetcher: sceneFetcherFake(),
+      ids: idSourceFake(),
+      instants: instantSourceFake(anInstant('2026-12-01T10:00:00.000Z')),
+      log: logRecorderFake(),
+      placementSaver: {
+        savePlacement: (scene, actionId) =>
+          gate.promise.then(() => inner.savePlacement(scene, actionId)),
+      },
+      sceneSaver,
+    });
+    const moving = moveScene({
+      scene: aScene({ id: aSceneId('7'), step: 2 }),
+      target: columnDropTarget(aColumnOf(3, [])),
+    });
+    const editingSame = updateScene({
+      scene: aScene({ id: aSceneId('7') }),
+      changes: aSceneChanges(),
+    });
+    const editingOther = updateScene({
+      scene: aScene({ id: aSceneId('8') }),
+      changes: aSceneChanges(),
+    });
+    await editingOther;
+    await flushMicrotasks();
+    expect(sceneSaver.saved.map(({ edited }) => edited.id)).toEqual(['8']);
+    gate.resolve();
+    await Promise.all([moving, editingSame]);
+    expect(sceneSaver.saved.map(({ edited }) => edited.id)).toEqual(['8', '7']);
   });
 
   it('monta o `loadScenes` com as portas dos adaptadores', async () => {
