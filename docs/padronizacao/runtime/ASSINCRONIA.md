@@ -180,15 +180,18 @@ resultado superado, página ou falha, nunca vira `scenes.loaded` nem `scenes.loa
 - **O sinal de cancelamento chega até o `fetch`** (`AbortSignal` combinado com o
   prazo — [`API.md`](../qualidade/API.md#4-pipeline-da-requisição)), para que o
   navegador **pare de esperar** a resposta velha.
-- **O efeito que busca dados cancela ao desmontar**:
+- **O efeito que busca dados só dispara os pedidos**: o sinal de cancelamento nasce em
+  `latestOnly`, dentro do caso de uso, e o hook não segura um `AbortController`. O pedido novo de
+  uma coluna aborta o anterior dela, e é assim que o ensaio do `StrictMode` se resolve.
+  **Ainda não há cancelamento ao desmontar**: `UseCases.loadScenes` não expõe um jeito de abortar o
+  pedido em andamento, e o resultado que chega depois do desmonte atualiza um estado que ninguém
+  mais lê, o que o React 19 aceita sem aviso. Fica como melhoria, e não como o padrão abaixo:
 
   ```tsx
-  // presentation/board/useBoard.ts — efeito de carga: abre e desfaz
+  // presentation/board/useBoard.ts — o efeito de carga, como é hoje
   useEffect(() => {
-    const controller = new AbortController();
-    void load(controller.signal);
-    return () => controller.abort();
-  }, [load]);
+    for (const step of allStepIds) reload(step);
+  }, [reload]);
   ```
 
 - **Em desenvolvimento, o `StrictMode` executa cada efeito duas vezes** (monta,

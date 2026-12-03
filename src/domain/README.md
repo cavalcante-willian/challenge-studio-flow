@@ -183,7 +183,9 @@ e o cálculo de **onde uma cena solta fica**. Nenhum código de negócio usa `Da
   fim dos pendentes; `moveConfirmed` o tira e põe no confirmado a cena **como o servidor a devolveu**;
   `moveFailed` tira o movimento e os que a **mesma** cena fez depois, e nunca os de outras cenas, em
   vez de restaurar um retrato do quadro, que desfaria também o que não falhou; `columnLoaded` troca a
-  coluna confirmada de uma etapa, e os pendentes seguem por cima. `isPendingScene` diz se a cena tem
+  coluna confirmada de uma etapa, e os pendentes seguem por cima; `scenesLoaded` junta ao confirmado
+  as cenas de uma página que chegou (o "carregar mais"), com `addScenes`, que põe cada cena na coluna
+  da sua etapa e troca a que o quadro já tinha, para nenhuma aparecer duas vezes. `isPendingScene` diz se a cena tem
   um movimento ainda não confirmado, para a tela marcá-la. Só mover e reordenar são mostrados antes
   da confirmação: criar e editar esperam por ela.
 - **`production`** — a produção que a pessoa escolhe para abrir o quadro. `Production` tem o `id`
@@ -221,10 +223,17 @@ e o cálculo de **onde uma cena solta fica**. Nenhum código de negócio usa `Da
   `parseTotalCount`). Um tamanho acima do teto é erro de quem pede (`InvalidPageSize`), recusado antes
   de ser enviado, e não um corte em silêncio. `DEFAULT_PAGE_SIZE` (20) é o tamanho de quem não escolheu
   um: o cliente sempre envia o limite, para nunca depender do padrão do servidor, que é outro.
+  `hasMorePages` diz se as páginas já carregadas, de `DEFAULT_PAGE_SIZE` itens cada uma, ainda não
+  cobrem o total que o servidor contou: é o que decide se a coluna oferece "carregar mais".
 - **`number/rule`** — `isNonNegativeSafeInteger`, a regra que `parseTotalCount` usa.
 - **`scene/page`** — `ScenePageQuery` (a coluna, a página e o tamanho) e `ScenePage` (as cenas da página,
   na ordem da coluna, e o total da coluna). O total vem do servidor, e por isso o contador da coluna
-  não precisa carregar os itens.
+  não precisa carregar os itens. `pageQueryOf` monta a consulta de uma página de uma coluna, com o
+  tamanho de página do projeto, e devolve `InvalidPageNumber` para uma página que não existe.
+- **`match`** — o despacho por tabela sobre uma união discriminada. `Handlers` exige uma entrada por
+  `kind`, e `matchKind` chama a do `kind` do valor: esquecer uma variante não compila, e uma variante
+  nova quebra todo lugar que consome a união. É a única função do projeto com asserção de tipo para
+  despachar, porque o TypeScript não correlaciona `value.kind` com a entrada da tabela.
 - **`action`** — o gesto da pessoa. `ActionId` é o identificador de um gesto (mover uma cena, salvar um
   formulário), gerado no começo do caso de uso por `newActionId`, a partir de `IdSource`, e passado
   adiante como parâmetro: no navegador não há contexto que o carregue sozinho. Aparece em todos os
@@ -259,6 +268,7 @@ src/domain
 │   ├── ActionId.ts                           # o identificador de um gesto, com marca
 │   └── newActionId.ts                        # a única forma de criar um, pela porta IdSource
 ├── board                                     # o quadro
+│   ├── addScenes.ts                          # as cenas de uma página, cada uma na coluna da sua etapa
 │   ├── Board.ts                              # uma coluna por etapa: Record<StepId, Column>
 │   ├── Column.ts                             # a etapa e as suas cenas, na ordem da coluna
 │   ├── emptyBoard.ts                         # o quadro antes de qualquer carga
@@ -279,7 +289,8 @@ src/domain
 │   │   ├── moveStarted.ts                    # a pessoa fez um movimento: entra nos pendentes
 │   │   ├── newOperationId.ts                 # a única forma de criar um OperationId
 │   │   ├── OperationId.ts                    # o identificador de uma operação pendente, com marca
-│   │   └── PendingMove.ts                    # um movimento ainda não confirmado
+│   │   ├── PendingMove.ts                    # um movimento ainda não confirmado
+│   │   └── scenesLoaded.ts                   # uma página chegou: as cenas se juntam ao confirmado
 │   └── placement                             # onde a cena solta fica
 │       ├── columnDropTarget.ts               # soltar sobre a coluna: vai para o fim dela
 │       ├── DropTarget.ts                     # interface: cada alvo calcula o lugar da cena
@@ -355,6 +366,9 @@ src/domain
 │   ├── logLevelRank.ts                       # a gravidade de cada nível, como número
 │   ├── LogLevel.ts                           # debug | info | warn | error
 │   └── LogRecorder.ts                        # a única operação que um adaptador implementa
+├── match                                     # o despacho por tabela sobre uniões
+│   ├── Handlers.ts                           # uma entrada obrigatória por kind da união
+│   └── matchKind.ts                          # chama a entrada do kind do valor
 ├── number                                    # número
 │   └── rule                                  # regras de número
 │       └── isNonNegativeSafeInteger.ts       # inteiro seguro e não negativo
@@ -367,6 +381,7 @@ src/domain
 │   ├── parsePageSize.ts                      # o único ponto de criação de PageSize
 │   ├── parseTotalCount.ts                    # o único ponto de criação de TotalCount
 │   ├── rule                                  # regras da paginação
+│   │   ├── hasMorePages.ts                   # as páginas carregadas não cobrem o total ainda
 │   │   ├── isPageNumber.ts                   # inteiro seguro a partir de 1
 │   │   └── isPageSize.ts                     # inteiro de 1 até MAX_PAGE_SIZE
 │   └── TotalCount.ts                         # quantos itens a lista inteira tem, com marca
@@ -438,6 +453,7 @@ src/domain
 │   │   ├── compareScenes.ts                  # posição, depois id como texto
 │   │   └── isBefore.ts                       # uma cena vem antes de outra
 │   ├── page                                  # a página de cenas de uma coluna
+│   │   ├── pageQueryOf.ts                    # a consulta de uma página, com o tamanho do projeto
 │   │   ├── ScenePageQuery.ts                 # a coluna, a página e o tamanho
 │   │   └── ScenePage.ts                      # as cenas da página e o total da coluna
 │   ├── placeScene.ts                         # a única forma de mudar etapa ou posição, e carimbar
@@ -609,6 +625,9 @@ Atualize-a a cada PR que mudar a árvore.
 | `othersInColumn`, `placeInSlot`, `isMovingDownWithin`, `slotNextTo` | os quatro `*.test.ts` de mesmo nome (cada encaixe, coluna vazia, subir, descer, vir de outra coluna) |
 | `emptyBoard`, `mapColumns`, `replaceColumn`, `findScene`, `removeScene`, `insertScene`, `moveSceneTo` | os sete `*.test.ts` de mesmo nome (cinco colunas, uma por etapa, e nenhuma a mais; cada operação só toca o que deve, mantém a ordem de posição e depois id, não altera o quadro recebido, e mover uma cena que não está carregada devolve o mesmo quadro) |
 | `displayedBoard`, `isPendingScene`, `moveStarted`, `moveConfirmed`, `moveFailed`, `columnLoaded`, `emptyBoardState`, `newOperationId` | os oito `*.test.ts` de mesmo nome (o confirmado com os pendentes por cima, e dois da mesma cena que se compõem; a falha de `m1` tira `m1` e `m3`, da mesma cena, e deixa `m2`, de outra, com `a` de volta à etapa 1 e `b` na 2; a confirmação põe a cena como o servidor a devolveu; sem tirar os seguintes da mesma cena, dois testes caem) |
+| `addScenes`, `scenesLoaded` | os dois `*.test.ts` de mesmo nome (cada cena na coluna da sua etapa e na ordem dela, a repetida trocada e nunca duplicada, a que mudou de etapa saindo da coluna antiga, o quadro recebido intacto e os pendentes por cima) |
+| `hasMorePages`, `pageQueryOf` | os dois `*.test.ts` de mesmo nome (o total exato coberto, um item além, duas páginas; a consulta com o tamanho do projeto e a página 0, a negativa, a fracionária e `NaN` recusadas) |
+| `matchKind`, `Handlers` | `matchKind.test.ts` (a entrada do `kind`, a variante com os campos dela, só uma entrada chamada, e a tabela sem uma variante que não compila) |
 | `Board`, `BoardState`, `PendingMove`, `OperationId` | os testes de quem os usa | são tipos, sem valor em execução |
 | `columnDropTarget`, `sceneDropTarget` | os dois `*.test.ts` de mesmo nome (a posição final de cada caso, e `NoRoomForPosition` com as vizinhas coladas) |
 | Estrutura da camada | os dez testes de `tests/architecture`: `dependencyRule`, `absoluteImports`, `noBarrels`, `oneExportPerFile`, `makeBrandUsage`, `noImportCycles`, `errorCodes`, `testsMirrorSource`, `noCaseCollisions` e `sideEffectsOnlyInInfrastructure` |
@@ -651,6 +670,8 @@ Peças sem teste próprio, só de tipos, que o compilador confere e que cada pe�
 | #20 | Acrescenta a leitura dos formulários: `ValidationFailed` (`SFL-VAL-FRM-001`), o pacote `validation` (`bothValid`, `mergeFieldErrors`, `readOptionalField`) e `readNewScene` e `readSceneChanges`, que leem o texto digitado e devolvem todos os erros de campo de uma vez. |
 | #21 | Acrescenta o estado do quadro: `Board` (uma coluna por etapa) e as operações sobre ele, e `board/state` (`BoardState` com o confirmado e os movimentos pendentes, `displayedBoard`, e `moveStarted`, `moveConfirmed`, `moveFailed` e `columnLoaded`). O estado é do domínio, e não de React, porque as transições são regras. |
 | #22 | Acrescenta as produções: `Production`, `ProductionId` com `parseProductionId` (e `InvalidProductionId`, `SFL-VAL-PRD-001`), e a porta `ProductionFetcher`, com `ProductionGatewayError`. A regra `isNonBlankText` sai de `scene/id/rule` para `text/rule`, porque o id de cena e o de produção a compartilham. |
+
+| #24 | Acrescenta o que o quadro só de leitura precisa: `match` (`Handlers` e `matchKind`, o despacho exaustivo por tabela), `hasMorePages`, `pageQueryOf`, `addScenes` e `scenesLoaded`, que juntam ao quadro uma página que chegou sem trocar a coluna. |
 
 ## Histórico de mudanças internas
 
