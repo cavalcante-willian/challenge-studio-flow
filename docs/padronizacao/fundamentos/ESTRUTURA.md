@@ -211,7 +211,7 @@ domain/                                    # TypeScript puro: sem React, sem DOM
 │   ├── episode/                           # EpisodeNumber, parseEpisodeNumber: texto da API → inteiro positivo
 │   ├── edit/                              # SceneChanges (só os campos editados), editScene, hasChanges, changedFieldNames, SceneChangesInput e readSceneChanges (o ponto único de leitura do formulário de edição)
 │   ├── stamp/                             # Stamp (Null Object), recordedStamp, unrecordedStamp, parseStamp: `createdAt` e `updatedAt`, do sistema
-│   ├── page/                              # ScenePageQuery (coluna, página, tamanho) e ScenePage (cenas e total da coluna)
+│   ├── page/                              # ScenePageQuery (coluna, página, tamanho) e ScenePage (cenas e total da coluna), pageQueryOf
 │   ├── location/                          # RecordLocation (uma linha, opcional: o vazio vale), parseRecordLocation
 │   ├── position/                          # Position (chave de ordem ≥ 0, com espaçamento), parsePosition
 │   ├── draft/
@@ -223,14 +223,14 @@ domain/                                    # TypeScript puro: sem React, sem DOM
 ├── board/
 │   ├── Board.ts                           # uma coluna por etapa: Record<StepId, Column>
 │   ├── emptyBoard.ts, mapColumns.ts       # o quadro vazio e o único lugar que monta um quadro de outro
-│   ├── replaceColumn.ts, findScene.ts, removeScene.ts, insertScene.ts, moveSceneTo.ts
+│   ├── replaceColumn.ts, findScene.ts, removeScene.ts, insertScene.ts, moveSceneTo.ts, addScenes.ts
 │   ├── groupScenesByStep.ts               # uma passada, não uma por coluna — qualidade/PERFORMANCE.md
 │   ├── scenesOfStep.ts
 │   ├── state/                             # confirmado + pendentes — runtime/ASSINCRONIA.md §5
 │   │   ├── BoardState.ts                  # `confirmed` (o que o servidor confirmou) + `pending` (o que ainda não foi)
 │   │   ├── PendingMove.ts, OperationId.ts, newOperationId.ts
 │   │   ├── emptyBoardState.ts, displayedBoard.ts, isPendingScene.ts
-│   │   └── moveStarted.ts, moveConfirmed.ts, moveFailed.ts, columnLoaded.ts   # uma função por ação
+│   │   └── moveStarted.ts, moveConfirmed.ts, moveFailed.ts, columnLoaded.ts, scenesLoaded.ts   # uma função por ação
 │   └── placement/                         # soltar uma cena: sobre a coluna ou sobre outra cena
 │       ├── DropTarget.ts                  # interface — cada alvo sabe calcular onde a cena fica
 │       ├── columnDropTarget.ts
@@ -239,7 +239,7 @@ domain/                                    # TypeScript puro: sem React, sem DOM
 │       ├── placeInSlot.ts                 # o lugar da cena num encaixe da coluna (o vão entre duas vizinhas)
 │       ├── endOfColumn.ts                 # a posição do fim da coluna, para a cena que nasce
 │       └── slotNextTo.ts                  # o encaixe de uma cena solta sobre outra
-├── page/                                  # a paginação: PageNumber, PageSize, TotalCount, MAX_PAGE_SIZE, DEFAULT_PAGE_SIZE e os `parse*`
+├── page/                                  # a paginação: PageNumber, PageSize, TotalCount, MAX_PAGE_SIZE, DEFAULT_PAGE_SIZE, os `parse*` e `hasMorePages`
 ├── number/
 │   └── rule/                              # isNonNegativeSafeInteger
 ├── text/
@@ -420,13 +420,22 @@ presentation/                              # React, estilos e eventos do navegad
 ├── board/                                 # o quadro (kanban)
 │   ├── Board.tsx
 │   ├── BoardProps.ts
+│   ├── BoardScreen.tsx                    # liga o hook ao quadro
 │   ├── BoardColumn.tsx                    # a coluna: sem estado próprio; "desabilitada" vem da regra do domínio
 │   ├── BoardColumnProps.ts
-│   ├── ScenesBoardContent.tsx             # a tabela por `kind` do carregamento — codigo/CONDICIONAIS.md §3
+│   ├── boardCopy.ts                       # os textos do quadro
+│   ├── ColumnView.ts                      # uma coluna como a tela a mostra
+│   ├── columnsOf.ts, totalsOf.ts          # o estado da tela → colunas; o total, zero ou um número
+│   ├── ColumnSkeleton.tsx, ColumnFailure.tsx, ColumnScenes.tsx, MoreFooter.tsx   # cada estado do carregamento tem a sua peça
+│   ├── loadColumnPage.ts                  # pede uma página e conta ao quadro o que aconteceu
 │   ├── useBoard.ts                        # junta carregar + estado + mover
-│   ├── state/                             # só o despacho: o estado e as transições são de `domain/board/state`
+│   ├── UseBoardResult.ts
+│   ├── state/                             # o estado da tela: o do quadro é de `domain/board/state`, o carregamento é daqui
 │   │   ├── BoardAction.ts                 # união por `kind`
-│   │   └── boardReducer.ts                # só despacha por tabela; cada ação é uma função do domínio
+│   │   ├── BoardViewState.ts, ColumnLoad.ts, MoreScenes.ts   # o quadro + o carregamento de cada coluna (idle | loading | failure | ready)
+│   │   ├── firstPage*.ts, nextPage*.ts    # uma função por ação, e as ações de cada página (`PageActions`)
+│   │   ├── boardTransitions.ts            # a tabela: uma função por ação
+│   │   └── boardReducer.ts                # só despacha por tabela; cada ação é uma função
 │   └── dnd/
 │       ├── DRAG_ACTIVATION_DELAY_MS.ts
 │       ├── DRAG_TOLERANCE_PX.ts

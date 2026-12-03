@@ -12,9 +12,10 @@ por um hook de tela, que pega os casos de uso do contexto, e o componente só ap
 
 ## Propósito
 
-Este PR traz a **base** da apresentação: os primitivos de interface, a moldura da página, o contexto
-dos casos de uso e o componente que mostra erro. Nenhuma tela existe ainda, e cada peça abaixo é usada
-pelas telas dos PRs seguintes.
+A **base** da apresentação são os primitivos de interface, a moldura da página, o contexto dos casos
+de uso e o componente que mostra erro. Sobre ela está o **quadro só de leitura**: carrega as cenas de
+cada etapa, mostra o carregando, o vazio e a falha de cada coluna, e pede mais páginas. Ainda não se
+arrasta, não se abre nem se cria uma cena, e nenhum ponto de entrada monta a tela: a raiz virá depois.
 
 - **`ui`** — os primitivos de interface, sem regra de negócio. `cn` junta classes e resolve o conflito
   do Tailwind: a última vence. `Button` e `Input` são o `<button>` e o `<input>` nativos com a
@@ -40,8 +41,31 @@ pelas telas dos PRs seguintes.
   acessível) e `Layout`, que põe a rota atual em `<main>`. `mainNavigation` lista os destinos, e
   `layoutCopy` guarda os textos.
 
-Os textos que a pessoa lê ficam numa tabela por tela (`layoutCopy`, `dialogCopy`), e nenhum texto
-visível é digitado no JSX.
+- **`board`** — o quadro, em três camadas que não se misturam. O **estado** (`board/state`) é do
+  reducer, o único escritor: `BoardViewState` guarda o estado do quadro, que é do domínio, e o
+  carregamento de cada coluna, que é só da tela. `ColumnLoad` é uma união (`idle`, `loading`,
+  `failure` e `ready`, esta com as páginas que chegaram, o total do servidor e o que vem depois,
+  `MoreScenes`), e nunca três booleanos. `BoardAction` tem seis ações, duas famílias de três (pediu,
+  chegou, falhou): a primeira página, que é a carga e a recarga, e a seguinte, que é o "carregar
+  mais". `boardReducer` só despacha, por tabela (`boardTransitions`), e cada transição é uma
+  função: a falha de uma coluna não mexe nas outras, a recarga troca as cenas da coluna, e a página
+  seguinte se junta a elas sem duplicar. O **carregamento** é `loadColumnPage`, que pede uma página
+  ao caso de uso e conta ao quadro que pediu, que chegou ou que falhou, com a mensagem do erro; o
+  pedido superado por outro da mesma coluna não conta nada, porque o mais novo fala por ela. `useBoard`
+  liga os dois: pede a primeira página das cinco etapas ao montar, todas juntas, e devolve as colunas
+  (`columnsOf`) e os pedidos `reload` e `loadMore`, de identidade estável. A **tela**: `BoardScreen`
+  liga o hook ao `Board`, que só renderiza uma região com nome e uma coluna por etapa. `BoardColumn`
+  não tem estado próprio: o título é o nome da etapa (`h2`), o total só aparece quando o servidor o
+  contou, e o conteúdo sai de uma tabela sobre o carregamento, com o esqueleto (`ColumnSkeleton`, no
+  tamanho dos cartões e com `role="status"`), a falha (`ColumnFailure`, a mensagem como alerta e
+  "Tentar de novo") ou as cenas (`ColumnScenes`). Uma coluna pronta e sem cenas diz que a etapa está
+  vazia. O rodapé (`MoreFooter`) também sai de uma tabela: nada, "Carregar mais", a espera da
+  página, ou a falha dela com "Tentar de novo", que não esconde as cenas que já chegaram.
+- **`scene/card`** — `SceneCard` mostra o título (`h3`, abaixo do `h2` da coluna), o episódio e, quando
+  há, o local; só mostra, e não é um controle.
+
+Os textos que a pessoa lê ficam numa tabela por tela (`layoutCopy`, `dialogCopy`, `boardCopy`,
+`sceneCardCopy`), e nenhum texto visível é digitado no JSX.
 
 ## Estrutura
 
@@ -53,6 +77,47 @@ aqui a cada PR que mudar a árvore:
 
 ```text
 src/presentation
+├── board
+│   ├── Board.tsx                             # a região do quadro, uma coluna por etapa
+│   ├── BoardColumn.tsx                       # a coluna, sem estado próprio
+│   ├── BoardColumnProps.ts                   # as props: a coluna e os pedidos a ela
+│   ├── boardCopy.ts                          # os textos do quadro
+│   ├── BoardProps.ts                         # as props: as colunas e os pedidos
+│   ├── BoardScreen.tsx                       # liga o hook ao quadro
+│   ├── ColumnFailure.tsx                     # a falha da coluna, com "Tentar de novo"
+│   ├── ColumnFailureProps.ts                 # as props: a mensagem e o pedido de tentar de novo
+│   ├── columnsOf.ts                          # o estado da tela → uma coluna por etapa
+│   ├── ColumnScenes.tsx                      # as cenas da coluna, o aviso de vazia e o rodapé
+│   ├── ColumnScenesProps.ts                  # as props: as cenas, o que vem depois e o pedido
+│   ├── ColumnSkeleton.tsx                    # a espera da primeira página
+│   ├── ColumnView.ts                         # uma coluna como a tela a mostra
+│   ├── loadColumnPage.ts                     # pede uma página e conta ao quadro o que aconteceu
+│   ├── MoreFooter.tsx                        # o rodapé do "carregar mais", por tabela
+│   ├── MoreFooterProps.ts                    # as props: o que a coluna oferece e o pedido
+│   ├── state                                 # o estado da tela do quadro: um escritor só
+│   │   ├── BoardAction.ts                    # as seis ações, por kind
+│   │   ├── boardReducer.ts                   # só despacha, por tabela
+│   │   ├── boardTransitions.ts               # a tabela: uma função por ação
+│   │   ├── BoardViewState.ts                 # o estado do quadro e o carregamento de cada coluna
+│   │   ├── ColumnLoad.ts                     # idle | loading | failure | ready
+│   │   ├── firstPageActions.ts               # as ações da primeira página
+│   │   ├── firstPageFailed.ts                # a primeira página falhou: a mensagem
+│   │   ├── firstPageLoaded.ts                # a primeira página chegou: troca as cenas
+│   │   ├── firstPageRequested.ts             # pediu a primeira página: a espera
+│   │   ├── initialBoardViewState.ts          # o estado antes de qualquer pedido
+│   │   ├── MoreScenes.ts                     # none | available | loading | failed
+│   │   ├── nextPageActions.ts                # as ações da página seguinte
+│   │   ├── nextPageFailed.ts                 # a página seguinte falhou: a mensagem e a página
+│   │   ├── nextPageLoaded.ts                 # a página seguinte chegou: junta as cenas
+│   │   ├── nextPageRequested.ts              # pediu a página seguinte: a espera
+│   │   ├── PageActions.ts                    # pediu, chegou e falhou de uma página
+│   │   ├── ReadyColumnLoad.ts                # a variante ready de ColumnLoad
+│   │   ├── readyLoad.ts                      # a coluna pronta, com o que vem depois
+│   │   ├── whenReady.ts                      # transforma o carregamento só da coluna pronta
+│   │   └── withLoad.ts                       # o estado com o carregamento de uma coluna trocado
+│   ├── totalsOf.ts                           # o total da coluna: zero ou um número
+│   ├── UseBoardResult.ts                     # o que o hook entrega: colunas e pedidos
+│   └── useBoard.ts                           # liga o carregamento ao estado
 ├── common
 │   ├── ErrorMessagesProps.ts                 # as props: os ids e as mensagens
 │   └── ErrorMessages.tsx                     # zero ou um alerta por mensagem
@@ -70,6 +135,11 @@ src/presentation
 │   ├── NavigationItem.ts                     # um destino: texto, rota e ícone
 │   ├── sidebarLinkClass.ts                   # as classes do link, atual ou não
 │   └── Sidebar.tsx                           # a navegação principal
+├── scene
+│   └── card
+│       ├── sceneCardCopy.ts                  # os textos do cartão
+│       ├── SceneCardProps.ts                 # as props: a cena
+│       └── SceneCard.tsx                     # o título, o episódio e o local
 └── ui
     ├── button
     │   ├── ButtonProps.ts                    # as props de <button>, mais variant e size
@@ -136,19 +206,27 @@ que toda peça com valor em execução tenha o teste no mesmo caminho, e a tabel
 | `UseCasesContext`, `UseCasesProvider`, `useUseCases`, `failWithoutUseCases` | os quatro `*.test.ts*` de mesmo nome (sem provedor o contexto é `undefined`, a árvore recebe o mesmo conjunto, o provedor de dentro vale mais, e sem provedor falha com a mensagem) |
 | `layoutCopy`, `mainNavigation`, `sidebarLinkClass` | os três `*.test.ts` de mesmo nome (nenhum texto vazio, o estúdio como único destino com ícone, e o destaque do link atual com o foco visível nos dois casos) |
 | `Header`, `Sidebar`, `Layout` | os três `*.test.tsx` de mesmo nome (o marco `banner` sem título, a navegação nomeada com `aria-current`, os três marcos, a rota em `<main>`, um só `h1`, e sem violação do `axe`) |
+| `boardReducer`, `boardTransitions`, `initialBoardViewState`, `withLoad`, `whenReady`, `readyLoad` | os seis `*.test.ts` de mesmo nome (pedir, receber e pedir mais levam a coluna do esqueleto às cenas das duas páginas; a falha e a recarga; o estado recebido intacto; só a coluna pronta é transformada; a página seguinte oferecida acompanha as que chegaram) |
+| `firstPageRequested`, `firstPageLoaded`, `firstPageFailed`, `nextPageRequested`, `nextPageLoaded`, `nextPageFailed` | os seis `*.test.ts` de mesmo nome (a espera, as cenas trocadas ou juntas sem duplicar, o total do servidor, a mensagem do erro, e as outras colunas e o quadro intactos) |
+| `firstPageActions`, `nextPageActions`, `loadColumnPage` | os três `*.test.ts` de mesmo nome (as três ações de cada família; pedir e depois chegar ou falhar, com a mensagem do erro; o pedido superado sem contar nada; a consulta com o tamanho do projeto; a página que não existe sem chamar o caso de uso) |
+| `columnsOf`, `totalsOf`, `useBoard` | os três `*.test.ts*` de mesmo nome (uma coluna por etapa na ordem do fluxo, o movimento pendente na coluna de destino, o total só da coluna pronta; as cinco primeiras páginas pedidas ao montar, a falha de uma que não atrapalha as outras, `reload`, `loadMore` e a identidade estável dos pedidos) |
+| `boardCopy`, `sceneCardCopy` | os dois `*.test.ts` de mesmo nome (nenhum texto vazio) |
+| `Board`, `BoardColumn`, `BoardScreen`, `ColumnSkeleton`, `ColumnFailure`, `ColumnScenes`, `MoreFooter` | os sete `*.test.tsx` de mesmo nome (a região com nome e uma coluna por etapa; o esqueleto, a falha, as cenas e o vazio de cada coluna; o rodapé de cada estado; e a tela de ponta a ponta com o caso de uso falso: cenas na coluna da etapa, a falha de uma coluna, "Tentar de novo", "Carregar mais"; e sem violação do `axe`) |
+| `SceneCard` | `SceneCard.test.tsx` (o título como `h3`, o episódio, o local só quando há, sem controle, e sem violação do `axe`) |
 | Estrutura da camada | os testes de `tests/architecture`, entre eles `dependencyRule` e `oneExportPerFile` |
 
 Peças sem teste próprio, só de tipos, que o compilador confere e que cada peça que as usa exercita:
 
 | Peça sem teste próprio | Coberta junto de | Por quê |
 |---|---|---|
-| `ButtonProps`, `InputProps`, `CardProps`, `DialogProps`, `ErrorMessagesProps`, `UseCasesProviderProps`, `NavigationItem` | os testes de quem as recebe | são formas de dados |
+| `ButtonProps`, `InputProps`, `CardProps`, `DialogProps`, `ErrorMessagesProps`, `UseCasesProviderProps`, `NavigationItem`, `BoardProps`, `BoardColumnProps`, `ColumnFailureProps`, `ColumnScenesProps`, `MoreFooterProps`, `SceneCardProps`, `ColumnView`, `UseBoardResult`, `BoardAction`, `BoardViewState`, `ColumnLoad`, `MoreScenes`, `ReadyColumnLoad`, `PageActions` | os testes de quem as recebe | são formas de dados |
 
 ## Evolução
 
 | PR | Mudança no contrato desta camada |
 |---|---|
 | #23 | Nasce a camada: `cn`, `Button`, `Input`, `Card` e `Dialog` em `ui`; `ErrorMessages` em `common`; `UseCasesContext`, `UseCasesProvider` e `useUseCases` em `context`; `Layout`, `Header` e `Sidebar` em `layout`. Nenhuma tela existe ainda. |
+| #24 | Acrescenta o quadro só de leitura: `useBoard`, o reducer em `board/state` (`BoardAction`, `ColumnLoad`, `MoreScenes`), `loadColumnPage`, `BoardScreen`, `Board`, `BoardColumn` sem estado próprio, o esqueleto, a falha, o vazio e o "carregar mais" de cada coluna, e o `SceneCard`. Ainda não se arrasta, abre nem cria uma cena. |
 
 ## Histórico de mudanças internas
 
