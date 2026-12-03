@@ -221,16 +221,22 @@ outras.
 
 ```ts
 // application/async/serialByKey.ts — uma escrita por vez para a mesma chave
-export const serialByKey = (): (<T>(key: string, task: () => Promise<T>) => Promise<T>) => {
-  const tails = new Map<string, Promise<unknown>>();         // estado confinado na fábrica
+export const serialByKey = (): SerialRunner => {
+  const tails = new Map<string, Promise<void>>();            // estado confinado na fábrica
   return (key, task) => {
-    const previous = tails.get(key) ?? Promise.resolve();
-    const next = previous.then(task, task);                   // roda depois da anterior, falhe ou não
-    tails.set(key, next.catch(() => undefined));
+    const previous = tails.get(key) ?? Promise.resolve();   // a cauda nunca rejeita
+    const next = previous.then(() => task());                // roda depois da anterior, falhe ou não
+    tails.set(key, next.then(() => undefined, () => undefined));
     return next;
   };
 };
 ```
+
+`SerialRunner` é o tipo da função. `serializedBySceneId(serial, useCase)` faz um caso de
+uso de escrita passar pela fila com o id da cena do pedido como chave, e a **composição**
+cria **uma** fila e a dá ao `moveScene` e ao `updateScene`: a regra "toda escrita de uma
+cena passa pela fila" vale por construção, sem que cada caso de uso ou tela precise
+lembrar dela. A tarefa só começa na vez dela, e é aí que o caso de uso lê o relógio.
 
 **Regras:**
 

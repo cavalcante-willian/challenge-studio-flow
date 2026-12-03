@@ -29,7 +29,9 @@ verificados por teste (`dependencyRule` e `sideEffectsOnlyInInfrastructure`).
 - **`buildUseCases`** — monta os casos de uso com os adaptadores: cada um recebe só as portas de que
   precisa: o `moveScene` recebe o `placementSaver`, e o `updateScene` recebe o `sceneSaver`. O resultado
   é um `UseCases` com o `loadScenes`, o `moveScene` e o `updateScene`, o tipo que a apresentação
-  conhecerá.
+  conhecerá. As escritas de uma cena passam pela **mesma** fila, uma instância criada aqui
+  (`serialByKey`, por `serializedBySceneId`, com o id da cena como chave): mover e editar a mesma
+  cena rodam uma por vez, e a leitura de uma coluna não espera ninguém.
 - **`bootstrap`** — a inicialização: lê o ambiente, constrói os adaptadores e monta os casos de uso. Se
   o ambiente não serve, devolve `InvalidEnvironment` sem construir nada.
 
@@ -106,7 +108,7 @@ toda peça com valor em execução tenha o teste no mesmo caminho, e a tabela ab
 | `sinksByEnvironment`, `buildLogSinks` | os dois `*.test.ts` de mesmo nome (um destino no desenvolvimento e em produção e nenhum nos testes, e o que cada um deixa passar no console) |
 | `HTTP_TIMEOUT_MS`, `browserFetcher` | os dois `*.test.ts` de mesmo nome (o prazo, e a chamada do `fetch` global com a URL e as opções) |
 | `buildAdapters` | `buildAdapters.test.ts` (a gravação do lugar e da edição, e a busca de uma página na base da API do ambiente, ids que não se repetem, o mesmo `sessionId` em toda linha e o carimbo do relógio do sistema) |
-| `buildUseCases` | `buildUseCases.test.ts` (o `moveScene` montado grava e registra, o `updateScene` grava a edição pela porta de edição e não pela de lugar, e o `loadScenes` busca e registra, pelas portas recebidas) |
+| `buildUseCases` | `buildUseCases.test.ts` (o `moveScene` montado grava e registra, o `updateScene` grava a edição pela porta de edição e não pela de lugar, e o `loadScenes` busca e registra, pelas portas recebidas; com o movimento preso na gravação, a edição da mesma cena espera e a de outra cena segue) |
 | `bootstrap` | `bootstrap.test.ts` (os casos de uso com um ambiente válido, o erro sem montar nada com um inválido, e o ambiente do Vite sem fonte) |
 | Estrutura da camada | os testes de `tests/architecture`, entre eles o `sideEffectsOnlyInInfrastructure` |
 
@@ -125,6 +127,7 @@ Peças sem teste próprio, só de tipos, que o compilador confere e que cada pe�
 | #9 | `buildAdapters` passa a entregar o `httpSceneFetcher` (`fetcher`), e `buildUseCases` monta o `loadScenes` com ele, ao lado do `moveScene`. |
 | #10 | `buildAdapters` passa a entregar o `systemInstantSource` (`instants`), e `buildUseCases` o dá ao `moveScene`, que carimba a atualização. |
 | #13 | `buildAdapters` passa a entregar dois gravadores: `placementSaver` (era `saver`) e `sceneSaver`, o `httpSceneSaver`; `buildUseCases` monta o `updateScene` com o segundo, e o `UseCases` ganha o `updateScene`. |
+| #14 | `buildUseCases` cria **uma** fila (`serialByKey`) e a dá ao `moveScene` e ao `updateScene` por `serializedBySceneId`: as escritas da mesma cena, de qualquer um dos dois, rodam uma por vez. |
 
 ## Histórico de mudanças internas
 

@@ -65,6 +65,16 @@ caso.
   categoria e os nomes dos campos. Nenhum evento leva os valores, a mensagem do erro nem o corpo da
   resposta. Cada evento é uma peça só, `sceneUpdated` e `sceneUpdateRejected`.
 
+- **`async`** — a ordem das escritas. `serialByKey` cria uma fila por chave: **uma tarefa por vez para a
+  mesma chave**, na ordem em que chegaram, e chaves diferentes em paralelo. Sem ela, duas escritas da
+  mesma cena, com a primeira lenta e a segunda rápida, terminariam fora de ordem, e a antiga
+  sobrescreveria a nova. Uma tarefa que falha ou rejeita não trava as seguintes: a falha é de quem a
+  chamou. O estado (a última tarefa de cada chave) mora no fechamento da fábrica, e a composição cria
+  **uma** instância e a entrega a quem precisa; o tipo dela é `SerialRunner`. `serializedBySceneId`
+  faz um caso de uso de escrita passar pela fila com o id da cena do pedido como chave, e a tarefa só
+  começa na vez dela: é aí que o caso de uso lê o relógio e grava. A fila vale dentro desta aba: duas
+  abas continuam podendo se sobrescrever, e só a versão e o `409` do servidor protegeriam disso.
+
 Na raiz, `UseCases` reúne os casos de uso (`loadScenes`, `moveScene` e `updateScene`) numa só forma: é o que a
 composição entrega à interface, que conhece os tipos e nunca a construção.
 
@@ -83,6 +93,10 @@ cada PR que mudar a árvore:
 ```text
 src/application
 ├── README.md                                 # este arquivo
+├── async                                     # a ordem das escritas
+│   ├── serialByKey.ts                        # a fábrica da fila: uma tarefa por vez para a mesma chave
+│   ├── serializedBySceneId.ts                # um caso de uso de escrita na fila, com o id da cena
+│   └── SerialRunner.ts                       # o tipo de quem roda tarefas em fila por chave
 ├── scene                                     # os casos de uso sobre cenas
 │   ├── loadScenes                            # carregar uma página de cenas de uma coluna
 │   │   ├── createLoadScenes.ts               # a fábrica: recebe as portas, devolve a função pronta
@@ -176,6 +190,9 @@ Atualize-a a cada PR que mudar a árvore.
 | `sceneMoveRejected` | `sceneMoveRejected.test.ts` (o nível de cada uma das sete falhas, o código e a categoria, e sem a mensagem do erro nem o que ele guarda além do código) |
 | `createLoadScenes` | `createLoadScenes.test.ts` (devolve a página e o total como o servidor os entregou, passa a consulta inalterada, trata a coluna vazia como página sem cenas, devolve as falhas como vieram, cria um `ActionId` por busca e o entrega ao servidor, e registra um evento só por busca, sem alterar o resultado) |
 | `scenesLoaded` | `scenesLoaded.test.ts` (o evento `scenes.loaded` em `info`, com o gesto, a coluna, a contagem e o total, e nunca as cenas) |
+| `serialByKey` | `serialByKey.test.ts` (a segunda tarefa da mesma chave só começa depois da primeira, mesmo lenta; três tarefas na ordem de chegada; o valor devolvido sem mudar; uma tarefa que falha não trava a seguinte e entrega a falha só a quem a chamou; a fila volta a rodar logo quando esvazia; chaves diferentes e instâncias diferentes não esperam umas pelas outras; as promessas são controladas à mão, e sem a fila cinco testes caem) |
+| `serializedBySceneId` | `serializedBySceneId.test.ts` (passa o pedido e devolve o desfecho sem mudar, uma escrita por vez para a mesma cena, cenas diferentes em paralelo, e casos de uso diferentes na mesma fila) |
+| `SerialRunner` | `serialByKey.test.ts` | é o tipo da função, sem valor em execução |
 | `createUpdateScene` | `createUpdateScene.test.ts` (grava a cena com os campos novos e o carimbo da atualização, entrega à porta o que a edição muda, deixa o carimbo de criação, a etapa e a posição, devolve a cena como o servidor a confirmou, e não altera a recebida; a edição vazia não grava, não carimba, não registra e não gasta um `ActionId`; devolve cada falha do servidor como veio; cria um `ActionId` por edição; e registra um evento só, no nível certo, sem os valores) |
 | `sceneUpdated`, `sceneUpdateRejected` | os dois `*.test.ts` de mesmo nome (o evento com o gesto, a cena e os nomes dos campos em ordem alfabética, o nível de cada falha, e nunca os valores, a mensagem do erro nem o corpo) |
 | `scenesLoadFailed` | `scenesLoadFailed.test.ts` (o nível de cada falha, o código e a categoria, e sem a mensagem do erro) |
@@ -205,6 +222,7 @@ Os fakes das portas (`scenePlacementSaverFake`, `sceneSaverFake`, `sceneFetcherF
 | #10 | O `moveScene` passa a receber também a porta `InstantSource`: mover é uma atualização, e a cena gravada leva o instante em `updatedAt`. |
 | #12 | Acrescenta o caso de uso `updateScene`: edita título, descrição, episódio e local pela porta `SceneSaver`, carimba o `updatedAt` e registra um evento por edição (`scene.updated` e `scene.update_rejected`). Ainda não está em `UseCases`. |
 | #13 | O `updateScene` entra em `UseCases`, e a composição o monta com o `httpSceneSaver`. |
+| #14 | Acrescenta `async`: `serialByKey` (a fila por chave), `serializedBySceneId` e `SerialRunner`, para as escritas de uma cena rodarem uma por vez. |
 
 ## Histórico de mudanças internas
 
