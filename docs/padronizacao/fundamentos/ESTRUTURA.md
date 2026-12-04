@@ -406,6 +406,8 @@ presentation/                              # React, estilos e eventos do navegad
 │   ├── button/                            # Button.tsx, ButtonProps.ts, buttonVariants.ts
 │   ├── input/                             # Input.tsx, InputProps.ts
 │   ├── card/                              # Card.tsx, CardProps.ts
+│   ├── field/                             # Field.tsx: liga rótulo, controle e erros por identificadores
+│   ├── select/, textarea/                 # a lista de escolha e o campo de várias linhas nativos
 │   └── dialog/                            # Dialog.tsx, DialogProps.ts, dialogCopy.ts: o diálogo (Headless UI) sem conteúdo do projeto
 ├── common/                                # peças de tela reaproveitadas por mais de um conceito
 │   ├── ErrorMessages.tsx                  # lista de zero ou um alerta — codigo/CONDICIONAIS.md (JSX)
@@ -446,9 +448,10 @@ presentation/                              # React, estilos e eventos do navegad
 │       └── announcementsFor.ts, dragCopy.ts   # os anúncios e os textos do arrastar, em português
 ├── scene/
 │   ├── card/                              # SceneCard.tsx, SceneCardProps.ts
-│   ├── detail/                            # o modal de detalhes: UM por tela, não um por cena
-│   ├── form/                              # um campo por arquivo: SceneTitleField, EpisodeField…
-│   └── create/                            # a criação de cena
+│   ├── dialog/                            # o diálogo da cena: UM por tela, derivado da seleção (`SceneSelection`) e do quadro
+│   │   └── useSceneDialog.ts, SceneDialog.tsx, sceneDialogViewOf.ts, submitOf.ts, feedbackOf.ts   # o hook, o diálogo e o que cada passo decide
+│   ├── form/                              # o formulário da cena, para criar e editar: SceneForm.tsx, os valores (texto), as etapas oferecidas e o foco no primeiro campo inválido
+│   └── save/                              # os envios: saveNewScene, saveSceneEdit (edita e depois move), e o desfecho de cada um
 ├── production/                            # ProductionPicker, useProductions, useSelection
 ├── format/                                # formatInstant — apresentação, sem `Date`: mostra os carimbos da cena
 └── styles/                                # global.css, theme.css — arquivos de estilo, fora da regra de export

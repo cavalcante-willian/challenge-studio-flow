@@ -16,7 +16,8 @@ A **base** da apresentação são os primitivos de interface, a moldura da pági
 de uso e o componente que mostra erro. Sobre ela está o **quadro só de leitura**: carrega as cenas de
 cada etapa, mostra o carregando, o vazio e a falha de cada coluna, e pede mais páginas. Sobre ele está
 o **arrastar**: soltar uma cena na etapa seguinte, ou noutro lugar da mesma coluna, a move e a grava.
-Ainda não se abre nem se cria uma cena, e nenhum ponto de entrada monta a tela.
+E o **diálogo da cena**: abrir uma cena pelo título, editá-la, mudá-la para a etapa seguinte e criar
+uma nova. Nenhum ponto de entrada monta a tela.
 
 - **`ui`** — os primitivos de interface, sem regra de negócio. `cn` junta classes e resolve o conflito
   do Tailwind: a última vence. `Button` e `Input` são o `<button>` e o `<input>` nativos com a
@@ -46,9 +47,10 @@ Ainda não se abre nem se cria uma cena, e nenhum ponto de entrada monta a tela.
   reducer, o único escritor: `BoardViewState` guarda o estado do quadro, que é do domínio, e o
   carregamento de cada coluna, que é só da tela. `ColumnLoad` é uma união (`idle`, `loading`,
   `failure` e `ready`, esta com as páginas que chegaram, o total do servidor e o que vem depois,
-  `MoreScenes`), e nunca três booleanos. `BoardAction` tem nove ações, três famílias de três (pediu,
-  chegou, falhou): a primeira página, que é a carga e a recarga, a seguinte, que é o "carregar
-  mais", e o movimento de uma cena. `boardReducer` só despacha, por tabela (`boardTransitions`), e cada transição é uma
+  `MoreScenes`), e nunca três booleanos. `BoardAction` tem dez ações: três famílias de três (pediu,
+  chegou, falhou), que são a primeira página, que é a carga e a recarga, a seguinte, que é o
+  "carregar mais", e o movimento de uma cena, e `sceneSaved`, a cena que o servidor confirmou
+  depois de criada ou editada. `boardReducer` só despacha, por tabela (`boardTransitions`), e cada transição é uma
   função: a falha de uma coluna não mexe nas outras, a recarga troca as cenas da coluna, e a página
   seguinte se junta a elas sem duplicar. O **carregamento** é `loadColumnPage`, que pede uma página
   ao caso de uso e conta ao quadro que pediu, que chegou ou que falhou, com a mensagem do erro; o
@@ -80,7 +82,28 @@ Ainda não se abre nem se cria uma cena, e nenhum ponto de entrada monta a tela.
   do erro vira o aviso, um alerta acima do quadro, e as colunas de origem e de destino são
   recarregadas. Só mover e reordenar são otimistas.
 - **`scene/card`** — `SceneCard` mostra o título (`h3`, abaixo do `h2` da coluna), o episódio e, quando
-  há, o local; só mostra, e não é um controle.
+  há, o local. O título é um `<button>` que abre a cena, de modo que Enter e Espaço fazem o que o
+  clique faz, e é o único controle do cartão; a alça de arrastar é outra, de `DraggableSceneCard`.
+- **`scene/form`** — o formulário da cena, para criar e editar. `ui/field` (`Field`) liga o rótulo, o
+  controle e os erros por identificadores: o rótulo é um `<label>` associado, e o erro do campo fica
+  ligado a ele por `aria-describedby` e `aria-invalid` e é anunciado como alerta. `SceneForm` usa
+  `noValidate`, com as mensagens do projeto, e guarda só o que a pessoa digita, tudo como texto
+  (`SceneFormValues`); quem aceita ou recusa é o domínio. Depois de um envio recusado, o foco vai ao
+  primeiro campo inválido (`useFocusFirstInvalid`). A lista de etapas só aparece ao editar, e
+  oferece a atual e a seguinte (`stepOptionsOf`), vindas do domínio.
+- **`scene/save`** — os envios do formulário, sem React. `saveNewScene` pede ao domínio que leia
+  todos os campos (`readNewScene`) e, aceitos, cria a cena ao fim da primeira coluna. `saveSceneEdit`
+  lê só os campos que a pessoa mudou (`changesInputOf`, `readSceneChanges`) e, aceitos, grava a
+  edição e depois move a cena, se a etapa mudou (`updateThenMove`, `moveStep`); cada falha é
+  mostrada à parte, e a edição já gravada fica contada ao quadro mesmo que mover falhe. Nenhum dos
+  dois mostra nada antes de o servidor confirmar, e o desfecho é `saved`, `invalid`, com os erros de
+  campo, ou `failed`, com a mensagem do erro.
+- **`scene/dialog`** — um diálogo por tela, derivado da seleção (`SceneSelection`: nada, uma cena ou
+  a criação) e do quadro de agora (`sceneDialogViewOf`): uma cena que o quadro já não tem fecha o
+  diálogo, e nunca se mostra uma cópia velha. `useSceneDialog` liga o diálogo aos casos de uso: ao
+  enviar, o diálogo fica aberto dizendo "Salvando…", não fecha enquanto grava, e fecha quando o
+  servidor confirma; os erros de campo e a mensagem de uma gravação que falhou ficam nele, e abrir de
+  novo começa sem eles. `BoardToolbar` tem o botão "Criar cena".
 
 Os textos que a pessoa lê ficam numa tabela por tela (`layoutCopy`, `dialogCopy`, `boardCopy`,
 `sceneCardCopy`), e nenhum texto visível é digitado no JSX.
@@ -103,7 +126,9 @@ src/presentation
 │   ├── BoardDnd.tsx                          # o arrastar: sensores, anúncios e sobreposição
 │   ├── BoardDndProps.ts                      # as props: as colunas, o pedido de soltar e o quadro
 │   ├── BoardProps.ts                         # as props: as colunas e os pedidos
-│   ├── BoardScreen.tsx                       # liga o hook ao quadro
+│   ├── BoardScreen.tsx                       # liga o hook ao quadro e o diálogo da cena
+│   ├── BoardToolbar.tsx                      # a barra acima do quadro, com "Criar cena"
+│   ├── BoardToolbarProps.ts                  # as props: o pedido de criar
 │   ├── ColumnDropZone.tsx                    # a coluna como alvo de soltura
 │   ├── ColumnDropZoneProps.ts                # as props: a etapa e o conteúdo
 │   ├── ColumnFailure.tsx                     # a falha da coluna, com "Tentar de novo"
@@ -146,7 +171,7 @@ src/presentation
 │   ├── MoreFooterProps.ts                    # as props: o que a coluna oferece e o pedido
 │   ├── runMove.ts                            # faz o movimento: mostra, grava, confirma ou desfaz
 │   ├── state                                 # o estado da tela do quadro: um escritor só
-│   │   ├── BoardAction.ts                    # as nove ações, por kind
+│   │   ├── BoardAction.ts                    # as dez ações, por kind
 │   │   ├── boardReducer.ts                   # só despacha, por tabela
 │   │   ├── boardTransitions.ts               # a tabela: uma função por ação
 │   │   ├── BoardViewState.ts                 # o quadro, o carregamento de cada coluna e o aviso
@@ -167,6 +192,7 @@ src/presentation
 │   │   ├── PageActions.ts                    # pediu, chegou e falhou de uma página
 │   │   ├── ReadyColumnLoad.ts                # a variante ready de ColumnLoad
 │   │   ├── readyLoad.ts                      # a coluna pronta, com o que vem depois
+│   │   ├── sceneSaved.ts                     # o servidor confirmou uma cena criada ou editada
 │   │   ├── whenReady.ts                      # transforma o carregamento só da coluna pronta
 │   │   └── withLoad.ts                       # o estado com o carregamento de uma coluna trocado
 │   ├── totalsOf.ts                           # o total da coluna: zero ou um número
@@ -190,10 +216,46 @@ src/presentation
 │   ├── sidebarLinkClass.ts                   # as classes do link, atual ou não
 │   └── Sidebar.tsx                           # a navegação principal
 ├── scene
-│   └── card
-│       ├── sceneCardCopy.ts                  # os textos do cartão
-│       ├── SceneCardProps.ts                 # as props: a cena
-│       └── SceneCard.tsx                     # o título, o episódio e o local
+│   ├── card
+│   │   ├── sceneCardCopy.ts                  # os textos do cartão
+│   │   ├── SceneCardProps.ts                 # as props: a cena, se está pendente e o pedido de abrir
+│   │   └── SceneCard.tsx                     # o título, que abre a cena, o episódio e o local
+│   ├── dialog
+│   │   ├── closedSelection.ts                # a seleção de quem não pediu nada
+│   │   ├── DialogFeedback.ts                 # erros de campo, mensagens e se está gravando
+│   │   ├── feedbackOf.ts                     # o que o diálogo diz depois de um envio que não gravou
+│   │   ├── idleFeedback.ts                   # o diálogo antes de qualquer envio
+│   │   ├── sceneDialogCopy.ts                # os textos do diálogo
+│   │   ├── SceneDialogProps.ts               # as props: o que mostrar e os pedidos
+│   │   ├── SceneDialog.tsx                   # o diálogo da cena, um por tela
+│   │   ├── sceneDialogViewOf.ts              # a seleção e o quadro → o que o diálogo mostra
+│   │   ├── SceneDialogView.ts                # closed | editing | creating
+│   │   ├── SceneSelection.ts                 # none | existing | creating
+│   │   ├── submitOf.ts                       # envia o que o diálogo mostra: edita ou cria
+│   │   ├── UseSceneDialogProps.ts            # as props do hook: o quadro e onde contar
+│   │   ├── UseSceneDialogResult.ts           # o que o hook entrega
+│   │   └── useSceneDialog.ts                 # liga o diálogo aos casos de uso
+│   ├── form
+│   │   ├── emptySceneFormValues.ts           # o formulário de uma cena nova
+│   │   ├── errorsOfField.ts                  # as mensagens de um campo, ou nenhuma
+│   │   ├── focusFirstInvalid.ts              # leva o foco ao primeiro campo inválido
+│   │   ├── sceneFormCopy.ts                  # os textos do formulário
+│   │   ├── SceneFormProps.ts                 # as props: valores, erros, etapas e envio
+│   │   ├── SceneForm.tsx                     # o formulário, para criar e editar
+│   │   ├── sceneFormValuesOf.ts              # os valores de uma cena que existe
+│   │   ├── SceneFormValues.ts                # o que a pessoa digitou, tudo como texto
+│   │   ├── stepOptionsOf.ts                  # a etapa atual e a seguinte
+│   │   ├── StepOption.ts                     # uma etapa que o formulário oferece
+│   │   └── useFocusFirstInvalid.ts           # o foco no primeiro campo inválido, ao mudar os erros
+│   └── save
+│       ├── changesInputOf.ts                 # só os campos de texto que a pessoa mudou
+│       ├── moveStep.ts                       # leva a cena à etapa escolhida
+│       ├── SaveDeps.ts                       # os casos de uso e onde contar
+│       ├── saveNewScene.ts                   # envia uma cena nova
+│       ├── SaveOutcome.ts                    # saved | invalid | failed
+│       ├── saveResults.ts                    # os três desfechos prontos
+│       ├── saveSceneEdit.ts                  # envia a edição de uma cena que existe
+│       └── updateThenMove.ts                 # grava a edição e depois move a cena
 └── ui
     ├── button
     │   ├── ButtonProps.ts                    # as props de <button>, mais variant e size
@@ -207,9 +269,19 @@ src/presentation
     │   ├── dialogCopy.ts                     # os textos do diálogo
     │   ├── DialogProps.ts                    # open, title, onClose e children
     │   └── Dialog.tsx                        # o diálogo modal sem conteúdo do projeto
-    └── input
-        ├── InputProps.ts                     # as props de <input>
-        └── Input.tsx                         # o campo de texto nativo do projeto
+    ├── field
+    │   ├── FieldControlProps.ts              # o que o Field entrega ao controle: id e aria-*
+    │   ├── FieldProps.ts                     # o rótulo, os erros e o controle
+    │   └── Field.tsx                         # liga rótulo, controle e erros
+    ├── input
+    │   ├── InputProps.ts                     # as props de <input>
+    │   └── Input.tsx                         # o campo de texto nativo do projeto
+    ├── select
+    │   ├── SelectProps.ts                    # as props de <select>
+    │   └── Select.tsx                        # a lista de escolha nativa do projeto
+    └── textarea
+        ├── TextareaProps.ts                  # as props de <textarea>
+        └── Textarea.tsx                      # o campo de várias linhas nativo do projeto
 ```
 
 ## Exemplo de uso
@@ -268,7 +340,14 @@ que toda peça com valor em execução tenha o teste no mesmo caminho, e a tabel
 | `columnsOf`, `totalsOf`, `useBoard` | os três `*.test.ts*` de mesmo nome (uma coluna por etapa na ordem do fluxo, o movimento pendente na coluna de destino, o total só da coluna pronta; as cinco primeiras páginas pedidas ao montar, a falha de uma que não atrapalha as outras, `reload`, `loadMore` e a identidade estável dos pedidos; `drop` mostra a cena na etapa seguinte na hora, pendente, a confirma, a desfaz com aviso e recarga na falha, e não chama o caso de uso quando a regra recusa) |
 | `boardCopy`, `sceneCardCopy` | os dois `*.test.ts` de mesmo nome (nenhum texto vazio) |
 | `Board`, `BoardColumn`, `BoardScreen`, `ColumnSkeleton`, `ColumnFailure`, `ColumnScenes`, `MoreFooter` | os sete `*.test.tsx` de mesmo nome (a região com nome e uma coluna por etapa; o esqueleto, a falha, as cenas e o vazio de cada coluna; o rodapé de cada estado; e a tela de ponta a ponta com o caso de uso falso: cenas na coluna da etapa, a falha de uma coluna, "Tentar de novo", "Carregar mais"; e sem violação do `axe`) |
-| `SceneCard` | `SceneCard.test.tsx` (o título como `h3`, o episódio, o local só quando há, sem controle, "Gravando…" e mais apagado só quando pendente, e sem violação do `axe`) |
+| `SceneCard` | `SceneCard.test.tsx` (o título como `h3` e botão que abre a cena, por clique, Enter e Espaço, o episódio, o local só quando há, "Gravando…" e mais apagado só quando pendente, e sem violação do `axe`) |
+| `Field`, `Select`, `Textarea` | os três `*.test.tsx` de mesmo nome (o rótulo associado, o erro ligado por `aria-describedby` e `aria-invalid` e anunciado, dois campos sem identificador repetido, a escolha e o texto digitado, e sem violação do `axe`) |
+| `emptySceneFormValues`, `sceneFormValuesOf`, `sceneFormCopy`, `stepOptionsOf`, `errorsOfField`, `focusFirstInvalid`, `useFocusFirstInvalid` | os sete `*.test.ts*` de mesmo nome (o formulário vazio na primeira etapa, os valores da cena, a etapa atual e a seguinte, e a última etapa só com a atual; as mensagens de um campo ou nenhuma; o foco no primeiro campo inválido, e nada sem formulário ou sem erro) |
+| `SceneForm` | `SceneForm.test.tsx` (cada campo com rótulo, os valores iniciais, a lista de etapas só quando há opções, o envio com tudo como texto, `noValidate`, `maxLength`, o erro ligado ao campo com o foco no primeiro inválido, a mensagem de falha, "Salvando…" ignorando o envio, e sem violação do `axe`) |
+| `saveResults`, `changesInputOf`, `saveNewScene`, `moveStep`, `updateThenMove`, `saveSceneEdit` | os seis `*.test.ts` de mesmo nome (os três desfechos; só o que mudou na edição; criar ao fim da primeira coluna e contar ao quadro; recusar todos os campos de uma vez sem pedir nada; mesma etapa sem pedir nada; editar e depois mover, cada falha à parte, com a edição já gravada contada ao quadro) |
+| `sceneDialogViewOf`, `sceneDialogCopy`, `idleFeedback`, `closedSelection`, `feedbackOf`, `submitOf`, `useSceneDialog` | os sete `*.test.ts*` de mesmo nome (a cena que o quadro já não tem fecha o diálogo; o que cada desfecho deixa no diálogo; editar, criar ou nada; abrir, criar, fechar, não fechar enquanto grava, e abrir de novo sem o erro anterior) |
+| `SceneDialog`, `BoardToolbar` | os dois `*.test.tsx` de mesmo nome (fechado sem nada na página; os detalhes com a etapa atual e a seguinte; a cena nova sem lista de etapas; Fechar e Esc; o que a última tentativa disse; o botão "Criar cena"; e sem violação do `axe`) |
+| `sceneSaved` | `sceneSaved.test.ts` (a cena nova entra na coluna da etapa, a editada troca a que havia sem duplicar, a movida passa de coluna, e os pendentes, o aviso e o carregamento não mudam) |
 | `moveRequested`, `moveSucceeded`, `moveRefused` | os três `*.test.ts` de mesmo nome (o movimento entra nos pendentes e a tela já o mostra, o aviso anterior sai; o pendente vira a cena que o servidor devolveu; a falha tira o movimento e os seguintes da mesma cena, e só deles, e vira aviso) |
 | `columnDropId`, `DRAG_ACTIVATION_DELAY_MS`, `DRAG_TOLERANCE_PX`, `pointerSensorOptions`, `nothingToMove`, `unknownDropTarget`, `dragCopy` | os sete `*.test.ts` de mesmo nome (os valores e os textos do arrastar, em português) |
 | `toDropTarget`, `columnTargetOf`, `sceneTargetOf`, `activeSceneOf`, `requireOtherTarget`, `moveIntentFor`, `moveIntentOf` | os sete `*.test.ts` de mesmo nome (soltar sobre uma coluna leva a cena ao fim dela, e sobre uma cena a põe no lugar dela; o identificador que não é de nada não é um alvo; pular ou voltar etapa, soltar sobre si mesmo e cena ou alvo inexistentes não são movimento) |
@@ -281,7 +360,7 @@ Peças sem teste próprio, só de tipos, que o compilador confere e que cada pe�
 
 | Peça sem teste próprio | Coberta junto de | Por quê |
 |---|---|---|
-| `ButtonProps`, `InputProps`, `CardProps`, `DialogProps`, `ErrorMessagesProps`, `UseCasesProviderProps`, `NavigationItem`, `BoardProps`, `BoardColumnProps`, `ColumnFailureProps`, `ColumnScenesProps`, `MoreFooterProps`, `SceneCardProps`, `ColumnView`, `UseBoardResult`, `BoardAction`, `BoardViewState`, `ColumnLoad`, `MoreScenes`, `ReadyColumnLoad`, `PageActions` | os testes de quem as recebe | são formas de dados |
+| `ButtonProps`, `InputProps`, `CardProps`, `DialogProps`, `ErrorMessagesProps`, `UseCasesProviderProps`, `NavigationItem`, `BoardProps`, `BoardColumnProps`, `ColumnFailureProps`, `ColumnScenesProps`, `MoreFooterProps`, `SceneCardProps`, `FieldProps`, `FieldControlProps`, `SelectProps`, `TextareaProps`, `SceneFormProps`, `SceneFormValues`, `StepOption`, `SaveDeps`, `SaveOutcome`, `SceneSelection`, `SceneDialogView`, `SceneDialogProps`, `DialogFeedback`, `UseSceneDialogProps`, `UseSceneDialogResult`, `BoardToolbarProps`, `ColumnView`, `UseBoardResult`, `BoardAction`, `BoardViewState`, `ColumnLoad`, `MoreScenes`, `ReadyColumnLoad`, `PageActions` | os testes de quem as recebe | são formas de dados |
 
 ## Evolução
 
@@ -290,6 +369,8 @@ Peças sem teste próprio, só de tipos, que o compilador confere e que cada pe�
 | #23 | Nasce a camada: `cn`, `Button`, `Input`, `Card` e `Dialog` em `ui`; `ErrorMessages` em `common`; `UseCasesContext`, `UseCasesProvider` e `useUseCases` em `context`; `Layout`, `Header` e `Sidebar` em `layout`. Nenhuma tela existe ainda. |
 | #24 | Acrescenta o quadro só de leitura: `useBoard`, o reducer em `board/state` (`BoardAction`, `ColumnLoad`, `MoreScenes`), `loadColumnPage`, `BoardScreen`, `Board`, `BoardColumn` sem estado próprio, o esqueleto, a falha, o vazio e o "carregar mais" de cada coluna, e o `SceneCard`. Ainda não se arrasta, abre nem cria uma cena. |
 | #25 | Acrescenta o arrastar e reordenar: `BoardDnd` (sensores de ponteiro e de teclado, anúncios em português, sobreposição), `DraggableSceneCard` com alça, `ColumnDropZone`, `toDropTarget`, `moveIntentOf`, `dropScene` e `runMove`. O movimento aparece na hora, pendente, e some com aviso e recarga se a gravação falhar. `BoardViewState` ganha o `notice`, `BoardAction` ganha três ações, `ColumnView` ganha `pendingSceneIds`, e `useBoard` entrega `notice` e `drop`. |
+
+| #26 | Acrescenta o diálogo da cena: abrir pelo título, editar, mudar para a etapa seguinte e criar. `ui` ganha `Field`, `Select` e `Textarea`; `scene/form`, `scene/save` e `scene/dialog` são novos, com `useSceneDialog`; `SceneCard` ganha `onOpen`, e o título passa a ser um botão. `BoardAction` ganha `sceneSaved`, `useBoard` entrega `board` e `sceneSaved`, e `BoardScreen` monta a barra com "Criar cena", o quadro e o diálogo. |
 
 ## Histórico de mudanças internas
 
