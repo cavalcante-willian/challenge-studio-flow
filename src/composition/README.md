@@ -41,8 +41,14 @@ verificados por teste (`dependencyRule` e `sideEffectsOnlyInInfrastructure`).
   resposta chegar, só a mais nova vale, e colunas diferentes não se superam. O sinal do pedido chega
   até o `fetch` (`loadScenes`, `SceneFetcher` e `HttpRequest`), e a requisição velha para de
   esperar.
-- **`bootstrap`** — a inicialização: lê o ambiente, constrói os adaptadores e monta os casos de uso. Se
-  o ambiente não serve, devolve `InvalidEnvironment` sem construir nada.
+- **`bootstrap`** — a inicialização: lê o ambiente e, se ele serve, sobe a aplicação com `startApp`:
+  constrói os adaptadores, instala a captura global de erros (`error` e `unhandledrejection`, no
+  mesmo registrador dos adaptadores) e monta os casos de uso. Entrega `StartedApp`, os casos de uso e o
+  registrador. Se o ambiente não serve, devolve `InvalidEnvironment` sem construir nem instalar nada.
+- **`AppRoot` e `mountApp`** — a raiz da interface e a partida. `AppRoot` põe o limite de erro, os
+  casos de uso e a `App`. `mountApp` chama `bootstrap` uma vez, antes de o React renderizar, e mostra
+  `AppRoot`, ou, se o ambiente não serve, a `StartupFailure`. `src/main.tsx` só importa o CSS e chama
+  `mountApp` com a janela e o `#root`.
 
 ## Estrutura
 
@@ -55,7 +61,8 @@ cada PR que mudar a árvore:
 ```text
 src/composition
 ├── Adapters.ts                               # os adaptadores já construídos
-├── bootstrap.ts                              # lê o ambiente e monta os casos de uso
+├── AppRoot.tsx                               # o limite de erro, os casos de uso e a App
+├── bootstrap.ts                              # lê o ambiente e, se serve, sobe a aplicação
 ├── browserFetcher.ts                         # o fetch do navegador, chamado por uma função própria
 ├── buildAdapters.ts                          # registrador, cliente HTTP, gravadores de cena e ids
 ├── buildLogSinks.ts                          # os destinos do log do ambiente
@@ -73,18 +80,22 @@ src/composition
 │   │   └── isApiBaseUrl.ts                   # uma base de API que o navegador interpreta
 │   └── viteEnv.d.ts                          # o tipo do import.meta.env
 ├── HTTP_TIMEOUT_MS.ts                        # o prazo de cada requisição
-└── sinksByEnvironment.ts                     # a tabela de destinos por ambiente
+├── mountApp.tsx                              # a partida e a raiz do React
+├── sinksByEnvironment.ts                     # a tabela de destinos por ambiente
+├── startApp.ts                               # adaptadores, captura global de erros e casos de uso
+└── StartedApp.ts                             # o que a partida entrega: os casos de uso e o registrador
 ```
 
 ## Exemplo de uso
 
 ```ts
-// o ponto de entrada chama `bootstrap` uma vez e passa os casos de uso à interface
-const started = bootstrap();
+// o ponto de entrada chama `mountApp` uma vez, com a janela e o elemento onde a aplicação aparece
+mountApp(window, document.querySelector('#root') ?? document.body);
 
-started.resolve(
-  (useCases) => render(useCases),
-  (error) => showConfigurationError(error.fieldErrors),
+// por dentro, `mountApp` chama `bootstrap` e mostra uma tela ou outra
+bootstrap(window).resolve(
+  (started) => <AppRoot {...started} />,
+  (error) => <StartupFailure message={error.message} />,
 );
 ```
 
@@ -118,14 +129,15 @@ toda peça com valor em execução tenha o teste no mesmo caminho, e a tabela ab
 | `HTTP_TIMEOUT_MS`, `browserFetcher` | os dois `*.test.ts` de mesmo nome (o prazo, e a chamada do `fetch` global com a URL e as opções) |
 | `buildAdapters` | `buildAdapters.test.ts` (a gravação do lugar, da edição e da cena nova, e a busca de uma página na base da API do ambiente, ids que não se repetem, o mesmo `sessionId` em toda linha e o carimbo do relógio do sistema) |
 | `buildUseCases` | `buildUseCases.test.ts` (o `createScene` montado grava pela porta de criação e só por ela, e não espera o movimento de outra cena; o `moveScene` montado grava e registra, o `updateScene` grava a edição pela porta de edição e não pela de lugar, e o `loadScenes` busca e registra, pelas portas recebidas; com o movimento preso na gravação, a edição da mesma cena espera e a de outra cena segue; o último pedido da mesma coluna vence, e colunas diferentes não se superam) |
-| `bootstrap` | `bootstrap.test.ts` (os casos de uso com um ambiente válido, o erro sem montar nada com um inválido, e o ambiente do Vite sem fonte) |
+| `startApp`, `bootstrap` | os dois `*.test.ts` de mesmo nome (a captura global instalada uma vez por canal na janela recebida, os casos de uso e o registrador entregues; o erro sem montar nem instalar nada com um ambiente inválido, e o ambiente do Vite sem fonte) |
+| `AppRoot`, `mountApp` | os dois `*.test.tsx` de mesmo nome (os casos de uso chegam à interface e o quadro os pede; um ambiente válido mostra a aplicação e instala a captura, e um inválido mostra a tela de falha e não instala nada) |
 | Estrutura da camada | os testes de `tests/architecture`, entre eles o `sideEffectsOnlyInInfrastructure` |
 
 Peças sem teste próprio, só de tipos, que o compilador confere e que cada peça que as usa exercita:
 
 | Peça sem teste próprio | Coberta junto de | Por quê |
 |---|---|---|
-| `Adapters`, `Environment`, `EnvironmentName`, `EnvironmentSource` | os testes de quem os recebe ou devolve | são formas de dados |
+| `Adapters`, `StartedApp`, `Environment`, `EnvironmentName`, `EnvironmentSource` | os testes de quem os recebe ou devolve | são formas de dados |
 | `viteEnv.d.ts` | `readEnvironment.test.ts` | é só a declaração do tipo do `import.meta.env` |
 
 ## Evolução
@@ -141,6 +153,7 @@ Peças sem teste próprio, só de tipos, que o compilador confere e que cada pe�
 | #16 | `buildUseCases` passa o sinal do `latestOnly` ao `loadScenes`, que o leva até o `fetch`: a requisição da leitura superada para de esperar. `sinksByEnvironment` passa a dar ao console do desenvolvimento o mínimo `debug`. |
 | #19 | `buildAdapters` passa a entregar o `sceneCreator` (o `httpSceneCreator`), e `buildUseCases` monta o `createScene` com ele; o `UseCases` ganha o `createScene`, que não passa pela fila de escritas. |
 | #22 | `buildAdapters` passa a entregar o `productionFetcher` (o `httpProductionFetcher`), e `buildUseCases` monta o `loadProductions` com ele, por `latestOnly`; o `UseCases` ganha o `loadProductions`. |
+| #27 | `bootstrap` passa a receber a janela e a devolver `StartedApp` (os casos de uso e o registrador): sobe a aplicação com `startApp`, que instala a captura global de erros. Acrescenta `AppRoot` e `mountApp`, e `src/main.tsx` passa a só chamar `mountApp`. |
 
 ## Histórico de mudanças internas
 
