@@ -79,6 +79,7 @@ Origem: [`ERROS.md`](../qualidade/ERROS.md), [`VALIDACAO.md`](../qualidade/VALID
 | Erro **tipado, como dado**: `DomainErrorShape` em cinco categorias; `categoryBehavior` decide a reação por tabela | `Error` com texto; `instanceof` espalhado | a tela e o log reagem pela categoria, sem `if` | Adotada |
 | Códigos `SFL-<CAT>-<ÁREA>-<SEQ>` como **tipo literal**, verificados por teste (`errorCodes`) | arquivo de registro manual | um registro manual envelhece; o teste é o registro | Adotada |
 | **Duas portas** de conversão: o adaptador (erro previsível) e a última rede (`ErrorBoundary`, `error`, `unhandledrejection`) | captura genérica por todo o código | cada erro tem dono; o imprevisto nunca fica mudo | Adotada |
+| O Error Boundary (`AppErrorBoundary`) é a **única classe** do projeto: mostra a tela de recuperação e registra `app.render_error` (`critical`), sem regra | um componente em função | o React só captura erro de renderização por `getDerivedStateFromError`, que não tem equivalente em função | Adotada |
 | Validação **por função de leitura do tipo** (`parse*`), juntada por `readNewScene` e `readSceneChanges` (`bothValid`), e um só formato de erro de campo | `if` por componente; biblioteca de formulários; uma tabela de regras por formulário | a regra de cada campo tem um dono só, testável sem renderizar, e os erros se somam sem parar no primeiro | Adotada |
 | Resposta da API lida como `unknown` e validada (`*FromJson`) | `as Scene[]` | o formato do servidor não vaza para a tela | Adotada |
 | `noValidate` e mensagens do projeto | balão nativo do navegador | mensagem em português, independente do idioma do navegador | Adotada |
@@ -251,6 +252,7 @@ Limites **aceitos**, declarados para que ninguém os descubra em produção:
 | **Um único conjunto de dados, sem usuários** | todos veem e alteram as mesmas cenas; a última escrita vence | **camada de sessões de verdade**: identidade autenticada, dono gravado na cena e conferido pelo servidor a cada requisição ([`API.md`](../qualidade/API.md#um-conjunto-de-dados-nenhum-usuário--limitação-do-desenho)) |
 | API aberta, sem autenticação nem validação | qualquer cliente cria, altera e apaga | servidor real ([`SEGURANCA.md`](../qualidade/SEGURANCA.md)) |
 | Sem detecção de conflito entre abas ou pessoas | edição simultânea sobrescreve | versão ou `ETag` por cena, num servidor que a confira |
+| **A produção escolhida só dá o título da página** | as cenas não têm `productionId`: o quadro mostra as mesmas cenas, qualquer que seja a produção | o campo na cena e o filtro no servidor, numa API que os tenha |
 | **Sem prazo nem agendamento das cenas** | uma cena não carrega um prazo, como numa tarefa agendada: o código inicial não tem o conceito, e ele não faz parte da migração | **melhoria futura**, depois de a migração do código inicial terminar: um campo próprio, distinto da data de gravação e dos carimbos de tempo |
 | Persistência em arquivo, sem transação | uma reinicialização no meio de uma escrita pode deixar o arquivo inconsistente (**não testado**) | banco de dados |
 
