@@ -16,7 +16,7 @@ A **base** da apresentação são os primitivos de interface, a moldura da pági
 de uso e o componente que mostra erro. Sobre ela está o **quadro só de leitura**: carrega as cenas de
 cada etapa, mostra o carregando, o vazio e a falha de cada coluna, e pede mais páginas. Sobre ele está
 o **arrastar**: soltar uma cena na etapa seguinte, ou noutro lugar da mesma coluna, a move e a grava.
-Ainda não se abre nem se cria uma cena, e nenhum ponto de entrada monta a tela: a raiz virá depois.
+Ainda não se abre nem se cria uma cena, e nenhum ponto de entrada monta a tela.
 
 - **`ui`** — os primitivos de interface, sem regra de negócio. `cn` junta classes e resolve o conflito
   do Tailwind: a última vence. `Button` e `Input` são o `<button>` e o `<input>` nativos com a
