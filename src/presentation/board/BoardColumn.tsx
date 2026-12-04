@@ -3,6 +3,7 @@ import { type ReactElement, useId } from 'react';
 import { matchKind } from '@/domain/match/matchKind';
 import { stepLabels } from '@/domain/step/stepLabels';
 import { type BoardColumnProps } from '@/presentation/board/BoardColumnProps';
+import { ColumnDropZone } from '@/presentation/board/ColumnDropZone';
 import { ColumnFailure } from '@/presentation/board/ColumnFailure';
 import { ColumnScenes } from '@/presentation/board/ColumnScenes';
 import { ColumnSkeleton } from '@/presentation/board/ColumnSkeleton';
@@ -43,7 +44,7 @@ export const BoardColumn = ({ column, onReload, onLoadMore }: BoardColumnProps):
           </span>
         ))}
       </div>
-      <div className='flex-1 space-y-2 overflow-y-auto px-2 py-2'>
+      <ColumnDropZone step={column.step}>
         {matchKind(column.load, {
           idle: () => <ColumnSkeleton />,
           loading: () => <ColumnSkeleton />,
@@ -53,12 +54,13 @@ export const BoardColumn = ({ column, onReload, onLoadMore }: BoardColumnProps):
           ready: ({ more }) => (
             <ColumnScenes
               scenes={column.scenes}
+              pendingSceneIds={column.pendingSceneIds}
               more={more}
               onLoadMore={(page) => onLoadMore(column.step, page)}
             />
           ),
         })}
-      </div>
+      </ColumnDropZone>
     </section>
   );
 };

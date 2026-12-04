@@ -436,11 +436,14 @@ presentation/                              # React, estilos e eventos do navegad
 │   │   ├── firstPage*.ts, nextPage*.ts    # uma função por ação, e as ações de cada página (`PageActions`)
 │   │   ├── boardTransitions.ts            # a tabela: uma função por ação
 │   │   └── boardReducer.ts                # só despacha por tabela; cada ação é uma função
+│   ├── BoardDnd.tsx                       # os sensores, os anúncios em português e a sobreposição
+│   ├── DraggableSceneCard.tsx, ColumnDropZone.tsx   # a alça de arrastar e os alvos de soltura
+│   ├── dropScene.ts, runMove.ts           # soltar: o movimento, mostrado na hora e gravado
 │   └── dnd/
-│       ├── DRAG_ACTIVATION_DELAY_MS.ts
-│       ├── DRAG_TOLERANCE_PX.ts
-│       ├── pointerSensorOptions.ts
-│       └── toDropTarget.ts                # o que o `dnd-kit` devolve → DropTarget do domínio
+│       ├── DRAG_ACTIVATION_DELAY_MS.ts, DRAG_TOLERANCE_PX.ts, pointerSensorOptions.ts
+│       ├── toDropTarget.ts                # o que o `dnd-kit` devolve → DropTarget do domínio
+│       ├── moveIntentOf.ts                # o que soltar quer dizer: o movimento, ou NoMove
+│       └── announcementsFor.ts, dragCopy.ts   # os anúncios e os textos do arrastar, em português
 ├── scene/
 │   ├── card/                              # SceneCard.tsx, SceneCardProps.ts
 │   ├── detail/                            # o modal de detalhes: UM por tela, não um por cena

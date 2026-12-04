@@ -39,6 +39,20 @@ describe('presentation · board · columnsOf', () => {
     expect(columns[1]?.scenes.map(({ id }) => id)).toEqual(['a', 'b']);
   });
 
+  it('as cenas com movimento pendente vêm em cada coluna, e sem movimento a lista é vazia', () => {
+    const board = {
+      ...columnLoaded(emptyBoardState, aColumnOf(1, [['a', 1024]])),
+      pending: [aPendingMove({ id: 'm1', sceneId: 'a', step: 2, position: 1024 })],
+    };
+    expect([
+      columnsOf(aBoardViewState({ board })).map(({ pendingSceneIds }) => pendingSceneIds),
+      columnsOf(initialBoardViewState).map(({ pendingSceneIds }) => pendingSceneIds),
+    ]).toEqual([
+      [['a'], ['a'], ['a'], ['a'], ['a']],
+      [[], [], [], [], []],
+    ]);
+  });
+
   it('um movimento pendente aparece na coluna de destino, por cima do confirmado', () => {
     const board = {
       ...columnLoaded(emptyBoardState, aColumnOf(1, [['a', 1024]])),

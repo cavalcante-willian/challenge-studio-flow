@@ -1,14 +1,20 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
+import { type MoveSceneError } from '@/application/scene/moveScene/MoveSceneError';
 import { networkFailureError } from '@/domain/errors/integration/networkFailureError';
+import { type Result } from '@/domain/result/Result';
 import { failure } from '@/domain/result/failure';
 import { success } from '@/domain/result/success';
+import { type Scene } from '@/domain/scene/Scene';
 import { type ScenePage } from '@/domain/scene/page/ScenePage';
 import { useBoard } from '@/presentation/board/useBoard';
 import { UseCasesProvider } from '@/presentation/context/UseCasesProvider';
 
 import { loadScenesFake } from '@tests/fakes/loadScenesFake';
+import { moveSceneFake } from '@tests/fakes/moveSceneFake';
+import { deferred } from '@tests/support/async/deferred';
+import { aPosition } from '@tests/support/factories/aPosition';
 import { aScene } from '@tests/support/factories/aScene';
 import { aSceneId } from '@tests/support/factories/aSceneId';
 import { aScenePage } from '@tests/support/factories/aScenePage';
@@ -22,6 +28,78 @@ const setup = (loadScenes = loadScenesFake()) => ({
       <UseCasesProvider useCases={aUseCases({ loadScenes })}>{children}</UseCasesProvider>
     ),
   }),
+});
+
+const setupWithMove = (
+  loadScenes: ReturnType<typeof loadScenesFake>,
+  moveScene: ReturnType<typeof moveSceneFake>,
+) =>
+  renderHook(() => useBoard(), {
+    wrapper: ({ children }) => (
+      <UseCasesProvider useCases={aUseCases({ loadScenes, moveScene })}>
+        {children}
+      </UseCasesProvider>
+    ),
+  });
+
+const sceneA = aScene({ id: aSceneId('a'), step: 1 });
+const loadsSceneA = () =>
+  loadScenesFake(({ step }) => ({
+    kind: 'completed',
+    value: success(
+      step === 1 ? aScenePage({ scenes: [sceneA], total: aTotalCount(1) }) : aScenePage(),
+    ),
+  }));
+
+const idsIn = (columns: { readonly scenes: readonly { readonly id: string }[] }[]) =>
+  columns.map(({ scenes }) => scenes.map(({ id }) => id));
+
+describe('presentation · board · useBoard · drop', () => {
+  it('soltar sobre a etapa seguinte mostra a cena lá na hora, marcada como pendente', async () => {
+    const reply = deferred<Result<Scene, MoveSceneError>>();
+    const { result } = setupWithMove(
+      loadsSceneA(),
+      moveSceneFake(() => reply.promise),
+    );
+    await waitFor(() => expect(result.current.columns[0]?.scenes).toHaveLength(1));
+    act(() => result.current.drop('a', 'column-2'));
+    expect(idsIn([...result.current.columns])).toEqual([[], ['a'], [], [], []]);
+    expect(result.current.columns[1]?.pendingSceneIds).toEqual(['a']);
+  });
+
+  it('quando o servidor confirma, o pendente some e a cena fica onde ele a pôs', async () => {
+    const confirmed = aScene({ id: aSceneId('a'), step: 2, position: aPosition(4096) });
+    const moveScene = moveSceneFake(() => Promise.resolve(success(confirmed)));
+    const { result } = setupWithMove(loadsSceneA(), moveScene);
+    await waitFor(() => expect(result.current.columns[0]?.scenes).toHaveLength(1));
+    act(() => result.current.drop('a', 'column-2'));
+    await waitFor(() => expect(result.current.columns[1]?.pendingSceneIds).toEqual([]));
+    expect(result.current.columns[1]?.scenes.map(({ position }) => position)).toEqual([4096]);
+  });
+
+  it('quando a gravação falha, a cena volta, o aviso aparece e as colunas recarregam', async () => {
+    const error = networkFailureError();
+    const loadScenes = loadsSceneA();
+    const { result } = setupWithMove(
+      loadScenes,
+      moveSceneFake(() => Promise.resolve(failure(error))),
+    );
+    await waitFor(() => expect(result.current.columns[0]?.scenes).toHaveLength(1));
+    act(() => result.current.drop('a', 'column-2'));
+    await waitFor(() => expect(result.current.notice).toEqual([error.message]));
+    expect(idsIn([...result.current.columns])).toEqual([['a'], [], [], [], []]);
+    await waitFor(() => expect(loadScenes.queries).toHaveLength(7));
+    expect(loadScenes.queries.slice(5).map(({ step }) => step)).toEqual([1, 2]);
+  });
+
+  it('um movimento que a regra recusa não muda nada nem chama o caso de uso', async () => {
+    const moveScene = moveSceneFake();
+    const { result } = setupWithMove(loadsSceneA(), moveScene);
+    await waitFor(() => expect(result.current.columns[0]?.scenes).toHaveLength(1));
+    act(() => result.current.drop('a', 'column-3'));
+    expect(moveScene.commands).toEqual([]);
+    expect(idsIn([...result.current.columns])).toEqual([['a'], [], [], [], []]);
+  });
 });
 
 describe('presentation · board · useBoard', () => {

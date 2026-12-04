@@ -5,5 +5,6 @@ export const aColumnView = (overrides: Partial<ColumnView> = {}): ColumnView => 
   step: 1,
   scenes: [],
   load: { kind: 'idle' },
+  pendingSceneIds: [],
   ...overrides,
 });

@@ -1,9 +1,12 @@
-import { useCallback, useEffect, useReducer } from 'react';
+import { useCallback, useEffect, useReducer, useState } from 'react';
 
+import { displayedBoard } from '@/domain/board/state/displayedBoard';
 import { type StepId } from '@/domain/step/StepId';
 import { allStepIds } from '@/domain/step/allStepIds';
 import { type UseBoardResult } from '@/presentation/board/UseBoardResult';
 import { columnsOf } from '@/presentation/board/columnsOf';
+import { counterIdSource } from '@/presentation/board/counterIdSource';
+import { dropScene } from '@/presentation/board/dropScene';
 import { loadColumnPage } from '@/presentation/board/loadColumnPage';
 import { boardReducer } from '@/presentation/board/state/boardReducer';
 import { firstPageActions } from '@/presentation/board/state/firstPageActions';
@@ -12,16 +15,17 @@ import { nextPageActions } from '@/presentation/board/state/nextPageActions';
 import { useUseCases } from '@/presentation/context/useUseCases';
 
 /**
- * Liga o carregamento das cenas ao estado da tela do quadro. Ao montar, pede a primeira página de
- * cada coluna, e as cinco saem juntas: a falha de uma não atrapalha as outras. O pedido que
- * repete outro da mesma coluna, como o ensaio do `StrictMode`, é superado pelo caso de uso, e
- * não muda o estado.
+ * Liga os casos de uso ao estado da tela do quadro. Ao montar, pede a primeira página de cada
+ * coluna, e as cinco saem juntas: a falha de uma não atrapalha as outras. O pedido que repete outro
+ * da mesma coluna, como o ensaio do `StrictMode`, é superado pelo caso de uso, e não muda o estado.
+ * Soltar uma cena é `drop`: o movimento aparece na hora, pendente, e some se a gravação falhar.
  *
- * @returns as colunas, e os pedidos de recarregar e de carregar mais
+ * @returns as colunas, o aviso da última falha e os pedidos que a pessoa pode fazer
  */
 export const useBoard = (): UseBoardResult => {
-  const { loadScenes } = useUseCases();
+  const { loadScenes, moveScene } = useUseCases();
   const [state, dispatch] = useReducer(boardReducer, initialBoardViewState);
+  const [ids] = useState(() => counterIdSource('move'));
 
   const reload = useCallback(
     (step: StepId): void => {
@@ -35,10 +39,17 @@ export const useBoard = (): UseBoardResult => {
     },
     [loadScenes],
   );
+  const drop = useCallback(
+    (activeId: string, overId: string): void => {
+      const deps = { moveScene, ids, dispatch, reload };
+      void dropScene(deps, displayedBoard(state.board), activeId, overId);
+    },
+    [moveScene, ids, reload, state.board],
+  );
 
   useEffect(() => {
     for (const step of allStepIds) reload(step);
   }, [reload]);
 
-  return { columns: columnsOf(state), reload, loadMore };
+  return { columns: columnsOf(state), notice: state.notice, reload, loadMore, drop };
 };

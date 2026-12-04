@@ -4,6 +4,9 @@ import { type BoardViewState } from '@/presentation/board/state/BoardViewState';
 import { firstPageFailed } from '@/presentation/board/state/firstPageFailed';
 import { firstPageLoaded } from '@/presentation/board/state/firstPageLoaded';
 import { firstPageRequested } from '@/presentation/board/state/firstPageRequested';
+import { moveRefused } from '@/presentation/board/state/moveRefused';
+import { moveRequested } from '@/presentation/board/state/moveRequested';
+import { moveSucceeded } from '@/presentation/board/state/moveSucceeded';
 import { nextPageFailed } from '@/presentation/board/state/nextPageFailed';
 import { nextPageLoaded } from '@/presentation/board/state/nextPageLoaded';
 import { nextPageRequested } from '@/presentation/board/state/nextPageRequested';
@@ -21,4 +24,7 @@ export const boardTransitions = (state: BoardViewState): Handlers<BoardAction, B
   nextPageRequested: ({ step }) => nextPageRequested(state, step),
   nextPageLoaded: ({ step, scenes, total }) => nextPageLoaded(state, step, scenes, total),
   nextPageFailed: ({ step, message }) => nextPageFailed(state, step, message),
+  moveRequested: ({ move }) => moveRequested(state, move),
+  moveSucceeded: ({ id, scene }) => moveSucceeded(state, id, scene),
+  moveRefused: ({ id, message }) => moveRefused(state, id, message),
 });

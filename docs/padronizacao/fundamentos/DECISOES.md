@@ -204,7 +204,7 @@ ao que o código inicial usa: trocar ou remover é permitido, com registro.
 | `prettier` ^3.10 (direta) | formatação | formatação pelo ESLint | Adotada |
 | `@vitest/coverage-v8` | gate de 100% de cobertura do que é testável | relatório sem gate; cobertura só por revisão | Adotada |
 | `@playwright/test`, com o Chromium do sistema | testes em navegador real | Cypress; Playwright com navegador baixado (o Arch não declara as bibliotecas dele) | Adotada |
-| `@dnd-kit/sortable`, ao lado do `@dnd-kit/core` que já existe, atrás de uma peça nossa | reordenar na coluna | `@dnd-kit/react`, `@hello-pangea/dnd`, `pragmatic-drag-and-drop` | **Proposta** |
+| `@dnd-kit/core` sozinho, atrás de uma peça nossa (`BoardDnd`): o `@dnd-kit/sortable` não foi adotado | reordenar na coluna | `@dnd-kit/sortable` (o domínio já calcula o lugar da cena em `placeInSlot`), `@dnd-kit/react`, `@hello-pangea/dnd`, `pragmatic-drag-and-drop` | Adotada |
 | `json-server` (dev) | servidor real nos testes | `fetch` simulado | **Proposta** |
 | `@fontsource-variable/inter` | fonte autohospedada | fonte do Google | **Proposta** |
 
