@@ -1,7 +1,7 @@
 import { emptyBoardState } from '@/domain/board/state/emptyBoardState';
 import { type BoardViewState } from '@/presentation/board/state/BoardViewState';
 
-/** O estado de antes de qualquer pedido: o quadro vazio, e nenhuma coluna pediu nada. */
+/** O estado de antes de qualquer pedido: o quadro vazio, nenhuma coluna pediu nada e sem aviso. */
 export const initialBoardViewState: BoardViewState = {
   board: emptyBoardState,
   loads: {
@@ -11,4 +11,5 @@ export const initialBoardViewState: BoardViewState = {
     4: { kind: 'idle' },
     5: { kind: 'idle' },
   },
+  notice: [],
 };
