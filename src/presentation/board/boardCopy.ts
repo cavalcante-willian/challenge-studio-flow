@@ -7,4 +7,5 @@ export const boardCopy = {
   loadingMore: 'Carregando mais cenas…',
   loadMore: 'Carregar mais',
   retry: 'Tentar de novo',
+  create: 'Criar cena',
 } as const;

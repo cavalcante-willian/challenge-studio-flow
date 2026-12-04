@@ -12,4 +12,6 @@ export interface ColumnScenesProps {
   readonly more: MoreScenes;
   /** Chamado com a página que a coluna ofereceu, quando a pessoa pede mais. */
   readonly onLoadMore: (page: number) => void;
+  /** Chamado com o id da cena quando a pessoa a abre. */
+  readonly onOpen: (id: SceneId) => void;
 }

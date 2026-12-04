@@ -16,10 +16,15 @@ import { cn } from '@/presentation/ui/cn';
  * uma tabela sobre o carregamento (esqueleto, falha ou cenas), o título é o nome da etapa, e o
  * total só aparece quando o servidor o contou. `aria-busy` marca a espera da primeira página.
  *
- * @param props - a coluna e os pedidos que a pessoa pode fazer a ela
+ * @param props - a coluna e os pedidos que a pessoa pode fazer a ela, inclusive abrir uma cena
  * @returns a região da coluna
  */
-export const BoardColumn = ({ column, onReload, onLoadMore }: BoardColumnProps): ReactElement => {
+export const BoardColumn = ({
+  column,
+  onReload,
+  onLoadMore,
+  onOpen,
+}: BoardColumnProps): ReactElement => {
   const headingId = useId();
   return (
     <section
@@ -57,6 +62,7 @@ export const BoardColumn = ({ column, onReload, onLoadMore }: BoardColumnProps):
               pendingSceneIds={column.pendingSceneIds}
               more={more}
               onLoadMore={(page) => onLoadMore(column.step, page)}
+              onOpen={onOpen}
             />
           ),
         })}
