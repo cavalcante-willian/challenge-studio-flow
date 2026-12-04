@@ -2,4 +2,5 @@
 export const sceneCardCopy = {
   episode: 'Episódio',
   location: 'Local',
+  pending: 'Gravando…',
 } as const;
