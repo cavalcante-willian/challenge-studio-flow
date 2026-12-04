@@ -367,8 +367,6 @@ erros por **identificadores**, num ponto só. Ninguém escreve `htmlFor`,
 export interface FieldProps {
   /** O rótulo visível; também é o nome acessível do controle. */
   readonly label: string;
-  /** Dica do campo: lista de zero ou um item (sem `&&` no JSX); ligada ao controle por `aria-describedby`. */
-  readonly hints: readonly string[];
   /** Mensagens de erro do campo (`fieldErrors`); lista vazia quando está tudo certo. */
   readonly errors: readonly string[];
   /** O controle, recebendo os atributos de ligação já prontos. */
@@ -376,20 +374,22 @@ export interface FieldProps {
 }
 
 // presentation/ui/field/Field.tsx — a ÚNICA peça que conhece `useId`, `htmlFor` e `aria-*` de formulário
-export const Field = ({ label, hints, errors, children }: FieldProps) => {
+export const Field = ({ label, errors, children }: FieldProps) => {
   const id = useId();                                          // verificado: gera "«r8»"; o rótulo associa o campo
-  const hintIds = hints.map((_hint, index) => `${id}-hint-${index}`);
   const errorIds = errors.map((_error, index) => `${id}-error-${index}`);
   return (
     <div>
       <label htmlFor={id}>{label}</label>
-      {children({ id, 'aria-describedby': [...hintIds, ...errorIds].join(' '), 'aria-invalid': errors.length > 0 })}
-      <FieldHints ids={hintIds} texts={hints} />
+      {children({ id, 'aria-describedby': errorIds.join(' ') || undefined, 'aria-invalid': errors.length > 0 })}
       <ErrorMessages ids={errorIds} messages={errors} />
     </div>
   );
 };
 ```
+
+> O `Field` do projeto não tem `hints` (a dica de um campo): nenhum campo precisa dela hoje, e uma
+> peça sem uso não nasce. Quando um campo precisar, a dica entra como uma lista de zero ou um item,
+> ligada ao controle por `aria-describedby`, como os erros.
 
 **Regras:**
 
@@ -462,10 +462,11 @@ não existe**, e Enter/Espaço no cartão não fazem nada.
 
 ### Regras
 
-- **Alternativa de ponteiro único**: o diálogo da cena oferece **"Avançar para a próxima
-  etapa"** (e, na reordenação, "Mover para cima" / "Mover para baixo"). Quem não consegue
-  arrastar — por motor, por tela de toque difícil ou por tecnologia assistiva —
-  completa a mesma tarefa **sem arrastar**.
+- **Alternativa de ponteiro único**: o diálogo da cena oferece a **lista de etapas**, com a atual
+  e a seguinte, e o botão "Salvar" move a cena. Quem não consegue arrastar — por motor, por tela
+  de toque difícil ou por tecnologia assistiva — completa a mesma tarefa **sem arrastar**. A
+  reordenação na mesma coluna ("Mover para cima" / "Mover para baixo") não tem essa alternativa: só
+  se faz arrastando, com o ponteiro ou com o teclado.
 - **Sensor de teclado** além do de ponteiro, de modo que o arrastar também se faça
   com as setas. A instrução do leitor de tela **passa a ser verdadeira**.
 - **A "alça" é separada do cartão.** O cartão é um `<button>` que **abre** o

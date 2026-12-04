@@ -102,6 +102,35 @@ describe('presentation · board · useBoard · drop', () => {
   });
 });
 
+describe('presentation · board · useBoard · sceneSaved', () => {
+  it('a cena confirmada entra na coluna da etapa dela, e o quadro dela a mostra', async () => {
+    const { result } = setupWithMove(loadsSceneA(), moveSceneFake());
+    await waitFor(() => expect(result.current.columns[0]?.scenes).toHaveLength(1));
+    act(() => result.current.sceneSaved(aScene({ id: aSceneId('b'), step: 1 })));
+    expect(idsIn([...result.current.columns])).toEqual([['a', 'b'], [], [], [], []]);
+    expect(result.current.board[1].scenes.map(({ id }) => id)).toEqual(['a', 'b']);
+  });
+
+  it('entrega o quadro com os movimentos pendentes, de onde saem os alvos', async () => {
+    const reply = deferred<Result<Scene, MoveSceneError>>();
+    const { result } = setupWithMove(
+      loadsSceneA(),
+      moveSceneFake(() => reply.promise),
+    );
+    await waitFor(() => expect(result.current.columns[0]?.scenes).toHaveLength(1));
+    act(() => result.current.drop('a', 'column-2'));
+    expect(result.current.board[2].scenes.map(({ id }) => id)).toEqual(['a']);
+  });
+
+  it('mantém a identidade de sceneSaved entre renders', async () => {
+    const { result, rerender } = setupWithMove(loadsSceneA(), moveSceneFake());
+    const before = result.current.sceneSaved;
+    rerender();
+    expect(result.current.sceneSaved).toBe(before);
+    await waitFor(() => expect(result.current.columns[0]?.scenes).toHaveLength(1));
+  });
+});
+
 describe('presentation · board · useBoard', () => {
   it('ao montar, pede a primeira página das cinco etapas, uma consulta para cada', async () => {
     const { loadScenes } = setup();

@@ -22,6 +22,7 @@ describe('presentation · board · ColumnScenes', () => {
         pendingSceneIds={[]}
         more={{ kind: 'none' }}
         onLoadMore={vi.fn()}
+        onOpen={vi.fn()}
       />,
     );
     expect(screen.getAllByRole('listitem')).toHaveLength(2);
@@ -34,6 +35,7 @@ describe('presentation · board · ColumnScenes', () => {
         pendingSceneIds={[]}
         more={{ kind: 'none' }}
         onLoadMore={vi.fn()}
+        onOpen={vi.fn()}
       />,
     );
     expect(screen.getByText(boardCopy.emptyColumn)).toBeInTheDocument();
@@ -47,6 +49,7 @@ describe('presentation · board · ColumnScenes', () => {
         pendingSceneIds={[]}
         more={{ kind: 'none' }}
         onLoadMore={vi.fn()}
+        onOpen={vi.fn()}
       />,
     );
     expect(screen.queryByText(boardCopy.emptyColumn)).not.toBeInTheDocument();
@@ -59,6 +62,7 @@ describe('presentation · board · ColumnScenes', () => {
         pendingSceneIds={[aSceneId('b')]}
         more={{ kind: 'none' }}
         onLoadMore={vi.fn()}
+        onOpen={vi.fn()}
       />,
     );
     expect(screen.getAllByText(sceneCardCopy.pending)).toHaveLength(1);
@@ -71,6 +75,7 @@ describe('presentation · board · ColumnScenes', () => {
         pendingSceneIds={[]}
         more={{ kind: 'available', page: 2 }}
         onLoadMore={vi.fn()}
+        onOpen={vi.fn()}
       />,
     );
     expect(screen.getByRole('button', { name: boardCopy.loadMore })).toBeInTheDocument();
@@ -83,6 +88,7 @@ describe('presentation · board · ColumnScenes', () => {
         pendingSceneIds={[]}
         more={{ kind: 'available', page: 2 }}
         onLoadMore={vi.fn()}
+        onOpen={vi.fn()}
       />,
     );
     await expectNoViolations(container);

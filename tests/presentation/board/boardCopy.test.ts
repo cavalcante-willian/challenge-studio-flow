@@ -10,4 +10,8 @@ describe('presentation · board · boardCopy', () => {
   it('o botão de pedir mais e o de tentar de novo dizem o que fazem', () => {
     expect([boardCopy.loadMore, boardCopy.retry]).toEqual(['Carregar mais', 'Tentar de novo']);
   });
+
+  it('o botão de criar diz o que cria', () => {
+    expect(boardCopy.create).toBe('Criar cena');
+  });
 });

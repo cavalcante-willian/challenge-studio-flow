@@ -11,7 +11,7 @@ import { ErrorMessages } from '@/presentation/common/ErrorMessages';
  * por etapa, lado a lado, em que se arrastam as cenas. Quem rola na horizontal é o quadro, e não a
  * página, e cada coluna rola o conteúdo dela na vertical. Só renderiza o que recebe.
  *
- * @param props - as colunas, o aviso e os pedidos que a pessoa pode fazer
+ * @param props - as colunas, o aviso e os pedidos que a pessoa pode fazer, inclusive abrir uma cena
  * @returns o aviso e a região do quadro
  */
 export const Board = ({
@@ -20,8 +20,9 @@ export const Board = ({
   onReload,
   onLoadMore,
   onDrop,
+  onOpen,
 }: BoardProps): ReactElement => (
-  <div className='flex h-full flex-col gap-2'>
+  <div className='flex min-h-0 flex-1 flex-col gap-2'>
     <ErrorMessages ids={[useId()]} messages={notice} />
     <BoardDnd columns={columns} onDrop={onDrop}>
       <section aria-label={boardCopy.board} className='flex flex-1 gap-4 overflow-x-auto'>
@@ -31,6 +32,7 @@ export const Board = ({
             column={column}
             onReload={onReload}
             onLoadMore={onLoadMore}
+            onOpen={onOpen}
           />
         ))}
       </section>

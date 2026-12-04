@@ -1,3 +1,4 @@
+import { type SceneId } from '@/domain/scene/id/SceneId';
 import { type StepId } from '@/domain/step/StepId';
 import { type ColumnView } from '@/presentation/board/ColumnView';
 
@@ -13,4 +14,6 @@ export interface BoardProps {
   readonly onLoadMore: (step: StepId, page: number) => void;
   /** Chamado com a cena e o alvo quando a pessoa solta uma cena sobre um alvo. */
   readonly onDrop: (activeId: string, overId: string) => void;
+  /** Chamado com o id da cena quando a pessoa a abre. */
+  readonly onOpen: (id: SceneId) => void;
 }

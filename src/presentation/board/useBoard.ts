@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useReducer, useState } from 'react';
 
 import { displayedBoard } from '@/domain/board/state/displayedBoard';
+import { type Scene } from '@/domain/scene/Scene';
 import { type StepId } from '@/domain/step/StepId';
 import { allStepIds } from '@/domain/step/allStepIds';
 import { type UseBoardResult } from '@/presentation/board/UseBoardResult';
@@ -47,9 +48,22 @@ export const useBoard = (): UseBoardResult => {
     [moveScene, ids, reload, state.board],
   );
 
+  const sceneSaved = useCallback(
+    (scene: Scene): void => dispatch({ kind: 'sceneSaved', scene }),
+    [],
+  );
+
   useEffect(() => {
     for (const step of allStepIds) reload(step);
   }, [reload]);
 
-  return { columns: columnsOf(state), notice: state.notice, reload, loadMore, drop };
+  return {
+    columns: columnsOf(state),
+    board: displayedBoard(state.board),
+    notice: state.notice,
+    reload,
+    loadMore,
+    drop,
+    sceneSaved,
+  };
 };

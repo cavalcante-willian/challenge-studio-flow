@@ -15,10 +15,14 @@ import { cn } from '@/presentation/ui/cn';
  * inteiro, e por isso o cartão não disputa o teclado com mais nada. Enquanto a cena é arrastada, o
  * cartão no lugar de origem fica apagado, e quem acompanha a mão é a sobreposição.
  *
- * @param props - a cena e se ela está pendente
+ * @param props - a cena, se ela está pendente e o pedido de abri-la
  * @returns o cartão com a alça
  */
-export const DraggableSceneCard = ({ scene, pending }: DraggableSceneCardProps): ReactElement => {
+export const DraggableSceneCard = ({
+  scene,
+  pending,
+  onOpen,
+}: DraggableSceneCardProps): ReactElement => {
   const { setNodeRef: setDropRef } = useDroppable({ id: scene.id });
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, isDragging } = useDraggable({
     id: scene.id,
@@ -32,7 +36,7 @@ export const DraggableSceneCard = ({ scene, pending }: DraggableSceneCardProps):
       }}
       className={cn('relative', { 'opacity-40': isDragging })}
     >
-      <SceneCard scene={scene} pending={pending} />
+      <SceneCard scene={scene} pending={pending} onOpen={onOpen} />
       <Button
         ref={setActivatorNodeRef}
         variant='ghost'

@@ -50,7 +50,7 @@ export const BoardDnd = ({ columns, onDrop, children }: BoardDndProps): ReactEle
           .flatMap(({ scenes }) => scenes)
           .filter((scene) => draggingIds.includes(scene.id))
           .map((scene) => (
-            <SceneCard key={scene.id} scene={scene} pending={false} />
+            <SceneCard key={scene.id} scene={scene} pending={false} onOpen={() => undefined} />
           ))}
       </DragOverlay>
     </DndContext>

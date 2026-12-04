@@ -18,7 +18,7 @@ const setup = () => {
   const onDrop = vi.fn();
   const view = render(
     <BoardDnd columns={columns} onDrop={onDrop}>
-      <DraggableSceneCard scene={scene} pending={false} />
+      <DraggableSceneCard scene={scene} pending={false} onOpen={vi.fn()} />
     </BoardDnd>,
   );
   const handle = screen.getByRole('button', { name: dragCopy.handleLabel('Chegada') });
@@ -62,7 +62,7 @@ describe('presentation · board · BoardDnd', () => {
     render(
       <BoardDnd columns={columns} onDrop={onDrop}>
         <ColumnDropZone step={2}>
-          <DraggableSceneCard scene={scene} pending={false} />
+          <DraggableSceneCard scene={scene} pending={false} onOpen={vi.fn()} />
         </ColumnDropZone>
       </BoardDnd>,
     );

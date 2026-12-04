@@ -10,6 +10,7 @@ import { moveSucceeded } from '@/presentation/board/state/moveSucceeded';
 import { nextPageFailed } from '@/presentation/board/state/nextPageFailed';
 import { nextPageLoaded } from '@/presentation/board/state/nextPageLoaded';
 import { nextPageRequested } from '@/presentation/board/state/nextPageRequested';
+import { sceneSaved } from '@/presentation/board/state/sceneSaved';
 
 /**
  * A tabela das transições: para cada ação, a função que muda o estado. Uma ação nova que não entra
@@ -27,4 +28,5 @@ export const boardTransitions = (state: BoardViewState): Handlers<BoardAction, B
   moveRequested: ({ move }) => moveRequested(state, move),
   moveSucceeded: ({ id, scene }) => moveSucceeded(state, id, scene),
   moveRefused: ({ id, message }) => moveRefused(state, id, message),
+  sceneSaved: ({ scene }) => sceneSaved(state, scene),
 });

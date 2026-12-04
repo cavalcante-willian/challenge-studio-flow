@@ -10,7 +10,7 @@ import { boardCopy } from '@/presentation/board/boardCopy';
  * arrastável, e o rodapé do "carregar mais". Uma coluna sem cenas diz que está vazia: é um fato da
  * etapa, e não uma falta.
  *
- * @param props - as cenas, as pendentes, o que vem depois delas e o pedido de mais
+ * @param props - as cenas, as pendentes, o que vem depois delas e os pedidos de mais e de abrir
  * @returns a lista, o aviso de vazia, se for o caso, e o rodapé
  */
 export const ColumnScenes = ({
@@ -18,6 +18,7 @@ export const ColumnScenes = ({
   pendingSceneIds,
   more,
   onLoadMore,
+  onOpen,
 }: ColumnScenesProps): ReactElement => (
   <>
     {(scenes.length > 0 ? [] : [boardCopy.emptyColumn]).map((text) => (
@@ -28,7 +29,11 @@ export const ColumnScenes = ({
     <ul className='space-y-2'>
       {scenes.map((scene) => (
         <li key={scene.id}>
-          <DraggableSceneCard scene={scene} pending={pendingSceneIds.includes(scene.id)} />
+          <DraggableSceneCard
+            scene={scene}
+            pending={pendingSceneIds.includes(scene.id)}
+            onOpen={onOpen}
+          />
         </li>
       ))}
     </ul>

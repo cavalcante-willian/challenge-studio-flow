@@ -1,3 +1,4 @@
+import { type SceneId } from '@/domain/scene/id/SceneId';
 import { type StepId } from '@/domain/step/StepId';
 import { type ColumnView } from '@/presentation/board/ColumnView';
 
@@ -9,4 +10,6 @@ export interface BoardColumnProps {
   readonly onReload: (step: StepId) => void;
   /** Chamado com a etapa e a página que a coluna ofereceu, quando a pessoa pede mais. */
   readonly onLoadMore: (step: StepId, page: number) => void;
+  /** Chamado com o id da cena quando a pessoa a abre. */
+  readonly onOpen: (id: SceneId) => void;
 }
