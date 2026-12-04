@@ -4,7 +4,8 @@ import { type MockInstance, describe, expect, it, vi } from 'vitest';
 import { type LogLevel } from '@/domain/log/LogLevel';
 import { consoleLogSink } from '@/infrastructure/log/sink/consoleLogSink';
 
-type Spies = Record<LogLevel, MockInstance>;
+// `critical` não tem método próprio: sai no método de erro do console
+type Spies = Record<Exclude<LogLevel, 'critical'>, MockInstance>;
 
 const spyOnWriters = (): Spies => ({
   debug: vi.spyOn(console, 'debug').mockImplementation(() => undefined),
@@ -32,6 +33,12 @@ describe('infrastructure · log · sink · consoleLogSink', () => {
     sink.write('warn', 'linha warn');
     sink.write('error', 'linha error');
     expect(writtenLevels(spies)).toEqual(expected);
+  });
+
+  it('o nível `critical` passa por qualquer mínimo e sai no método de erro', () => {
+    const spies = spyOnWriters();
+    consoleLogSink('error').write('critical', 'linha critical');
+    expect(spies.error).toHaveBeenCalledWith('linha critical');
   });
 
   it('escreve a linha como veio, no método do nível dela', () => {

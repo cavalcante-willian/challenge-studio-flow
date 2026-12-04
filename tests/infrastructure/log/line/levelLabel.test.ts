@@ -10,6 +10,7 @@ describe('infrastructure · log · line · levelLabel', () => {
     ['info', 'INFO    '],
     ['warn', 'WARN    '],
     ['error', 'ERROR   '],
+    ['critical', 'CRITICAL'],
   ])('escreve %s em maiúsculas e com 8 caracteres', (level, expected) => {
     expect(levelLabel(level)).toBe(expected);
   });

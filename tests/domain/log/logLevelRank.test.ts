@@ -7,9 +7,16 @@ describe('domain · log · logLevelRank', () => {
     expect(logLevelRank.debug).toBeLessThan(logLevelRank.info);
     expect(logLevelRank.info).toBeLessThan(logLevelRank.warn);
     expect(logLevelRank.warn).toBeLessThan(logLevelRank.error);
+    expect(logLevelRank.error).toBeLessThan(logLevelRank.critical);
   });
 
   it('tem uma entrada para cada nível, e nenhuma a mais', () => {
-    expect(Object.keys(logLevelRank).sort()).toEqual(['debug', 'error', 'info', 'warn']);
+    expect(Object.keys(logLevelRank).sort()).toEqual([
+      'critical',
+      'debug',
+      'error',
+      'info',
+      'warn',
+    ]);
   });
 });
