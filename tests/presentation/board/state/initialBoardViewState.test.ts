@@ -26,4 +26,8 @@ describe('presentation · board · state · initialBoardViewState', () => {
     });
     expect(initialBoardViewState.board.pending).toEqual([]);
   });
+
+  it('não há aviso de falha', () => {
+    expect(initialBoardViewState.notice).toEqual([]);
+  });
 });
