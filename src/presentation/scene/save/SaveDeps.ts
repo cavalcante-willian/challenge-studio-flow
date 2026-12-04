@@ -1,0 +1,13 @@
+import { type CreateScene } from '@/application/scene/createScene/CreateScene';
+import { type MoveScene } from '@/application/scene/moveScene/MoveScene';
+import { type UpdateScene } from '@/application/scene/updateScene/UpdateScene';
+import { type Scene } from '@/domain/scene/Scene';
+
+/** O que os envios do formulário da cena precisam: os casos de uso e onde contar o resultado. */
+export interface SaveDeps {
+  readonly createScene: CreateScene;
+  readonly updateScene: UpdateScene;
+  readonly moveScene: MoveScene;
+  /** Conta ao quadro uma cena que o servidor confirmou, criada ou editada. */
+  readonly saved: (scene: Scene) => void;
+}
