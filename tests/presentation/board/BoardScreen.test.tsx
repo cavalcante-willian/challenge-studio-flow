@@ -46,7 +46,7 @@ const column = (step: 1 | 2 | 3 | 4 | 5) => screen.getByRole('region', { name: s
 describe('presentation · board · BoardScreen', () => {
   it('mostra o esqueleto das cinco colunas até as cenas chegarem', () => {
     renderScreen(loadScenesFake(() => ({ kind: 'superseded' })));
-    expect(screen.getAllByRole('status')).toHaveLength(5);
+    expect(screen.getAllByText(boardCopy.loadingColumn)).toHaveLength(5);
   });
 
   it('mostra as cenas de cada etapa na coluna dela, com o total', async () => {
