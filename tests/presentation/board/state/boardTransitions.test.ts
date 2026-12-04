@@ -41,6 +41,18 @@ describe('presentation · board · state · boardTransitions', () => {
     ).toEqual(['idle', 'idle', 'idle']);
   });
 
+  it('a cena confirmada de uma criação ou edição entra no quadro, sem pendente nem aviso', () => {
+    const next = matchKind(
+      { kind: 'sceneSaved', scene: aScene({ step: 2 }) },
+      boardTransitions(aBoardViewState()),
+    );
+    expect([next.board.confirmed[2].scenes.length, next.board.pending, next.notice]).toEqual([
+      1,
+      [],
+      [],
+    ]);
+  });
+
   it('as ações de movimento chegam aos pendentes e ao aviso', () => {
     const state = aBoardViewState();
     expect(

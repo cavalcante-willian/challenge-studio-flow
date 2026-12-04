@@ -13,8 +13,10 @@ import { aColumnOf } from '@tests/support/factories/aColumnOf';
 import { aColumnView } from '@tests/support/factories/aColumnView';
 import { aTotalCount } from '@tests/support/factories/aTotalCount';
 
-const renderColumn = (column: ColumnView, handlers = { onReload: vi.fn(), onLoadMore: vi.fn() }) =>
-  render(<BoardColumn column={column} {...handlers} />);
+const renderColumn = (
+  column: ColumnView,
+  handlers = { onReload: vi.fn(), onLoadMore: vi.fn(), onOpen: vi.fn() },
+) => render(<BoardColumn column={column} {...handlers} />);
 
 describe('presentation · board · BoardColumn', () => {
   it('é uma região nomeada pelo nome da etapa, um h2', () => {
@@ -37,6 +39,7 @@ describe('presentation · board · BoardColumn', () => {
     renderColumn(aColumnView({ step: 4, load: { kind: 'failure', message: 'Sem conexão.' } }), {
       onReload,
       onLoadMore: vi.fn(),
+      onOpen: vi.fn(),
     });
     expect(screen.getByRole('alert')).toHaveTextContent('Sem conexão.');
     await userEvent.setup().click(screen.getByRole('button', { name: boardCopy.retry }));
@@ -66,6 +69,7 @@ describe('presentation · board · BoardColumn', () => {
     renderColumn(aColumnView({ step: 2, load: readyLoad(1, aTotalCount(45)) }), {
       onReload: vi.fn(),
       onLoadMore,
+      onOpen: vi.fn(),
     });
     await userEvent.setup().click(screen.getByRole('button', { name: boardCopy.loadMore }));
     expect(onLoadMore).toHaveBeenCalledWith(2, 2);

@@ -19,6 +19,7 @@ const renderBoard = (notice: readonly string[] = []) =>
       onReload={vi.fn()}
       onLoadMore={vi.fn()}
       onDrop={vi.fn()}
+      onOpen={vi.fn()}
     />,
   );
 
