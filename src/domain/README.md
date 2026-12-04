@@ -244,7 +244,9 @@ e o cálculo de **onde uma cena solta fica**. Nenhum código de negócio usa `Da
   dados vão em `LogField` nomeados (`logFieldOf`), nunca dentro de uma frase. `logAt` registra no nível
   dado, e `logLevelOf` escreve como tabela o nível de cada categoria de erro: uma recusa de regra é
   `info`, uma cena que sumiu é `warn`, uma falha do servidor é `error`, e um pedido superado, que é
-  só um detalhe para quem desenvolve, é `debug`. `LogLevel` tem só os níveis que alguém emite hoje. `logLevelRank` dá a cada nível um número, da menor gravidade para a maior, e
+  só um detalhe para quem desenvolve, é `debug`. `critical` é o nível do que ninguém previu, e só a última rede o emite; `errorFieldsOf`
+  transforma o que foi lançado nos campos do evento (o nome, a mensagem e a pilha de um `Error`, ou o
+  valor, para o resto). `LogLevel` tem só os níveis que alguém emite hoje. `logLevelRank` dá a cada nível um número, da menor gravidade para a maior, e
   `isAtLeastLevel` diz se um nível é tão grave quanto um mínimo: é o que permite a um destino do log
   deixar passar só o que vale a partir de um nível.
 
@@ -359,12 +361,13 @@ src/domain
 │       └── ValidationError.ts                # a união da categoria
 ├── log                                       # o vocabulário de log
 │   ├── isAtLeastLevel.ts                     # o nível é tão grave quanto o mínimo, ou mais
+│   ├── errorFieldsOf.ts                      # o que foi lançado → os campos do evento
 │   ├── logAt.ts                              # registrar um evento no nível dado
 │   ├── logFieldOf.ts                         # o campo nomeado de um evento
 │   ├── LogField.ts                           # um dado do evento: nome e valor
 │   ├── logLevelOf.ts                         # categoria do erro → nível, como tabela
 │   ├── logLevelRank.ts                       # a gravidade de cada nível, como número
-│   ├── LogLevel.ts                           # debug | info | warn | error
+│   ├── LogLevel.ts                           # debug | info | warn | error | critical
 │   └── LogRecorder.ts                        # a única operação que um adaptador implementa
 ├── match                                     # o despacho por tabela sobre uniões
 │   ├── Handlers.ts                           # uma entrada obrigatória por kind da união
@@ -591,6 +594,7 @@ Atualize-a a cada PR que mudar a árvore.
 |---|---|
 | `success`, `failure` e a operação-base `resolve` | `success.test.ts`, `failure.test.ts` |
 | `newActionId`, `ActionId` | `newActionId.test.ts` (usa o identificador da porta, pede um novo a cada gesto, e o tipo recusa um texto solto) |
+| `errorFieldsOf` | `errorFieldsOf.test.ts` (um `Error` vira o nome, a mensagem e a pilha; o resto vira um campo só, sem ser convertido) |
 | `logFieldOf`, `logAt`, `logLevelOf` | os três `*.test.ts` de mesmo nome (o nome e o valor separados, o nível dado e os campos na ordem, e uma entrada por categoria de erro, sem nenhuma a mais) |
 | `parseProductionId` | `parseProductionId.test.ts` (o texto lido como o próprio id, e o vazio e o só de espaços recusados com `InvalidProductionId`) |
 | `parseSceneId`, `isNonBlankText`, `parseStepId`, `stepById` | os quatro `*.test.ts` de mesmo nome (o texto vazio e só de espaços recusados, as cinco etapas aceitas, e a etapa 0, a 6, a fracionária e `NaN` recusadas) |
@@ -670,8 +674,8 @@ Peças sem teste próprio, só de tipos, que o compilador confere e que cada pe�
 | #20 | Acrescenta a leitura dos formulários: `ValidationFailed` (`SFL-VAL-FRM-001`), o pacote `validation` (`bothValid`, `mergeFieldErrors`, `readOptionalField`) e `readNewScene` e `readSceneChanges`, que leem o texto digitado e devolvem todos os erros de campo de uma vez. |
 | #21 | Acrescenta o estado do quadro: `Board` (uma coluna por etapa) e as operações sobre ele, e `board/state` (`BoardState` com o confirmado e os movimentos pendentes, `displayedBoard`, e `moveStarted`, `moveConfirmed`, `moveFailed` e `columnLoaded`). O estado é do domínio, e não de React, porque as transições são regras. |
 | #22 | Acrescenta as produções: `Production`, `ProductionId` com `parseProductionId` (e `InvalidProductionId`, `SFL-VAL-PRD-001`), e a porta `ProductionFetcher`, com `ProductionGatewayError`. A regra `isNonBlankText` sai de `scene/id/rule` para `text/rule`, porque o id de cena e o de produção a compartilham. |
-
 | #24 | Acrescenta o que o quadro só de leitura precisa: `match` (`Handlers` e `matchKind`, o despacho exaustivo por tabela), `hasMorePages`, `pageQueryOf`, `addScenes` e `scenesLoaded`, que juntam ao quadro uma página que chegou sem trocar a coluna. |
+| #27 | `LogLevel` ganha o nível `critical`, o maior, só da última rede: `logLevelRank` passa a ter cinco níveis. Acrescenta `errorFieldsOf`, que transforma o que foi lançado nos campos do evento. |
 
 ## Histórico de mudanças internas
 

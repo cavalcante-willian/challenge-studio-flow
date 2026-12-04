@@ -140,6 +140,11 @@ domínio inteiro. É também o único lugar onde se captura exceção com `try/c
 
 - **`id/`** — `randomIdSource`, o `IdSource` do navegador: um UUID v4 novo a cada chamada, com
   `crypto.randomUUID`.
+- **`browser/`** — `captureGlobalErrors`, a última rede do que acontece fora de qualquer `try` e fora
+  da renderização: ouve o `error` e o `unhandledrejection` da janela e registra cada um como um
+  evento `critical` (`app.uncaught_error` e `app.unhandled_rejection`), com o nome, a mensagem e a
+  pilha. Não trata nada nem esconde nada, e o navegador segue como seguiria. Instala-se uma vez, na
+  partida. `GlobalErrorTarget` é só o que ela pede à janela.
 - **`time/`** — `systemInstantSource`, o `InstantSource` do projeto e o **único código que usa `Date`**:
   lê o relógio de parede e o devolve em UTC. Serve para carimbar eventos, e nunca para medir duração,
   que é do relógio monotônico do cliente HTTP. `instantOrThrow` marca o texto como `Instant` e lança se
@@ -156,6 +161,9 @@ cada PR que mudar a árvore:
 
 ```text
 src/infrastructure
+├── browser                                   # a janela do navegador
+│   ├── captureGlobalErrors.ts                # o erro e a promessa rejeitada que ninguém tratou viram evento `critical`
+│   └── GlobalErrorTarget.ts                  # o que a captura pede à janela: ouvir os dois eventos
 ├── http                                      # o cliente HTTP
 │   ├── contract                              # o que os adaptadores veem do cliente
 │   │   ├── Fetcher.ts                        # a função que envia pela rede, com a forma do fetch
@@ -360,6 +368,7 @@ Atualize-a a cada PR que mudar a árvore.
 | `sceneEditToJson` | `sceneEditToJson.test.ts` (só os campos da edição e o `updatedAt`, o episódio como texto, o texto vazio como valor, e nunca o id, a etapa, a posição nem o carimbo de criação) |
 | `sceneCreateToJson` | `sceneCreateToJson.test.ts` (a cena inteira, com o episódio como texto e os carimbos como texto ISO, o texto vazio como valor, nunca o `columnId` nem a `version`, e sempre na mesma ordem) |
 | `productionIdFrom`, `productionNameFrom`, `productionFromJson`, `productionsFromJson` | os quatro `*.test.ts` de mesmo nome (o id e o nome lidos, a descrição ausente ou `null` como texto vazio, um campo desconhecido ignorado, e cada campo obrigatório ausente, vazio ou de outro tipo como `MalformedResponse`; a lista na ordem do servidor, a vazia como lista, e uma lista com um item inválido recusada inteira) |
+| `captureGlobalErrors` | `captureGlobalErrors.test.ts` (o erro que ninguém tratou vira `app.uncaught_error` e a promessa rejeitada vira `app.unhandled_rejection`, ambos `critical`; só registra, e não impede o evento de seguir) |
 | `httpProductionFetcher` | `httpProductionFetcher.test.ts` (o `GET` em `/productions` sem consulta nem corpo e com o gesto, o mesmo sinal levado ao cliente, as produções lidas na ordem do corpo, o 404 como `UnexpectedStatus`, a falha de recurso que sumiu estreitada para 404 inesperado, `MalformedResponse` e a falha do cliente repassada) |
 | `integrationFailureOf` | `integrationFailureOf.test.ts` (a falha de integração passa como veio, e a de recurso que sumiu vira um 404 inesperado) |
 | `httpSceneCreator` | `httpSceneCreator.test.ts` (o `POST` em `/scenes` com a cena inteira e o gesto, o episódio como texto no corpo, a cena como o servidor a confirmou, o 404 como `UnexpectedStatus`, `MalformedResponse` e a falha do cliente repassada; com o verbo trocado, dois testes caem) |
@@ -400,6 +409,7 @@ Peças sem teste próprio, só de tipos, que o compilador confere e que cada pe�
 | #17 | `secretPatterns` passa a se chamar `knownSecretPatterns`: o tipo é `SecretPattern`, a lista das formas conhecidas é `knownSecretPatterns`, e os dois nomes deixam de diferir só pelo plural e pela primeira letra. |
 | #19 | Acrescenta `httpSceneCreator`, que grava a cena nova com um `POST` em `/scenes`, com a cena inteira em texto (`SceneCreatePayload` e `sceneCreateToJson`); `HttpRequest.method` ganha `POST`. |
 | #22 | Acrescenta `httpProductionFetcher`, que busca as produções com um `GET` em `/productions`, e os leitores `productionFromJson`, `productionsFromJson`, `productionIdFrom` e `productionNameFrom`; `integrationFailureOf` estreita a falha do cliente para integração numa listagem. |
+| #27 | Acrescenta `browser/captureGlobalErrors`, que registra como `critical` o erro e a promessa rejeitada que ninguém tratou; `consoleWriters` escreve `critical` em `console.error`. |
 
 ## Histórico de mudanças internas
 
