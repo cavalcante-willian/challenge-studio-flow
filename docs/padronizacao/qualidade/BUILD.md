@@ -499,7 +499,7 @@ que evita descobrir uma incompatibilidade no meio de um PR.
 
 **Dependências a acrescentar** (cada uma já justificada no documento de origem):
 `prettier`, `eslint-plugin-jsx-a11y`, `axe-core`, `json-server` (testes de
-integração com servidor real), `@dnd-kit/sortable` (reordenação),
+integração com servidor real),
 `@vitest/coverage-v8` (o gate de 100% de [`TESTES.md`](TESTES.md#8-cobertura-mínima)),
 `@playwright/test` (navegador real, com o Chromium do sistema) e, se for decidido,
 `@fontsource-variable/inter`.
@@ -752,7 +752,7 @@ O que muda nos arquivos atuais para que o projeto cumpra este documento:
 | 6 | `.prettierrc` **contradiz** o ESLint | **uma** fonte (semi, aspas simples, vírgula final); `prettier` como dependência direta | 9 |
 | 7 | `.editorconfig` mínimo (só `[*]`) | seções por tipo: código a 100 colunas, Markdown sem limite, Rust com 4, Makefile com tabulação, binários e lock *unset* | 9 |
 | 8 | `vite.config.ts`: `sourcemap: true`, `manualChunks` objeto, sem alias | `sourcemap: 'hidden'`, **sem** `manualChunks`, `resolve.alias` (`@`), bloco `test` | 2, 5 e 6 |
-| 9 | `tailwindcss` em `dependencies`; `prettier` implícito | `tailwindcss` em `devDependencies`; `prettier`, `axe-core`, `eslint-plugin-jsx-a11y`, `json-server`, `@dnd-kit/sortable` declarados | 7 |
+| 9 | `tailwindcss` em `dependencies`; `prettier` implícito | `tailwindcss` em `devDependencies`; `prettier`, `axe-core`, `eslint-plugin-jsx-a11y`, `json-server` declarados | 7 |
 | 10 | Vite 6, Vitest 3, TypeScript 5.8, React 19.1, `react-router-dom` 7.6 | o conjunto da seção 6 | 6 |
 | 11 | scripts: `dev`, `build`, `lint`, `preview` (e `test*` acrescentados) | os scripts da seção 8, com `check` | 8 |
 | 12 | `index.html`: `lang="en"` e fonte do Google | `lang="pt-BR"`; fonte autohospedada | [`INTERFACE.md`](../codigo/INTERFACE.md#6-acessibilidade-o-contrato), [`SEGURANCA.md`](SEGURANCA.md#1-sem-telemetria-e-sem-terceiros) |

@@ -14,8 +14,9 @@ por um hook de tela, que pega os casos de uso do contexto, e o componente só ap
 
 A **base** da apresentação são os primitivos de interface, a moldura da página, o contexto dos casos
 de uso e o componente que mostra erro. Sobre ela está o **quadro só de leitura**: carrega as cenas de
-cada etapa, mostra o carregando, o vazio e a falha de cada coluna, e pede mais páginas. Ainda não se
-arrasta, não se abre nem se cria uma cena, e nenhum ponto de entrada monta a tela: a raiz virá depois.
+cada etapa, mostra o carregando, o vazio e a falha de cada coluna, e pede mais páginas. Sobre ele está
+o **arrastar**: soltar uma cena na etapa seguinte, ou noutro lugar da mesma coluna, a move e a grava.
+Ainda não se abre nem se cria uma cena, e nenhum ponto de entrada monta a tela: a raiz virá depois.
 
 - **`ui`** — os primitivos de interface, sem regra de negócio. `cn` junta classes e resolve o conflito
   do Tailwind: a última vence. `Button` e `Input` são o `<button>` e o `<input>` nativos com a
@@ -45,9 +46,9 @@ arrasta, não se abre nem se cria uma cena, e nenhum ponto de entrada monta a te
   reducer, o único escritor: `BoardViewState` guarda o estado do quadro, que é do domínio, e o
   carregamento de cada coluna, que é só da tela. `ColumnLoad` é uma união (`idle`, `loading`,
   `failure` e `ready`, esta com as páginas que chegaram, o total do servidor e o que vem depois,
-  `MoreScenes`), e nunca três booleanos. `BoardAction` tem seis ações, duas famílias de três (pediu,
-  chegou, falhou): a primeira página, que é a carga e a recarga, e a seguinte, que é o "carregar
-  mais". `boardReducer` só despacha, por tabela (`boardTransitions`), e cada transição é uma
+  `MoreScenes`), e nunca três booleanos. `BoardAction` tem nove ações, três famílias de três (pediu,
+  chegou, falhou): a primeira página, que é a carga e a recarga, a seguinte, que é o "carregar
+  mais", e o movimento de uma cena. `boardReducer` só despacha, por tabela (`boardTransitions`), e cada transição é uma
   função: a falha de uma coluna não mexe nas outras, a recarga troca as cenas da coluna, e a página
   seguinte se junta a elas sem duplicar. O **carregamento** é `loadColumnPage`, que pede uma página
   ao caso de uso e conta ao quadro que pediu, que chegou ou que falhou, com a mensagem do erro; o
@@ -61,6 +62,23 @@ arrasta, não se abre nem se cria uma cena, e nenhum ponto de entrada monta a te
   "Tentar de novo") ou as cenas (`ColumnScenes`). Uma coluna pronta e sem cenas diz que a etapa está
   vazia. O rodapé (`MoreFooter`) também sai de uma tabela: nada, "Carregar mais", a espera da
   página, ou a falha dela com "Tentar de novo", que não esconde as cenas que já chegaram.
+- **`board/dnd` e o movimento** — o arrastar é uma peça nossa, atrás da qual a biblioteca
+  (`@dnd-kit/core`) pode ser trocada. `BoardDnd` configura os sensores (o de ponteiro só começa
+  depois de `DRAG_ACTIVATION_DELAY_MS`, 200 ms, e tolera `DRAG_TOLERANCE_PX`, 5 px; e o de teclado),
+  os anúncios em português para o leitor de tela (`announcementsFor`, com as instruções de
+  `dragCopy`, que dizem a verdade: há teclado) e a sobreposição que acompanha a mão. Só diz ao
+  `onDrop` qual cena foi solta sobre qual alvo. O alvo é uma coluna (`columnDropId`) ou outra cena, e
+  `toDropTarget` o traduz no `DropTarget` do domínio. `moveIntentOf` diz o que soltar quer dizer: só
+  é movimento quando a cena e o alvo existem, a cena não foi solta sobre ela mesma, há lugar para ela
+  e a regra do fluxo permite, que é a mesma etapa ou a seguinte. O que a regra recusa nem chega a ser
+  pedido ao servidor, e a cena volta ao lugar, sem alarme. `DraggableSceneCard` arrasta pela alça, um
+  botão com nome ("Arrastar a cena X"), e não pelo cartão inteiro; é também alvo de soltura.
+  `ColumnDropZone` é a coluna como alvo, e só destaca a borda quando há uma cena sobre ela.
+  `dropScene` faz o movimento (`runMove`): a tela o mostra na hora, marcado como pendente (a cena fica
+  mais apagada e diz "Gravando…"), e o caso de uso o grava. Se o servidor confirma, o pendente vira o
+  que ele devolveu; se a gravação falha, o pendente sai, junto dos seguintes da mesma cena, a mensagem
+  do erro vira o aviso, um alerta acima do quadro, e as colunas de origem e de destino são
+  recarregadas. Só mover e reordenar são otimistas.
 - **`scene/card`** — `SceneCard` mostra o título (`h3`, abaixo do `h2` da coluna), o episódio e, quando
   há, o local; só mostra, e não é um controle.
 
@@ -82,8 +100,12 @@ src/presentation
 │   ├── BoardColumn.tsx                       # a coluna, sem estado próprio
 │   ├── BoardColumnProps.ts                   # as props: a coluna e os pedidos a ela
 │   ├── boardCopy.ts                          # os textos do quadro
+│   ├── BoardDnd.tsx                          # o arrastar: sensores, anúncios e sobreposição
+│   ├── BoardDndProps.ts                      # as props: as colunas, o pedido de soltar e o quadro
 │   ├── BoardProps.ts                         # as props: as colunas e os pedidos
 │   ├── BoardScreen.tsx                       # liga o hook ao quadro
+│   ├── ColumnDropZone.tsx                    # a coluna como alvo de soltura
+│   ├── ColumnDropZoneProps.ts                # as props: a etapa e o conteúdo
 │   ├── ColumnFailure.tsx                     # a falha da coluna, com "Tentar de novo"
 │   ├── ColumnFailureProps.ts                 # as props: a mensagem e o pedido de tentar de novo
 │   ├── columnsOf.ts                          # o estado da tela → uma coluna por etapa
@@ -91,14 +113,43 @@ src/presentation
 │   ├── ColumnScenesProps.ts                  # as props: as cenas, o que vem depois e o pedido
 │   ├── ColumnSkeleton.tsx                    # a espera da primeira página
 │   ├── ColumnView.ts                         # uma coluna como a tela a mostra
+│   ├── counterIdSource.ts                    # os identificadores dos movimentos pendentes
+│   ├── dnd
+│   │   ├── activeSceneOf.ts                  # a cena arrastada, pelo identificador
+│   │   ├── announcementsFor.ts               # os anúncios do arrastar, em português
+│   │   ├── columnDropId.ts                   # o identificador de uma coluna como alvo
+│   │   ├── columnLabelsOf.ts                 # o nome da coluna de um alvo, para o leitor de tela
+│   │   ├── columnTargetOf.ts                 # o alvo de uma coluna
+│   │   ├── DRAG_ACTIVATION_DELAY_MS.ts       # 200 ms de espera antes de arrastar
+│   │   ├── dragCopy.ts                       # os textos do arrastar
+│   │   ├── DRAG_TOLERANCE_PX.ts              # 5 px de tolerância durante a espera
+│   │   ├── moveIntentFor.ts                  # o movimento de uma cena para um alvo
+│   │   ├── moveIntentOf.ts                   # o que soltar a cena sobre o alvo quer dizer
+│   │   ├── MoveIntent.ts                     # a cena, o alvo e o lugar
+│   │   ├── NoDropTarget.ts                   # o identificador não é de nenhum alvo
+│   │   ├── NoMove.ts                         # soltar não é um movimento
+│   │   ├── nothingToMove.ts                  # o valor de NoMove
+│   │   ├── pointerSensorOptions.ts           # espera e tolerância do sensor de ponteiro
+│   │   ├── requireOtherTarget.ts             # recusa a cena solta sobre ela mesma
+│   │   ├── sceneLabelsOf.ts                  # o nome da cena de um alvo, para o leitor de tela
+│   │   ├── sceneTargetOf.ts                  # o alvo de uma cena
+│   │   ├── sceneTitleOf.ts                   # o título de uma cena, para o leitor de tela
+│   │   ├── targetLabelOf.ts                  # o nome de um alvo, para o leitor de tela
+│   │   ├── toDropTarget.ts                   # o identificador de um alvo → DropTarget do domínio
+│   │   └── unknownDropTarget.ts              # o valor de NoDropTarget
+│   ├── DraggableSceneCard.tsx                # o cartão arrastável pela alça, e alvo de soltura
+│   ├── DraggableSceneCardProps.ts            # as props: a cena e se está pendente
+│   ├── DropSceneDeps.ts                      # o que dropScene precisa
+│   ├── dropScene.ts                          # uma cena solta: o movimento, se for permitido
 │   ├── loadColumnPage.ts                     # pede uma página e conta ao quadro o que aconteceu
 │   ├── MoreFooter.tsx                        # o rodapé do "carregar mais", por tabela
 │   ├── MoreFooterProps.ts                    # as props: o que a coluna oferece e o pedido
+│   ├── runMove.ts                            # faz o movimento: mostra, grava, confirma ou desfaz
 │   ├── state                                 # o estado da tela do quadro: um escritor só
-│   │   ├── BoardAction.ts                    # as seis ações, por kind
+│   │   ├── BoardAction.ts                    # as nove ações, por kind
 │   │   ├── boardReducer.ts                   # só despacha, por tabela
 │   │   ├── boardTransitions.ts               # a tabela: uma função por ação
-│   │   ├── BoardViewState.ts                 # o estado do quadro e o carregamento de cada coluna
+│   │   ├── BoardViewState.ts                 # o quadro, o carregamento de cada coluna e o aviso
 │   │   ├── ColumnLoad.ts                     # idle | loading | failure | ready
 │   │   ├── firstPageActions.ts               # as ações da primeira página
 │   │   ├── firstPageFailed.ts                # a primeira página falhou: a mensagem
@@ -106,6 +157,9 @@ src/presentation
 │   │   ├── firstPageRequested.ts             # pediu a primeira página: a espera
 │   │   ├── initialBoardViewState.ts          # o estado antes de qualquer pedido
 │   │   ├── MoreScenes.ts                     # none | available | loading | failed
+│   │   ├── moveRefused.ts                    # a gravação falhou: o pendente sai e o erro vira aviso
+│   │   ├── moveRequested.ts                  # soltou num lugar permitido: entra nos pendentes
+│   │   ├── moveSucceeded.ts                  # o servidor confirmou: o pendente vira o que ele devolveu
 │   │   ├── nextPageActions.ts                # as ações da página seguinte
 │   │   ├── nextPageFailed.ts                 # a página seguinte falhou: a mensagem e a página
 │   │   ├── nextPageLoaded.ts                 # a página seguinte chegou: junta as cenas
@@ -171,8 +225,10 @@ src/presentation
 
 ## Dependências externas
 
-`react`, `react-router-dom`, `@headlessui/react`, `lucide-react`, `class-variance-authority`, `clsx`
-e `tailwind-merge`. Todas são só da apresentação, e nenhuma outra camada as importa.
+`react`, `react-router-dom`, `@headlessui/react`, `lucide-react`, `@dnd-kit/core`,
+`class-variance-authority`, `clsx` e `tailwind-merge`. Todas são só da apresentação, e nenhuma outra
+camada as importa. O `@dnd-kit/sortable` não foi adotado: o domínio já calcula o lugar da cena
+(`placeInSlot`), e o `core` basta para o ponteiro e o teclado.
 
 ## Testes
 
@@ -209,10 +265,16 @@ que toda peça com valor em execução tenha o teste no mesmo caminho, e a tabel
 | `boardReducer`, `boardTransitions`, `initialBoardViewState`, `withLoad`, `whenReady`, `readyLoad` | os seis `*.test.ts` de mesmo nome (pedir, receber e pedir mais levam a coluna do esqueleto às cenas das duas páginas; a falha e a recarga; o estado recebido intacto; só a coluna pronta é transformada; a página seguinte oferecida acompanha as que chegaram) |
 | `firstPageRequested`, `firstPageLoaded`, `firstPageFailed`, `nextPageRequested`, `nextPageLoaded`, `nextPageFailed` | os seis `*.test.ts` de mesmo nome (a espera, as cenas trocadas ou juntas sem duplicar, o total do servidor, a mensagem do erro, e as outras colunas e o quadro intactos) |
 | `firstPageActions`, `nextPageActions`, `loadColumnPage` | os três `*.test.ts` de mesmo nome (as três ações de cada família; pedir e depois chegar ou falhar, com a mensagem do erro; o pedido superado sem contar nada; a consulta com o tamanho do projeto; a página que não existe sem chamar o caso de uso) |
-| `columnsOf`, `totalsOf`, `useBoard` | os três `*.test.ts*` de mesmo nome (uma coluna por etapa na ordem do fluxo, o movimento pendente na coluna de destino, o total só da coluna pronta; as cinco primeiras páginas pedidas ao montar, a falha de uma que não atrapalha as outras, `reload`, `loadMore` e a identidade estável dos pedidos) |
+| `columnsOf`, `totalsOf`, `useBoard` | os três `*.test.ts*` de mesmo nome (uma coluna por etapa na ordem do fluxo, o movimento pendente na coluna de destino, o total só da coluna pronta; as cinco primeiras páginas pedidas ao montar, a falha de uma que não atrapalha as outras, `reload`, `loadMore` e a identidade estável dos pedidos; `drop` mostra a cena na etapa seguinte na hora, pendente, a confirma, a desfaz com aviso e recarga na falha, e não chama o caso de uso quando a regra recusa) |
 | `boardCopy`, `sceneCardCopy` | os dois `*.test.ts` de mesmo nome (nenhum texto vazio) |
 | `Board`, `BoardColumn`, `BoardScreen`, `ColumnSkeleton`, `ColumnFailure`, `ColumnScenes`, `MoreFooter` | os sete `*.test.tsx` de mesmo nome (a região com nome e uma coluna por etapa; o esqueleto, a falha, as cenas e o vazio de cada coluna; o rodapé de cada estado; e a tela de ponta a ponta com o caso de uso falso: cenas na coluna da etapa, a falha de uma coluna, "Tentar de novo", "Carregar mais"; e sem violação do `axe`) |
-| `SceneCard` | `SceneCard.test.tsx` (o título como `h3`, o episódio, o local só quando há, sem controle, e sem violação do `axe`) |
+| `SceneCard` | `SceneCard.test.tsx` (o título como `h3`, o episódio, o local só quando há, sem controle, "Gravando…" e mais apagado só quando pendente, e sem violação do `axe`) |
+| `moveRequested`, `moveSucceeded`, `moveRefused` | os três `*.test.ts` de mesmo nome (o movimento entra nos pendentes e a tela já o mostra, o aviso anterior sai; o pendente vira a cena que o servidor devolveu; a falha tira o movimento e os seguintes da mesma cena, e só deles, e vira aviso) |
+| `columnDropId`, `DRAG_ACTIVATION_DELAY_MS`, `DRAG_TOLERANCE_PX`, `pointerSensorOptions`, `nothingToMove`, `unknownDropTarget`, `dragCopy` | os sete `*.test.ts` de mesmo nome (os valores e os textos do arrastar, em português) |
+| `toDropTarget`, `columnTargetOf`, `sceneTargetOf`, `activeSceneOf`, `requireOtherTarget`, `moveIntentFor`, `moveIntentOf` | os sete `*.test.ts` de mesmo nome (soltar sobre uma coluna leva a cena ao fim dela, e sobre uma cena a põe no lugar dela; o identificador que não é de nada não é um alvo; pular ou voltar etapa, soltar sobre si mesmo e cena ou alvo inexistentes não são movimento) |
+| `sceneTitleOf`, `columnLabelsOf`, `sceneLabelsOf`, `targetLabelOf`, `announcementsFor` | os cinco `*.test.ts` de mesmo nome (os nomes que o leitor de tela lê, e os quatro anúncios em português, inclusive soltar fora de qualquer destino) |
+| `counterIdSource`, `runMove`, `dropScene` | os três `*.test.ts` de mesmo nome (os identificadores em sequência; mostrar na hora e gravar, confirmar com a cena do servidor, desfazer e recarregar origem e destino na falha; o que não é movimento não pede nada) |
+| `DraggableSceneCard`, `ColumnDropZone`, `BoardDnd` | os três `*.test.tsx` de mesmo nome (a alça com nome e papel em português; a cena pendente; pegar com Espaço, cancelar com Esc e soltar anunciados, e o `onDrop` com a cena e o destino; e sem violação do `axe`) |
 | Estrutura da camada | os testes de `tests/architecture`, entre eles `dependencyRule` e `oneExportPerFile` |
 
 Peças sem teste próprio, só de tipos, que o compilador confere e que cada peça que as usa exercita:
@@ -227,6 +289,7 @@ Peças sem teste próprio, só de tipos, que o compilador confere e que cada pe�
 |---|---|
 | #23 | Nasce a camada: `cn`, `Button`, `Input`, `Card` e `Dialog` em `ui`; `ErrorMessages` em `common`; `UseCasesContext`, `UseCasesProvider` e `useUseCases` em `context`; `Layout`, `Header` e `Sidebar` em `layout`. Nenhuma tela existe ainda. |
 | #24 | Acrescenta o quadro só de leitura: `useBoard`, o reducer em `board/state` (`BoardAction`, `ColumnLoad`, `MoreScenes`), `loadColumnPage`, `BoardScreen`, `Board`, `BoardColumn` sem estado próprio, o esqueleto, a falha, o vazio e o "carregar mais" de cada coluna, e o `SceneCard`. Ainda não se arrasta, abre nem cria uma cena. |
+| #25 | Acrescenta o arrastar e reordenar: `BoardDnd` (sensores de ponteiro e de teclado, anúncios em português, sobreposição), `DraggableSceneCard` com alça, `ColumnDropZone`, `toDropTarget`, `moveIntentOf`, `dropScene` e `runMove`. O movimento aparece na hora, pendente, e some com aviso e recarga se a gravação falhar. `BoardViewState` ganha o `notice`, `BoardAction` ganha três ações, `ColumnView` ganha `pendingSceneIds`, e `useBoard` entrega `notice` e `drop`. |
 
 ## Histórico de mudanças internas
 

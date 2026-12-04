@@ -511,10 +511,11 @@ Verificado no registro em 2026-11-27:
 | `@hello-pangea/dnd` | 18.0.1 | fev/2025 | acessível por padrão; mais opinativa |
 | `@atlaskit/pragmatic-drag-and-drop` | 4.0.0 | nov/2026 | ativa; foco em desempenho, não em acessibilidade pronta |
 
-**Recomendação:** manter `@dnd-kit/core` e **acrescentar `@dnd-kit/sortable`** — é
-continuidade, resolve a reordenação e o teclado, e o risco de estar parada é
-contido por ficar **atrás de uma peça nossa**. Reavaliar `@dnd-kit/react` quando
-chegar à 1.0. A adoção é registrada em
+**Decisão:** manter `@dnd-kit/core` **sozinho**. O `@dnd-kit/sortable` foi avaliado e não foi
+adotado: ele calcula o lugar de uma cena na lista, e esse cálculo já é do domínio
+(`placeInSlot`, com `columnDropTarget` e `sceneDropTarget`); o `core` dá o ponteiro, o teclado e os
+anúncios. O risco de estar parada é contido por ficar **atrás de uma peça nossa** (`BoardDnd`).
+Reavaliar `@dnd-kit/react` quando chegar à 1.0. A decisão está em
 [`DECISOES.md`](../fundamentos/DECISOES.md), com a alternativa descartada.
 
 **Por quê:** o arrastar é, para muita gente, **a única parte do aplicativo que
@@ -736,7 +737,7 @@ O consolidado está em [`DECISOES.md`](../fundamentos/DECISOES.md).
 | **`Field`** como única peça de rótulo, erro e `aria-*` | `htmlFor`/`aria-*` à mão em cada campo | 5 campos e 1 seletor sem nome no código inicial |
 | **`noValidate`** e mensagens do projeto | balão nativo do navegador | o balão nativo aparece no idioma do navegador |
 | **Alternativa de ponteiro único** ao arrastar, e **sensor de teclado** | só arrastar com ponteiro | WCAG 2.5.7; as instruções atuais anunciam um recurso que não existe |
-| **Manter `@dnd-kit/core` e acrescentar `@dnd-kit/sortable`**, atrás de uma peça nossa | trocar para `@dnd-kit/react`, `@hello-pangea/dnd` ou `pragmatic-drag-and-drop` | continuidade e reordenação; o risco de a biblioteca estar parada é contido pela troca localizada |
+| **Manter `@dnd-kit/core` sozinho**, atrás de uma peça nossa | acrescentar o `@dnd-kit/sortable`, ou trocar para `@dnd-kit/react`, `@hello-pangea/dnd` ou `pragmatic-drag-and-drop` | continuidade; o lugar da cena já é calculado pelo domínio, e o risco de a biblioteca estar parada é contido pela troca localizada |
 | **Tokens semânticos, nenhuma cor fixa**; token próprio para borda de campo | cor fixa por componente | 11 cores fixas no `Card` ignoram o tema; a borda atual tem 1,37:1 |
 | **Um tema só se todos os pares passam**; recomendação: dois temas por `prefers-color-scheme` | manter o tema claro que nunca é usado e falha em três pares | contraste testado nos tokens |
 | **Textos em tabela por tela**, em português, `lang="pt-BR"` | texto digitado no JSX | um lugar para o idioma; o teste importa o texto |
