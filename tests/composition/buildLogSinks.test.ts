@@ -5,7 +5,8 @@ import { buildLogSinks } from '@/composition/buildLogSinks';
 import { type EnvironmentName } from '@/composition/environment/EnvironmentName';
 import { type LogLevel } from '@/domain/log/LogLevel';
 
-type Spies = Record<LogLevel, MockInstance>;
+// `critical` não tem método próprio: sai no método de erro do console
+type Spies = Record<Exclude<LogLevel, 'critical'>, MockInstance>;
 
 const spyOnWriters = (): Spies => ({
   debug: vi.spyOn(console, 'debug').mockImplementation(() => undefined),

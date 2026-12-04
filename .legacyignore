@@ -10,21 +10,18 @@
 
 # A aplicação herdada
 src/App.tsx
-src/main.tsx
 src/components/
 src/contexts/
 src/hooks/
 src/pages/
 src/reducers/
 src/routes/
-src/styles/
 src/utils/
 src/tailwindcss.d.ts
 src/vite-env.d.ts
 
-# Os dados e a página de entrada herdados
+# Os dados herdados
 data/
-index.html
 
 # Os testes que descrevem o comportamento herdado importam o código acima, e o erro de sintaxe
 # que há nele impediria o compilador de conferir os tipos dos demais arquivos

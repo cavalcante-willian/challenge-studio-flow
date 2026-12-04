@@ -17,7 +17,8 @@ de uso e o componente que mostra erro. Sobre ela está o **quadro só de leitura
 cada etapa, mostra o carregando, o vazio e a falha de cada coluna, e pede mais páginas. Sobre ele está
 o **arrastar**: soltar uma cena na etapa seguinte, ou noutro lugar da mesma coluna, a move e a grava.
 E o **diálogo da cena**: abrir uma cena pelo título, editá-la, mudá-la para a etapa seguinte e criar
-uma nova. Nenhum ponto de entrada monta a tela.
+uma nova. E a **raiz**: a página do estúdio, com o `<h1>` do nome da produção escolhida, o roteador, o
+limite de erro de renderização e a tela de quando a aplicação não sobe.
 
 - **`ui`** — os primitivos de interface, sem regra de negócio. `cn` junta classes e resolve o conflito
   do Tailwind: a última vence. `Button` e `Input` são o `<button>` e o `<input>` nativos com a
@@ -65,8 +66,10 @@ uma nova. Nenhum ponto de entrada monta a tela.
   vazia. O rodapé (`MoreFooter`) também sai de uma tabela: nada, "Carregar mais", a espera da
   página, ou a falha dela com "Tentar de novo", que não esconde as cenas que já chegaram.
 - **`board/dnd` e o movimento** — o arrastar é uma peça nossa, atrás da qual a biblioteca
-  (`@dnd-kit/core`) pode ser trocada. `BoardDnd` configura os sensores (o de ponteiro só começa
-  depois de `DRAG_ACTIVATION_DELAY_MS`, 200 ms, e tolera `DRAG_TOLERANCE_PX`, 5 px; e o de teclado),
+  (`@dnd-kit/core`) pode ser trocada. `BoardDnd` configura os sensores: o de mouse começa depois de
+  andar `DRAG_DISTANCE_PX`, 5 px, sem espera, para quem já começa a mover a mão arrastar na hora; o
+  de toque só começa depois de `DRAG_ACTIVATION_DELAY_MS`, 200 ms, e tolera `DRAG_TOLERANCE_PX`,
+  5 px, para a rolagem não pegar a cena; e o de teclado,
   os anúncios em português para o leitor de tela (`announcementsFor`, com as instruções de
   `dragCopy`, que dizem a verdade: há teclado) e a sobreposição que acompanha a mão. Só diz ao
   `onDrop` qual cena foi solta sobre qual alvo. O alvo é uma coluna (`columnDropId`) ou outra cena, e
@@ -104,6 +107,19 @@ uma nova. Nenhum ponto de entrada monta a tela.
   enviar, o diálogo fica aberto dizendo "Salvando…", não fecha enquanto grava, e fecha quando o
   servidor confirma; os erros de campo e a mensagem de uma gravação que falhou ficam nele, e abrir de
   novo começa sem eles. `BoardToolbar` tem o botão "Criar cena".
+- **`app`** — a raiz da interface. `App` põe o roteador do navegador, e `AppRoutes` a moldura e, nela,
+  a `StudioPage`: o `<h1>` com o nome da produção que vale, a escolha de produção e o quadro. O quadro
+  não espera as produções, e uma falha ao buscá-las não o esconde. `AppErrorBoundary` é a única
+  classe do projeto: se a árvore lança ao renderizar, mostra a `RecoveryScreen`, com o botão de
+  recarregar, e registra `app.render_error` como `critical`; não cobre o erro de um tratador de
+  evento nem o de uma promessa, que chegam à captura global. `StartupFailure` é a tela de quando o
+  ambiente não serve e nem os casos de uso existem.
+- **`production`** — a escolha da produção. `useProductions` pede as produções ao montar e de novo
+  quando a pessoa pede, e as entrega como `ProductionsView` (`loading`, `failure` ou `ready`); uma
+  busca superada não muda nada. `ProductionPicker` escolhe a peça do estado: o aviso, a falha com
+  "Tentar de novo" ou a lista de escolha. A produção que vale é a escolhida, ou a primeira
+  (`chosenProductionOf`). As cenas não têm produção, e por isso a escolha só dá o título da página.
+- **`styles`** — o Tailwind e os tokens de cor do tema, importados por `main.tsx`.
 
 Os textos que a pessoa lê ficam numa tabela por tela (`layoutCopy`, `dialogCopy`, `boardCopy`,
 `sceneCardCopy`), e nenhum texto visível é digitado no JSX.
@@ -118,6 +134,19 @@ aqui a cada PR que mudar a árvore:
 
 ```text
 src/presentation
+├── app
+│   ├── App.tsx                               # o roteador do navegador e as rotas
+│   ├── appCopy.ts                            # os textos da raiz
+│   ├── AppErrorBoundary.tsx                  # a única classe: o limite de erro de renderização
+│   ├── AppErrorBoundaryProps.ts              # as props: o registrador e a árvore protegida
+│   ├── AppErrorBoundaryState.ts              # o estado: se a árvore quebrou
+│   ├── AppRoutes.tsx                         # a moldura, e dentro dela a página do estúdio
+│   ├── RecoveryScreen.tsx                    # a tela no lugar de uma árvore quebrada
+│   ├── reloadPage.ts                         # recarrega a página
+│   ├── StartupFailure.tsx                    # a tela de quando o ambiente não serve
+│   ├── StartupFailureProps.ts                # as props: a mensagem do erro de partida
+│   ├── studioHeadingOf.ts                    # o `<h1>`: o nome da produção que vale, ou o da página
+│   └── StudioPage.tsx                        # o título, a escolha de produção e o quadro
 ├── board
 │   ├── Board.tsx                             # a região do quadro, uma coluna por etapa
 │   ├── BoardColumn.tsx                       # a coluna, sem estado próprio
@@ -145,22 +174,24 @@ src/presentation
 │   │   ├── columnDropId.ts                   # o identificador de uma coluna como alvo
 │   │   ├── columnLabelsOf.ts                 # o nome da coluna de um alvo, para o leitor de tela
 │   │   ├── columnTargetOf.ts                 # o alvo de uma coluna
-│   │   ├── DRAG_ACTIVATION_DELAY_MS.ts       # 200 ms de espera antes de arrastar
+│   │   ├── DRAG_ACTIVATION_DELAY_MS.ts       # 200 ms de espera antes de arrastar, só no toque
 │   │   ├── dragCopy.ts                       # os textos do arrastar
-│   │   ├── DRAG_TOLERANCE_PX.ts              # 5 px de tolerância durante a espera
+│   │   ├── DRAG_DISTANCE_PX.ts               # 5 px que o mouse anda para começar a arrastar
+│   │   ├── DRAG_TOLERANCE_PX.ts              # 5 px de tolerância durante a espera do toque
 │   │   ├── moveIntentFor.ts                  # o movimento de uma cena para um alvo
+│   │   ├── mouseSensorOptions.ts             # a distância do sensor de mouse
 │   │   ├── moveIntentOf.ts                   # o que soltar a cena sobre o alvo quer dizer
 │   │   ├── MoveIntent.ts                     # a cena, o alvo e o lugar
 │   │   ├── NoDropTarget.ts                   # o identificador não é de nenhum alvo
 │   │   ├── NoMove.ts                         # soltar não é um movimento
 │   │   ├── nothingToMove.ts                  # o valor de NoMove
-│   │   ├── pointerSensorOptions.ts           # espera e tolerância do sensor de ponteiro
 │   │   ├── requireOtherTarget.ts             # recusa a cena solta sobre ela mesma
 │   │   ├── sceneLabelsOf.ts                  # o nome da cena de um alvo, para o leitor de tela
 │   │   ├── sceneTargetOf.ts                  # o alvo de uma cena
 │   │   ├── sceneTitleOf.ts                   # o título de uma cena, para o leitor de tela
 │   │   ├── targetLabelOf.ts                  # o nome de um alvo, para o leitor de tela
 │   │   ├── toDropTarget.ts                   # o identificador de um alvo → DropTarget do domínio
+│   │   ├── touchSensorOptions.ts             # a espera e a tolerância do sensor de toque
 │   │   └── unknownDropTarget.ts              # o valor de NoDropTarget
 │   ├── DraggableSceneCard.tsx                # o cartão arrastável pela alça, e alvo de soltura
 │   ├── DraggableSceneCardProps.ts            # as props: a cena e se está pendente
@@ -215,6 +246,22 @@ src/presentation
 │   ├── NavigationItem.ts                     # um destino: texto, rota e ícone
 │   ├── sidebarLinkClass.ts                   # as classes do link, atual ou não
 │   └── Sidebar.tsx                           # a navegação principal
+├── production
+│   ├── chosenProductionOf.ts                 # a produção que vale: a escolhida, ou a primeira
+│   ├── productionCopy.ts                     # os textos da escolha de produção
+│   ├── ProductionPicker.tsx                  # a peça do estado das produções
+│   ├── ProductionPickerProps.ts              # as props: as produções, a escolhida e os pedidos
+│   ├── productionListOf.ts                   # as produções a oferecer, vazia enquanto não há
+│   ├── ProductionSelect.tsx                  # a lista de escolha, com rótulo
+│   ├── ProductionSelectProps.ts              # as props: as produções, a escolhida e o aviso
+│   ├── productionsLoadingView.ts             # a vista de onde toda busca parte
+│   ├── ProductionsFailure.tsx                # a falha, com "Tentar de novo"
+│   ├── ProductionsFailureProps.ts            # as props: a mensagem e o pedido
+│   ├── ProductionsLoading.tsx                # o aviso de que carrega
+│   ├── ProductionsView.ts                    # loading | failure | ready
+│   ├── productionsViewOf.ts                  # o que a busca devolveu → a vista
+│   ├── UseProductionsResult.ts               # o que o hook entrega
+│   └── useProductions.ts                     # carrega as produções ao montar e quando se pede
 ├── scene
 │   ├── card
 │   │   ├── sceneCardCopy.ts                  # os textos do cartão
@@ -256,6 +303,9 @@ src/presentation
 │       ├── saveResults.ts                    # os três desfechos prontos
 │       ├── saveSceneEdit.ts                  # envia a edição de uma cena que existe
 │       └── updateThenMove.ts                 # grava a edição e depois move a cena
+├── styles
+│   ├── global.css                            # o Tailwind e a base: fonte e cores do tema
+│   └── theme.css                             # os tokens de cor, claros e escuros
 └── ui
     ├── button
     │   ├── ButtonProps.ts                    # as props de <button>, mais variant e size
@@ -349,18 +399,23 @@ que toda peça com valor em execução tenha o teste no mesmo caminho, e a tabel
 | `SceneDialog`, `BoardToolbar` | os dois `*.test.tsx` de mesmo nome (fechado sem nada na página; os detalhes com a etapa atual e a seguinte; a cena nova sem lista de etapas; Fechar e Esc; o que a última tentativa disse; o botão "Criar cena"; e sem violação do `axe`) |
 | `sceneSaved` | `sceneSaved.test.ts` (a cena nova entra na coluna da etapa, a editada troca a que havia sem duplicar, a movida passa de coluna, e os pendentes, o aviso e o carregamento não mudam) |
 | `moveRequested`, `moveSucceeded`, `moveRefused` | os três `*.test.ts` de mesmo nome (o movimento entra nos pendentes e a tela já o mostra, o aviso anterior sai; o pendente vira a cena que o servidor devolveu; a falha tira o movimento e os seguintes da mesma cena, e só deles, e vira aviso) |
-| `columnDropId`, `DRAG_ACTIVATION_DELAY_MS`, `DRAG_TOLERANCE_PX`, `pointerSensorOptions`, `nothingToMove`, `unknownDropTarget`, `dragCopy` | os sete `*.test.ts` de mesmo nome (os valores e os textos do arrastar, em português) |
+| `columnDropId`, `DRAG_ACTIVATION_DELAY_MS`, `DRAG_TOLERANCE_PX`, `DRAG_DISTANCE_PX`, `mouseSensorOptions`, `touchSensorOptions`, `nothingToMove`, `unknownDropTarget`, `dragCopy` | os nove `*.test.ts` de mesmo nome (os valores e os textos do arrastar, em português; o mouse sem espera e o toque com espera) |
 | `toDropTarget`, `columnTargetOf`, `sceneTargetOf`, `activeSceneOf`, `requireOtherTarget`, `moveIntentFor`, `moveIntentOf` | os sete `*.test.ts` de mesmo nome (soltar sobre uma coluna leva a cena ao fim dela, e sobre uma cena a põe no lugar dela; o identificador que não é de nada não é um alvo; pular ou voltar etapa, soltar sobre si mesmo e cena ou alvo inexistentes não são movimento) |
 | `sceneTitleOf`, `columnLabelsOf`, `sceneLabelsOf`, `targetLabelOf`, `announcementsFor` | os cinco `*.test.ts` de mesmo nome (os nomes que o leitor de tela lê, e os quatro anúncios em português, inclusive soltar fora de qualquer destino) |
 | `counterIdSource`, `runMove`, `dropScene` | os três `*.test.ts` de mesmo nome (os identificadores em sequência; mostrar na hora e gravar, confirmar com a cena do servidor, desfazer e recarregar origem e destino na falha; o que não é movimento não pede nada) |
 | `DraggableSceneCard`, `ColumnDropZone`, `BoardDnd` | os três `*.test.tsx` de mesmo nome (a alça com nome e papel em português; a cena pendente; pegar com Espaço, cancelar com Esc e soltar anunciados, e o `onDrop` com a cena e o destino; e sem violação do `axe`) |
+| `appCopy`, `reloadPage`, `studioHeadingOf` | os três `*.test.ts` de mesmo nome (nenhum texto vazio; recarregar chama o navegador; o título é o nome da produção que vale, ou o da página) |
+| `RecoveryScreen`, `StartupFailure`, `AppErrorBoundary` | os três `*.test.tsx` de mesmo nome (o título e o alerta, o botão que recarrega; a mensagem do erro de partida; a árvore intacta sem erro, a tela de recuperação e o registro `app.render_error` com erro de renderização; e sem violação do `axe`) |
+| `StudioPage`, `AppRoutes`, `App` | os três `*.test.tsx` de mesmo nome (o título enquanto carrega, com a primeira produção e depois de escolher outra; a falha das produções sem esconder o quadro; um só `h1`; a moldura na raiz) |
+| `productionCopy`, `productionsLoadingView`, `productionsViewOf`, `productionListOf`, `chosenProductionOf` | os cinco `*.test.ts` de mesmo nome (a vista que carrega; `ready` e `failure` a partir do resultado; a lista vazia enquanto não há; a escolhida, a primeira e nenhuma) |
+| `useProductions`, `ProductionsLoading`, `ProductionsFailure`, `ProductionSelect`, `ProductionPicker` | os cinco `*.test.ts*` de mesmo nome (carrega, falha, busca superada e buscar de novo; o aviso como `status`; o alerta e "Tentar de novo"; a lista com rótulo, desabilitada e vazia sem produção; a peça de cada estado; e sem violação do `axe`) |
 | Estrutura da camada | os testes de `tests/architecture`, entre eles `dependencyRule` e `oneExportPerFile` |
 
 Peças sem teste próprio, só de tipos, que o compilador confere e que cada peça que as usa exercita:
 
 | Peça sem teste próprio | Coberta junto de | Por quê |
 |---|---|---|
-| `ButtonProps`, `InputProps`, `CardProps`, `DialogProps`, `ErrorMessagesProps`, `UseCasesProviderProps`, `NavigationItem`, `BoardProps`, `BoardColumnProps`, `ColumnFailureProps`, `ColumnScenesProps`, `MoreFooterProps`, `SceneCardProps`, `FieldProps`, `FieldControlProps`, `SelectProps`, `TextareaProps`, `SceneFormProps`, `SceneFormValues`, `StepOption`, `SaveDeps`, `SaveOutcome`, `SceneSelection`, `SceneDialogView`, `SceneDialogProps`, `DialogFeedback`, `UseSceneDialogProps`, `UseSceneDialogResult`, `BoardToolbarProps`, `ColumnView`, `UseBoardResult`, `BoardAction`, `BoardViewState`, `ColumnLoad`, `MoreScenes`, `ReadyColumnLoad`, `PageActions` | os testes de quem as recebe | são formas de dados |
+| `ButtonProps`, `InputProps`, `CardProps`, `DialogProps`, `ErrorMessagesProps`, `UseCasesProviderProps`, `NavigationItem`, `BoardProps`, `BoardColumnProps`, `ColumnFailureProps`, `ColumnScenesProps`, `MoreFooterProps`, `SceneCardProps`, `FieldProps`, `FieldControlProps`, `SelectProps`, `TextareaProps`, `SceneFormProps`, `SceneFormValues`, `StepOption`, `SaveDeps`, `SaveOutcome`, `SceneSelection`, `SceneDialogView`, `SceneDialogProps`, `DialogFeedback`, `UseSceneDialogProps`, `UseSceneDialogResult`, `BoardToolbarProps`, `ColumnView`, `UseBoardResult`, `BoardAction`, `BoardViewState`, `ColumnLoad`, `MoreScenes`, `ReadyColumnLoad`, `PageActions`, `AppErrorBoundaryProps`, `AppErrorBoundaryState`, `StartupFailureProps`, `ProductionsView`, `ProductionPickerProps`, `ProductionSelectProps`, `ProductionsFailureProps`, `UseProductionsResult` | os testes de quem as recebe | são formas de dados |
 
 ## Evolução
 
@@ -369,8 +424,9 @@ Peças sem teste próprio, só de tipos, que o compilador confere e que cada pe�
 | #23 | Nasce a camada: `cn`, `Button`, `Input`, `Card` e `Dialog` em `ui`; `ErrorMessages` em `common`; `UseCasesContext`, `UseCasesProvider` e `useUseCases` em `context`; `Layout`, `Header` e `Sidebar` em `layout`. Nenhuma tela existe ainda. |
 | #24 | Acrescenta o quadro só de leitura: `useBoard`, o reducer em `board/state` (`BoardAction`, `ColumnLoad`, `MoreScenes`), `loadColumnPage`, `BoardScreen`, `Board`, `BoardColumn` sem estado próprio, o esqueleto, a falha, o vazio e o "carregar mais" de cada coluna, e o `SceneCard`. Ainda não se arrasta, abre nem cria uma cena. |
 | #25 | Acrescenta o arrastar e reordenar: `BoardDnd` (sensores de ponteiro e de teclado, anúncios em português, sobreposição), `DraggableSceneCard` com alça, `ColumnDropZone`, `toDropTarget`, `moveIntentOf`, `dropScene` e `runMove`. O movimento aparece na hora, pendente, e some com aviso e recarga se a gravação falhar. `BoardViewState` ganha o `notice`, `BoardAction` ganha três ações, `ColumnView` ganha `pendingSceneIds`, e `useBoard` entrega `notice` e `drop`. |
-
 | #26 | Acrescenta o diálogo da cena: abrir pelo título, editar, mudar para a etapa seguinte e criar. `ui` ganha `Field`, `Select` e `Textarea`; `scene/form`, `scene/save` e `scene/dialog` são novos, com `useSceneDialog`; `SceneCard` ganha `onOpen`, e o título passa a ser um botão. `BoardAction` ganha `sceneSaved`, `useBoard` entrega `board` e `sceneSaved`, e `BoardScreen` monta a barra com "Criar cena", o quadro e o diálogo. |
+| #27 | Corrige o arrastar com o mouse: o sensor de ponteiro esperava 200 ms parado e cancelava se a mão andasse nesse intervalo, e por isso um arrasto normal não começava. Passa a haver um sensor de mouse, que começa depois de andar 5 px (`DRAG_DISTANCE_PX`, `mouseSensorOptions`), e um de toque, que mantém a espera (`touchSensorOptions`); `pointerSensorOptions` sai. |
+| #27 | Acrescenta a raiz: `app` (`App`, `AppRoutes`, `StudioPage` com o `<h1>` do nome da produção, `AppErrorBoundary`, `RecoveryScreen` e `StartupFailure`), `production` (`useProductions`, `ProductionPicker` e a escolha da produção) e `styles` (o Tailwind e os tokens do tema, que saem do código herdado). O quadro e o diálogo passam a ser montados por uma página. |
 
 ## Histórico de mudanças internas
 

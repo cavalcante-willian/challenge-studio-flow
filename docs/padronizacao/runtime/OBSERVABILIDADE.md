@@ -422,7 +422,7 @@ ninguém lê ocupa o buffer (que é pequeno) e o tempo de quem investiga.
 |---|---|---|
 | `app.started` | `info` | `version`, `environment`, `apiOrigin` |
 | `app.config_invalid` | `critical` | `variable` (o **nome**, nunca o valor) |
-| `app.render_error` | `critical` | `errorName`, `errorMessage`, `componentStack` (achatada) |
+| `app.render_error` | `critical` | `errorName`, `errorMessage`, `stack` (achatada) |
 | `app.uncaught_error` | `critical` | `errorName`, `errorMessage`, `stack` (achatada) |
 | `app.unhandled_rejection` | `critical` | `errorName`, `errorMessage`, `stack` (achatada) |
 | `http.request_completed` | `info`; `warn` se `409`; `error` se `5xx` (um `4xx` de negócio, como `404`/`422`, é resultado esperado) | `actionId`, `method`, `path` (sem a consulta), `status`, `durationMs` |

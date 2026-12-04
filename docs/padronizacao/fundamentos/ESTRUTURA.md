@@ -261,7 +261,8 @@ domain/                                    # TypeScript puro: sem React, sem DOM
 │   └── newActionId.ts                     # a única forma de criar um, a partir da porta IdSource
 ├── log/                                   # o vocabulário de log: sem `console` e sem biblioteca — runtime/OBSERVABILIDADE.md
 │   ├── LogRecorder.ts                     # a ÚNICA operação que um adaptador ou um fake implementa: record(level, event, fields)
-│   ├── LogLevel.ts                        # debug | info | warn | error (`critical` entra quando houver quem o emita)
+│   ├── LogLevel.ts                        # debug | info | warn | error | critical (só a última rede emite `critical`)
+│   ├── errorFieldsOf.ts                   # o que foi lançado → os campos de log (nome, mensagem e pilha de um `Error`)
 │   ├── LogField.ts
 │   ├── logFieldOf.ts                      # o campo nomeado; o sufixo evita colidir com LogField.ts em macOS e Windows
 │   ├── logAt.ts                           # registra no nível dado; uma função por nível só nasce com quem a use
@@ -383,7 +384,8 @@ infrastructure/                            # implementa as portas de `domain`; c
 ├── id/
 │   └── randomIdSource.ts                  # `crypto.randomUUID`
 └── browser/
-    └── captureGlobalErrors.ts             # `window.onerror` e `unhandledrejection` → evento crítico
+    ├── GlobalErrorTarget.ts               # o que a captura pede à janela: ouvir `error` e `unhandledrejection`
+    └── captureGlobalErrors.ts             # `error` e `unhandledrejection` → evento `app.uncaught_error` / `app.unhandled_rejection`, nível `error`
 ```
 
 > **Aqui não há "público" e "privado" por arquivo**: toda peça é exportada, porque
@@ -398,8 +400,13 @@ infrastructure/                            # implementa as portas de `domain`; c
 presentation/                              # React, estilos e eventos do navegador; decide COMO mostrar, nunca O QUE é permitido
 ├── README.md
 ├── app/
-│   ├── App.tsx                            # o componente raiz da aplicação
-│   └── appRoutes.tsx                      # a configuração de rotas
+│   ├── App.tsx                            # o componente raiz da interface: o roteador do navegador e as rotas
+│   ├── AppRoutes.tsx                      # as rotas: a moldura, e dentro dela a página do estúdio na raiz
+│   ├── StudioPage.tsx, studioHeadingOf.ts # a página: o `<h1>` com o nome da produção, a escolha e o quadro
+│   ├── AppErrorBoundary.tsx               # ÚNICA classe do projeto: a última rede da renderização (+ Props, State)
+│   ├── RecoveryScreen.tsx, reloadPage.ts  # a tela que ocupa o lugar de uma árvore quebrada, e o botão de recarregar
+│   ├── StartupFailure.tsx                 # a tela de quando o ambiente não serve e a aplicação nem sobe
+│   └── appCopy.ts                         # os textos da raiz
 ├── layout/                                # Layout, Header, Sidebar, sidebarLinkClass, mainNavigation, NavigationItem, layoutCopy
 ├── ui/                                    # primitivos de interface, sem regra de negócio
 │   ├── cn.ts                              # une classes de estilo
@@ -442,7 +449,8 @@ presentation/                              # React, estilos e eventos do navegad
 │   ├── DraggableSceneCard.tsx, ColumnDropZone.tsx   # a alça de arrastar e os alvos de soltura
 │   ├── dropScene.ts, runMove.ts           # soltar: o movimento, mostrado na hora e gravado
 │   └── dnd/
-│       ├── DRAG_ACTIVATION_DELAY_MS.ts, DRAG_TOLERANCE_PX.ts, pointerSensorOptions.ts
+│       ├── DRAG_DISTANCE_PX.ts, mouseSensorOptions.ts   # o mouse começa a arrastar depois de andar, sem espera
+│       ├── DRAG_ACTIVATION_DELAY_MS.ts, DRAG_TOLERANCE_PX.ts, touchSensorOptions.ts   # o toque espera, para a rolagem não pegar a cena
 │       ├── toDropTarget.ts                # o que o `dnd-kit` devolve → DropTarget do domínio
 │       ├── moveIntentOf.ts                # o que soltar quer dizer: o movimento, ou NoMove
 │       └── announcementsFor.ts, dragCopy.ts   # os anúncios e os textos do arrastar, em português
@@ -452,7 +460,10 @@ presentation/                              # React, estilos e eventos do navegad
 │   │   └── useSceneDialog.ts, SceneDialog.tsx, sceneDialogViewOf.ts, submitOf.ts, feedbackOf.ts   # o hook, o diálogo e o que cada passo decide
 │   ├── form/                              # o formulário da cena, para criar e editar: SceneForm.tsx, os valores (texto), as etapas oferecidas e o foco no primeiro campo inválido
 │   └── save/                              # os envios: saveNewScene, saveSceneEdit (edita e depois move), e o desfecho de cada um
-├── production/                            # ProductionPicker, useProductions, useSelection
+├── production/                            # a escolha da produção
+│   ├── useProductions.ts, ProductionsView.ts   # carrega as produções; a tela as vê como loading | failure | ready
+│   ├── ProductionPicker.tsx               # escolhe a peça do estado: ProductionsLoading, ProductionsFailure ou ProductionSelect
+│   └── chosenProductionOf.ts, productionListOf.ts   # a produção que vale (zero ou uma) e a lista oferecida
 ├── format/                                # formatInstant — apresentação, sem `Date`: mostra os carimbos da cena
 └── styles/                                # global.css, theme.css — arquivos de estilo, fora da regra de export
 ```
@@ -472,12 +483,14 @@ composition/                               # ÚNICO lugar que instancia adaptado
 ├── buildLogSinks.ts                       # os sinks por ambiente, por tabela (`sinksByEnvironment`) — codigo/CONDICIONAIS.md
 ├── buildAdapters.ts                       # registrador, cliente HTTP, httpScenePlacementSaver, httpSceneSaver, systemInstantSource, randomIdSource…
 ├── buildUseCases.ts                       # adaptadores + fábricas dos casos de uso → UseCases
-├── bootstrap.ts                           # instala a captura global de erros e monta tudo
-└── AppRoot.tsx                            # providers + App; o que `main.tsx` renderiza
+├── bootstrap.ts                           # lê o ambiente; se serve, sobe a aplicação (`startApp`); senão devolve o erro
+├── startApp.ts, StartedApp.ts             # constrói os adaptadores, instala a captura global de erros e monta os casos de uso
+├── AppRoot.tsx                            # o limite de erro, os casos de uso e a App: a raiz da interface
+└── mountApp.tsx                           # a partida e a raiz do React: AppRoot, ou StartupFailure se o ambiente não serve
 ```
 
-`src/main.tsx` **só inicializa**: cria a raiz do React e renderiza `AppRoot`. Não
-tem regra, não instancia adaptador, não lê o ambiente.
+`src/main.tsx` **só inicializa**: importa o CSS e chama `mountApp` com a janela e o
+elemento `#root`. Não tem regra, não instancia adaptador, não lê o ambiente.
 
 ### Testes (`tests/`)
 
