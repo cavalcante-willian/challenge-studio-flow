@@ -1,4 +1,5 @@
 import { type Board } from '@/domain/board/Board';
+import { type ProductionId } from '@/domain/production/id/ProductionId';
 import { type Scene } from '@/domain/scene/Scene';
 
 /** O que `useSceneDialog` precisa do quadro. */
@@ -7,4 +8,6 @@ export interface UseSceneDialogProps {
   readonly board: Board;
   /** Conta ao quadro uma cena que o servidor confirmou, criada ou editada. */
   readonly saved: (scene: Scene) => void;
+  /** A produção do quadro aberto, a que a cena criada pelo diálogo pertence. */
+  readonly productionId: ProductionId;
 }

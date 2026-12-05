@@ -23,7 +23,11 @@ import { type SceneFormValues } from '@/presentation/scene/form/SceneFormValues'
  * @param props - o quadro e onde contar o que o servidor confirmou
  * @returns o que o diálogo mostra e os pedidos da pessoa
  */
-export const useSceneDialog = ({ board, saved }: UseSceneDialogProps): UseSceneDialogResult => {
+export const useSceneDialog = ({
+  board,
+  saved,
+  productionId,
+}: UseSceneDialogProps): UseSceneDialogResult => {
   const { createScene, updateScene, moveScene } = useUseCases();
   const [selection, setSelection] = useState<SceneSelection>(closedSelection);
   const [feedback, setFeedback] = useState<DialogFeedback>(idleFeedback);
@@ -36,7 +40,7 @@ export const useSceneDialog = ({ board, saved }: UseSceneDialogProps): UseSceneD
 
   const submit = (values: SceneFormValues): void => {
     setFeedback({ ...idleFeedback, saving: true });
-    const deps = { createScene, updateScene, moveScene, saved };
+    const deps = { createScene, updateScene, moveScene, saved, productionId };
     void submitOf(view, deps, board, values).then((outcome) => {
       const next = feedbackOf(outcome);
       setFeedback(next);

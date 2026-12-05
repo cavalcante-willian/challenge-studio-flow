@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useReducer, useState } from 'react';
 
 import { displayedBoard } from '@/domain/board/state/displayedBoard';
+import { type ProductionId } from '@/domain/production/id/ProductionId';
 import { type Scene } from '@/domain/scene/Scene';
 import { type StepId } from '@/domain/step/StepId';
 import { allStepIds } from '@/domain/step/allStepIds';
@@ -21,24 +22,25 @@ import { useUseCases } from '@/presentation/context/useUseCases';
  * da mesma coluna, como o ensaio do `StrictMode`, é superado pelo caso de uso, e não muda o estado.
  * Soltar uma cena é `drop`: o movimento aparece na hora, pendente, e some se a gravação falhar.
  *
+ * @param productionId - a produção do quadro: só as cenas dela são pedidas
  * @returns as colunas, o aviso da última falha e os pedidos que a pessoa pode fazer
  */
-export const useBoard = (): UseBoardResult => {
+export const useBoard = (productionId: ProductionId): UseBoardResult => {
   const { loadScenes, moveScene } = useUseCases();
   const [state, dispatch] = useReducer(boardReducer, initialBoardViewState);
   const [ids] = useState(() => counterIdSource('move'));
 
   const reload = useCallback(
     (step: StepId): void => {
-      void loadColumnPage(loadScenes, dispatch, firstPageActions, step, 1);
+      void loadColumnPage(loadScenes, productionId, dispatch, firstPageActions, step, 1);
     },
-    [loadScenes],
+    [loadScenes, productionId],
   );
   const loadMore = useCallback(
     (step: StepId, page: number): void => {
-      void loadColumnPage(loadScenes, dispatch, nextPageActions, step, page);
+      void loadColumnPage(loadScenes, productionId, dispatch, nextPageActions, step, page);
     },
-    [loadScenes],
+    [loadScenes, productionId],
   );
   const drop = useCallback(
     (activeId: string, overId: string): void => {

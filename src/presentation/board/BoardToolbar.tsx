@@ -5,14 +5,12 @@ import { boardCopy } from '@/presentation/board/boardCopy';
 import { Button } from '@/presentation/ui/button/Button';
 
 /**
- * A barra acima do quadro, com o botão que pede para criar uma cena. O botão diz o que faz, e não
- * "OK" nem só "Criar".
+ * O botão acima do quadro que pede para criar uma cena. Ele diz o que faz, e não "OK" nem só
+ * "Criar". Não tem barra própria: fica na mesma linha do título da página.
  *
  * @param props - o pedido de criar
- * @returns a barra
+ * @returns o botão
  */
 export const BoardToolbar = ({ onCreate }: BoardToolbarProps): ReactElement => (
-  <div className='flex justify-end'>
-    <Button onClick={onCreate}>{boardCopy.create}</Button>
-  </div>
+  <Button onClick={onCreate}>{boardCopy.create}</Button>
 );

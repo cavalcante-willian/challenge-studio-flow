@@ -1,6 +1,7 @@
 import { type ReactElement } from 'react';
 
 import { Board } from '@/presentation/board/Board';
+import { type BoardScreenProps } from '@/presentation/board/BoardScreenProps';
 import { BoardToolbar } from '@/presentation/board/BoardToolbar';
 import { useBoard } from '@/presentation/board/useBoard';
 import { SceneDialog } from '@/presentation/scene/dialog/SceneDialog';
@@ -11,14 +12,19 @@ import { useSceneDialog } from '@/presentation/scene/dialog/useSceneDialog';
  * as mostra, e liga o diálogo, um por tela, que cria e edita. A cena que o servidor confirma no
  * diálogo é contada ao quadro.
  *
- * @returns a barra, o quadro e o diálogo
+ * @param props - a produção do quadro e o que a página põe na linha de cima, ao lado do botão de
+ *   criar
+ * @returns a linha de cima, o quadro e o diálogo
  */
-export const BoardScreen = (): ReactElement => {
-  const { columns, board, notice, reload, loadMore, drop, sceneSaved } = useBoard();
-  const dialog = useSceneDialog({ board, saved: sceneSaved });
+export const BoardScreen = ({ productionId, children }: BoardScreenProps): ReactElement => {
+  const { columns, board, notice, reload, loadMore, drop, sceneSaved } = useBoard(productionId);
+  const dialog = useSceneDialog({ board, saved: sceneSaved, productionId });
   return (
-    <div className='flex h-full flex-col gap-2'>
-      <BoardToolbar onCreate={dialog.create} />
+    <div className='flex h-full flex-col gap-4'>
+      <div className='flex flex-wrap items-end gap-4'>
+        {children}
+        <BoardToolbar onCreate={dialog.create} />
+      </div>
       <Board
         columns={columns}
         notice={notice}
