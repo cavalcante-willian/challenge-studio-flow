@@ -13,12 +13,12 @@ import { parseSceneId } from '@/domain/scene/id/parseSceneId';
 /** Monta o caso de uso `createScene` com as portas de que ele precisa. */
 export const createCreateScene =
   ({ creator, log, ids, instants }: CreateSceneDeps): CreateScene =>
-  async ({ draft, column }) => {
+  async ({ draft, productionId, column }) => {
     const actionId = newActionId(ids);
     const result = await chainResultAsync(
       chainResult(parseSceneId(ids.next()), (id) =>
         mapResult(endOfColumn(column), (position) =>
-          sceneFromDraft(draft, id, position, instants.now()),
+          sceneFromDraft(draft, productionId, id, position, instants.now()),
         ),
       ),
       (scene) => creator.saveNew(scene, actionId),

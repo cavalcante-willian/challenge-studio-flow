@@ -1,6 +1,7 @@
 // editorconfig-checker-disable-next-line
 import { type LoadLatestProductions } from '@/application/production/loadProductions/LoadLatestProductions';
 import { type CreateScene } from '@/application/scene/createScene/CreateScene';
+import { type LoadLatestSceneTotal } from '@/application/scene/loadSceneTotal/LoadLatestSceneTotal';
 import { type LoadLatestScenes } from '@/application/scene/loadScenes/LoadLatestScenes';
 import { type MoveScene } from '@/application/scene/moveScene/MoveScene';
 import { type UpdateScene } from '@/application/scene/updateScene/UpdateScene';
@@ -12,6 +13,7 @@ import { type UpdateScene } from '@/application/scene/updateScene/UpdateScene';
 export interface UseCases {
   readonly loadProductions: LoadLatestProductions;
   readonly loadScenes: LoadLatestScenes;
+  readonly loadSceneTotal: LoadLatestSceneTotal;
   readonly createScene: CreateScene;
   readonly moveScene: MoveScene;
   readonly updateScene: UpdateScene;
