@@ -33,7 +33,14 @@ describe('infrastructure · scene · httpSceneFetcher', () => {
       {
         method: 'GET',
         path: '/scenes',
-        query: { step: '4', _sort: 'position,id', _order: 'asc,asc', _page: '1', _limit: '20' },
+        query: {
+          productionId: '1',
+          step: '4',
+          _sort: 'position,id',
+          _order: 'asc,asc',
+          _page: '1',
+          _limit: '20',
+        },
         body: undefined,
         actionId: 'g-8',
       },

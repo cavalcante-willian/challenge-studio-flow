@@ -14,6 +14,7 @@ const read = (body: unknown): unknown => {
 
 const EXPECTED = {
   id: '7',
+  productionId: '1',
   title: 'A Chegada',
   description: 'João chega à cidade',
   step: 3,

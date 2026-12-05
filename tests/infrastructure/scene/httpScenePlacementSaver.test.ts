@@ -67,6 +67,7 @@ describe('infrastructure · scene · httpScenePlacementSaver', () => {
     );
     expect('value' in outcome && plainScene(outcome.value)).toEqual({
       id: '7',
+      productionId: '1',
       title: 'Cena',
       description: 'João chega à cidade',
       step: 3,
