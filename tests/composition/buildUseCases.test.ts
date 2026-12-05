@@ -8,6 +8,7 @@ import { idSourceFake } from '@tests/fakes/idSourceFake';
 import { instantSourceFake } from '@tests/fakes/instantSourceFake';
 import { logRecorderFake } from '@tests/fakes/logRecorderFake';
 import { productionFetcherFake } from '@tests/fakes/productionFetcherFake';
+import { sceneCounterFake } from '@tests/fakes/sceneCounterFake';
 import { sceneCreatorFake } from '@tests/fakes/sceneCreatorFake';
 import { sceneFetcherFake } from '@tests/fakes/sceneFetcherFake';
 import { scenePlacementSaverFake } from '@tests/fakes/scenePlacementSaverFake';
@@ -17,6 +18,7 @@ import { flushMicrotasks } from '@tests/support/async/flushMicrotasks';
 import { inOrder } from '@tests/support/async/inOrder';
 import { aColumnOf } from '@tests/support/factories/aColumnOf';
 import { aNewScene } from '@tests/support/factories/aNewScene';
+import { aProductionId } from '@tests/support/factories/aProductionId';
 import { aScene } from '@tests/support/factories/aScene';
 import { aSceneChanges } from '@tests/support/factories/aSceneChanges';
 import { aSceneId } from '@tests/support/factories/aSceneId';
@@ -26,6 +28,7 @@ import { outcomeOf } from '@tests/support/outcomeOf';
 
 const setup = () => {
   const fetcher = sceneFetcherFake();
+  const counter = sceneCounterFake();
   const placementSaver = scenePlacementSaverFake();
   const sceneSaver = sceneSaverFake();
   const sceneCreator = sceneCreatorFake();
@@ -33,12 +36,14 @@ const setup = () => {
   const log = logRecorderFake();
   return {
     fetcher,
+    counter,
     placementSaver,
     sceneSaver,
     sceneCreator,
     productionFetcher,
     log,
     useCases: buildUseCases({
+      counter,
       fetcher,
       ids: idSourceFake(),
       instants: instantSourceFake(anInstant('2026-12-01T10:00:00.000Z')),
@@ -70,6 +75,7 @@ describe('composition · buildUseCases', () => {
     const log = logRecorderFake();
     const signals: AbortSignal[] = [];
     const { loadProductions } = buildUseCases({
+      counter: sceneCounterFake(),
       fetcher: sceneFetcherFake(),
       ids: idSourceFake(),
       instants: instantSourceFake(anInstant('2026-12-01T10:00:00.000Z')),
@@ -121,7 +127,11 @@ describe('composition · buildUseCases', () => {
 
   it('monta o `createScene` com a porta de criação, e só ela grava a cena nova', async () => {
     const { placementSaver, sceneSaver, sceneCreator, log, useCases } = setup();
-    const result = await useCases.createScene({ draft: aNewScene(), column: aColumnOf(1, []) });
+    const result = await useCases.createScene({
+      draft: aNewScene(),
+      productionId: aProductionId('1'),
+      column: aColumnOf(1, []),
+    });
     expect({
       created: 'value' in outcomeOf(result),
       creations: sceneCreator.saved.length,
@@ -135,6 +145,7 @@ describe('composition · buildUseCases', () => {
     const inner = scenePlacementSaverFake();
     const sceneCreator = sceneCreatorFake();
     const { moveScene, createScene } = buildUseCases({
+      counter: sceneCounterFake(),
       fetcher: sceneFetcherFake(),
       ids: idSourceFake(),
       instants: instantSourceFake(anInstant('2026-12-01T10:00:00.000Z')),
@@ -151,7 +162,11 @@ describe('composition · buildUseCases', () => {
       scene: aScene({ id: aSceneId('7'), step: 2 }),
       target: columnDropTarget(aColumnOf(3, [])),
     });
-    await createScene({ draft: aNewScene(), column: aColumnOf(1, []) });
+    await createScene({
+      draft: aNewScene(),
+      productionId: aProductionId('1'),
+      column: aColumnOf(1, []),
+    });
     expect(sceneCreator.saved).toHaveLength(1);
     gate.resolve();
     await moving;
@@ -162,6 +177,7 @@ describe('composition · buildUseCases', () => {
     const inner = scenePlacementSaverFake();
     const sceneSaver = sceneSaverFake();
     const { moveScene, updateScene } = buildUseCases({
+      counter: sceneCounterFake(),
       fetcher: sceneFetcherFake(),
       ids: idSourceFake(),
       instants: instantSourceFake(anInstant('2026-12-01T10:00:00.000Z')),
@@ -218,6 +234,7 @@ describe('composition · buildUseCases', () => {
           return next().then(() => inner.fetchPage(query, actionId, signal));
         },
       },
+      counter: sceneCounterFake(),
       ids: idSourceFake(),
       instants: instantSourceFake(anInstant('2026-12-01T10:00:00.000Z')),
       log,
@@ -245,6 +262,7 @@ describe('composition · buildUseCases', () => {
         fetchPage: (query, actionId, signal) =>
           gate.promise.then(() => sceneFetcherFake().fetchPage(query, actionId, signal)),
       },
+      counter: sceneCounterFake(),
       ids: idSourceFake(),
       instants: instantSourceFake(anInstant('2026-12-01T10:00:00.000Z')),
       log: logRecorderFake(),
@@ -255,6 +273,69 @@ describe('composition · buildUseCases', () => {
     });
     const first = loadScenes(aScenePageQuery({ step: 2 }));
     const second = loadScenes(aScenePageQuery({ step: 3 }));
+    gate.resolve();
+    expect([(await first).kind, (await second).kind]).toEqual(['completed', 'completed']);
+  });
+
+  it('monta o `loadSceneTotal` com a porta de leitura e registra o total', async () => {
+    const { log, counter, useCases } = setup();
+    const outcome = await useCases.loadSceneTotal(aProductionId('3'));
+    expect({
+      completed: outcome.kind,
+      asked: counter.productions,
+      events: log.events.map(({ event }) => event),
+    }).toEqual({
+      completed: 'completed',
+      asked: ['3'],
+      events: ['scenes.total_loaded'],
+    });
+  });
+
+  it('faz o último pedido de total da mesma produção vencer', async () => {
+    const old = deferred<void>();
+    const fresh = deferred<void>();
+    const next = inOrder(old, fresh);
+    const inner = sceneCounterFake();
+    const { loadSceneTotal } = buildUseCases({
+      fetcher: sceneFetcherFake(),
+      counter: {
+        count: (productionId, actionId, signal) =>
+          next().then(() => inner.count(productionId, actionId, signal)),
+      },
+      ids: idSourceFake(),
+      instants: instantSourceFake(anInstant('2026-12-01T10:00:00.000Z')),
+      log: logRecorderFake(),
+      placementSaver: scenePlacementSaverFake(),
+      sceneSaver: sceneSaverFake(),
+      productionFetcher: productionFetcherFake(),
+      sceneCreator: sceneCreatorFake(),
+    });
+    const first = loadSceneTotal(aProductionId('1'));
+    const second = loadSceneTotal(aProductionId('1'));
+    fresh.resolve();
+    old.resolve();
+    expect([(await first).kind, (await second).kind]).toEqual(['superseded', 'completed']);
+  });
+
+  it('não faz uma produção superar a contagem de outra', async () => {
+    const gate = deferred<void>();
+    const inner = sceneCounterFake();
+    const { loadSceneTotal } = buildUseCases({
+      fetcher: sceneFetcherFake(),
+      counter: {
+        count: (productionId, actionId, signal) =>
+          gate.promise.then(() => inner.count(productionId, actionId, signal)),
+      },
+      ids: idSourceFake(),
+      instants: instantSourceFake(anInstant('2026-12-01T10:00:00.000Z')),
+      log: logRecorderFake(),
+      placementSaver: scenePlacementSaverFake(),
+      sceneSaver: sceneSaverFake(),
+      productionFetcher: productionFetcherFake(),
+      sceneCreator: sceneCreatorFake(),
+    });
+    const first = loadSceneTotal(aProductionId('1'));
+    const second = loadSceneTotal(aProductionId('2'));
     gate.resolve();
     expect([(await first).kind, (await second).kind]).toEqual(['completed', 'completed']);
   });

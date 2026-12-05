@@ -7,6 +7,7 @@ import { type Environment } from '@/composition/environment/Environment';
 import { fetcherFake } from '@tests/fakes/fetcherFake';
 import { anActiveSignal } from '@tests/support/async/anActiveSignal';
 import { aPosition } from '@tests/support/factories/aPosition';
+import { aProductionId } from '@tests/support/factories/aProductionId';
 import { aProductionJson } from '@tests/support/factories/aProductionJson';
 import { aScene } from '@tests/support/factories/aScene';
 import { aSceneChanges } from '@tests/support/factories/aSceneChanges';
@@ -29,7 +30,7 @@ const confirmed = aSceneJson({
   recordLocation: '',
 });
 const scene = aScene({ id: aSceneId('7'), step: 3, position: aPosition(2048) });
-const QUERY = 'step=2&_sort=position%2Cid&_order=asc%2Casc&_page=1&_limit=20';
+const QUERY = 'productionId=1&step=2&_sort=position%2Cid&_order=asc%2Casc&_page=1&_limit=20';
 
 describe('composition · buildAdapters', () => {
   it('grava a cena na base da API do ambiente, com o prazo e sem credenciais', async () => {
@@ -98,6 +99,24 @@ describe('composition · buildAdapters', () => {
     }).toEqual({
       page: [1, 9],
       urls: [`http://api.test/v1/scenes?${QUERY}`],
+    });
+  });
+
+  it('conta as cenas de uma produção na base da API, com o total do cabeçalho', async () => {
+    const fetcher = fetcherFake(() =>
+      Promise.resolve(jsonResponseWithHeaders([], { 'X-Total-Count': '12' })),
+    );
+    const adapters = buildAdapters(environment('test'), fetcher);
+    const result = await adapters.counter.count(aProductionId('1'), anActionId(), anActiveSignal());
+    expect({
+      total: result.resolve(
+        (total) => total,
+        () => -1,
+      ),
+      urls: fetcher.calls.map(({ url }) => url),
+    }).toEqual({
+      total: 12,
+      urls: ['http://api.test/v1/scenes?productionId=1&_page=1&_limit=1'],
     });
   });
 
