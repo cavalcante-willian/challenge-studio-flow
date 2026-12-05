@@ -220,7 +220,7 @@ fica reservado a chaves que **não** são uma união fechada (ver nível 7).
 
 ```ts
 // CORRETO — dado puro; esquecer um rótulo não compila
-// domain/step/stepLabels.ts
+// (exemplo da regra: hoje os nomes das etapas vêm da produção, em `Production.steps`)
 export const stepLabels: Record<StepId, string> = {
   1: 'Roteirizado',
   2: 'Em pré-produção',

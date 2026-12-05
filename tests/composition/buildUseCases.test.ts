@@ -23,6 +23,7 @@ import { aScene } from '@tests/support/factories/aScene';
 import { aSceneChanges } from '@tests/support/factories/aSceneChanges';
 import { aSceneId } from '@tests/support/factories/aSceneId';
 import { aScenePageQuery } from '@tests/support/factories/aScenePageQuery';
+import { aSteps } from '@tests/support/factories/aSteps';
 import { anInstant } from '@tests/support/factories/anInstant';
 import { outcomeOf } from '@tests/support/outcomeOf';
 
@@ -105,7 +106,11 @@ describe('composition · buildUseCases', () => {
   it('monta o `moveScene` com as portas dos adaptadores', async () => {
     const { placementSaver, sceneSaver, log, useCases } = setup();
     const scene = aScene({ step: 2 });
-    const result = await useCases.moveScene({ scene, target: columnDropTarget(aColumnOf(3, [])) });
+    const result = await useCases.moveScene({
+      scene,
+      steps: aSteps(),
+      target: columnDropTarget(aColumnOf(3, [])),
+    });
     expect({
       moved: 'value' in outcomeOf(result),
       saved: placementSaver.saved.length,
@@ -160,6 +165,7 @@ describe('composition · buildUseCases', () => {
     });
     const moving = moveScene({
       scene: aScene({ id: aSceneId('7'), step: 2 }),
+      steps: aSteps(),
       target: columnDropTarget(aColumnOf(3, [])),
     });
     await createScene({
@@ -192,6 +198,7 @@ describe('composition · buildUseCases', () => {
     });
     const moving = moveScene({
       scene: aScene({ id: aSceneId('7'), step: 2 }),
+      steps: aSteps(),
       target: columnDropTarget(aColumnOf(3, [])),
     });
     const editingSame = updateScene({

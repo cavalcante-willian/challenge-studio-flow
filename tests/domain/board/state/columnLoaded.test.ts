@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest';
 
 import { columnLoaded } from '@/domain/board/state/columnLoaded';
 import { displayedBoard } from '@/domain/board/state/displayedBoard';
-import { emptyBoardState } from '@/domain/board/state/emptyBoardState';
 
 import { boardIds } from '@tests/support/boardIds';
+import { emptyBoardState } from '@tests/support/emptyBoardState';
 import { aColumnOf } from '@tests/support/factories/aColumnOf';
 import { aPendingMove } from '@tests/support/factories/aPendingMove';
 

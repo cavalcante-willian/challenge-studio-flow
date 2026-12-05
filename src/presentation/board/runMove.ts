@@ -12,12 +12,12 @@ import { type MoveIntent } from '@/presentation/board/dnd/MoveIntent';
  * @param intent - o movimento: a cena, o alvo e o lugar
  */
 export const runMove = async (
-  { moveScene, ids, dispatch, reload }: DropSceneDeps,
+  { moveScene, steps, ids, dispatch, reload }: DropSceneDeps,
   { scene, target, placement }: MoveIntent,
 ): Promise<void> => {
   const id = newOperationId(ids);
   dispatch({ kind: 'moveRequested', move: { id, sceneId: scene.id, placement } });
-  (await moveScene({ scene, target })).resolve(
+  (await moveScene({ scene, target, steps })).resolve(
     (confirmed) => dispatch({ kind: 'moveSucceeded', id, scene: confirmed }),
     ({ message }) => {
       dispatch({ kind: 'moveRefused', id, message });

@@ -1,15 +1,15 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
-import { allStepIds } from '@/domain/step/allStepIds';
-import { stepLabels } from '@/domain/step/stepLabels';
 import { Board } from '@/presentation/board/Board';
 import { boardCopy } from '@/presentation/board/boardCopy';
 
 import { expectNoViolations } from '@tests/support/axe/expectNoViolations';
 import { aColumnView } from '@tests/support/factories/aColumnView';
+import { aSteps } from '@tests/support/factories/aSteps';
 
-const columns = allStepIds.map((step) => aColumnView({ step }));
+const steps = aSteps();
+const columns = steps.map(({ id, label }) => aColumnView({ step: id, label }));
 
 const renderBoard = (notice: readonly string[] = []) =>
   render(
@@ -33,7 +33,7 @@ describe('presentation · board · Board', () => {
     renderBoard();
     expect(
       screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent),
-    ).toEqual(allStepIds.map((step) => stepLabels[step]));
+    ).toEqual(steps.map(({ label }) => label));
   });
 
   it('sem aviso, não mostra alerta', () => {

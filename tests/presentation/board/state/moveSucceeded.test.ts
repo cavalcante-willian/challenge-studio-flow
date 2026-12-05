@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { columnOf } from '@/domain/board/columnOf';
 import { moveRequested } from '@/presentation/board/state/moveRequested';
 import { moveSucceeded } from '@/presentation/board/state/moveSucceeded';
 
@@ -27,7 +28,9 @@ describe('presentation · board · state · moveSucceeded', () => {
   it('a cena que o servidor devolveu passa a ser a confirmada, e não a que se enviou', () => {
     const confirmed = aScene({ id: aSceneId('a'), step: 2, position: aPosition(1536) });
     const state = moveSucceeded(requested, move.id, confirmed);
-    expect(state.board.confirmed[2].scenes.map(({ position }) => position)).toEqual([1536]);
+    expect(columnOf(state.board.confirmed, 2).scenes.map(({ position }) => position)).toEqual([
+      1536,
+    ]);
   });
 
   it('a cena sai da coluna de origem', () => {

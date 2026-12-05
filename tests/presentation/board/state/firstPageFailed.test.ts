@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { columnLoadOf } from '@/presentation/board/state/columnLoadOf';
 import { firstPageFailed } from '@/presentation/board/state/firstPageFailed';
 import { firstPageLoaded } from '@/presentation/board/state/firstPageLoaded';
 
@@ -28,6 +29,6 @@ describe('presentation · board · state · firstPageFailed', () => {
   });
 
   it('as outras colunas não mudam', () => {
-    expect(firstPageFailed(aBoardViewState(), 2, 'x').loads[3].kind).toBe('idle');
+    expect(columnLoadOf(firstPageFailed(aBoardViewState(), 2, 'x').loads, 3).kind).toBe('idle');
   });
 });

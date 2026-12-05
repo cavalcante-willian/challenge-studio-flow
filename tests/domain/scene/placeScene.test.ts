@@ -8,6 +8,7 @@ import { type StepId } from '@/domain/step/StepId';
 
 import { aPosition } from '@tests/support/factories/aPosition';
 import { aScene } from '@tests/support/factories/aScene';
+import { aSteps } from '@tests/support/factories/aSteps';
 import { anInstant } from '@tests/support/factories/anInstant';
 import { outcomeOf } from '@tests/support/outcomeOf';
 import { plainScene } from '@tests/support/plainScene';
@@ -20,7 +21,7 @@ const placement = (step: StepId, position: number): Placement => ({
 });
 
 const placedAs = (scene: ReturnType<typeof aScene>, to: Placement): unknown => {
-  const outcome = outcomeOf(placeScene(scene, to, AT));
+  const outcome = outcomeOf(placeScene(scene, to, AT, aSteps()));
   return 'value' in outcome ? plainScene(outcome.value) : outcome;
 };
 
@@ -70,7 +71,7 @@ describe('domain · scene · placeScene', () => {
 
   it('não altera a cena recebida', () => {
     const scene = aScene({ step: 2, position: aPosition(1024) });
-    placeScene(scene, placement(3, 2048), AT);
+    placeScene(scene, placement(3, 2048), AT, aSteps());
     expect(scene).toEqual(aScene({ step: 2, position: aPosition(1024) }));
   });
 

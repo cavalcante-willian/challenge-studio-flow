@@ -8,7 +8,8 @@ import { runMove } from '@/presentation/board/runMove';
  * mostra na hora, marcado como pendente, e o caso de uso o grava. Se não é, a cena simplesmente
  * volta ao lugar, sem alarme e sem pedido ao servidor. Nunca rejeita.
  *
- * @param deps - o caso de uso, os identificadores e por onde contar o resultado
+ * @param deps - o caso de uso, as etapas da produção, os identificadores e por onde contar o
+ *   resultado
  * @param board - o quadro como a tela o mostra
  * @param activeId - o identificador da cena arrastada
  * @param overId - o identificador do alvo
@@ -19,7 +20,7 @@ export const dropScene = (
   activeId: string,
   overId: string,
 ): Promise<void> =>
-  moveIntentOf(board, activeId, overId).resolve(
+  moveIntentOf(board, deps.steps, activeId, overId).resolve(
     (intent) => runMove(deps, intent),
     () => Promise.resolve(),
   );

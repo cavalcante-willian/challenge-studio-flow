@@ -7,6 +7,7 @@ import { optionalTextFrom } from '@/infrastructure/json/optionalTextFrom';
 import { recordFrom } from '@/infrastructure/json/recordFrom';
 import { productionIdFrom } from '@/infrastructure/production/productionIdFrom';
 import { productionNameFrom } from '@/infrastructure/production/productionNameFrom';
+import { stepsFromJson } from '@/infrastructure/step/stepsFromJson';
 
 /**
  * A borda de entrada de uma produção: lê o corpo, que chega como `unknown`, e só então o entrega
@@ -17,11 +18,9 @@ export const productionFromJson = (body: unknown): Result<Production, MalformedR
   chainResult(recordFrom(body), (fields) =>
     chainResult(productionIdFrom(fields.id), (id) =>
       chainResult(productionNameFrom(fields.name), (name) =>
-        mapResult(optionalTextFrom(fields.description), (description) => ({
-          id,
-          name,
-          description,
-        })),
+        chainResult(optionalTextFrom(fields.description), (description) =>
+          mapResult(stepsFromJson(fields.steps), (steps) => ({ id, name, description, steps })),
+        ),
       ),
     ),
   );

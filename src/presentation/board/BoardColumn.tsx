@@ -1,7 +1,6 @@
 import { type ReactElement, useId } from 'react';
 
 import { matchKind } from '@/domain/match/matchKind';
-import { stepLabels } from '@/domain/step/stepLabels';
 import { type BoardColumnProps } from '@/presentation/board/BoardColumnProps';
 import { ColumnDropZone } from '@/presentation/board/ColumnDropZone';
 import { ColumnFailure } from '@/presentation/board/ColumnFailure';
@@ -37,7 +36,7 @@ export const BoardColumn = ({
     >
       <div className='flex items-center justify-between border-b border-border px-4 py-3'>
         <h2 id={headingId} className='font-semibold'>
-          {stepLabels[column.step]}
+          {column.label}
         </h2>
         {totalsOf(column.load).map((total) => (
           <span

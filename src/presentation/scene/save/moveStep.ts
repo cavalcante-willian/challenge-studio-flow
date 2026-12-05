@@ -1,4 +1,5 @@
 import { type Board } from '@/domain/board/Board';
+import { columnOf } from '@/domain/board/columnOf';
 import { columnDropTarget } from '@/domain/board/placement/columnDropTarget';
 import { type Scene } from '@/domain/scene/Scene';
 import { parseStepId } from '@/domain/step/parseStepId';
@@ -22,15 +23,21 @@ export const moveStep = (
   scene: Scene,
   step: string,
 ): Promise<SaveOutcome> =>
-  parseStepId(Number(step)).resolve(
+  parseStepId(deps.steps, Number(step)).resolve(
     (target) =>
       target === scene.step
         ? Promise.resolve(saveResults.saved)
-        : deps.moveScene({ scene, target: columnDropTarget(board[target]) }).then((moved) =>
-            moved.resolve((confirmed) => {
-              deps.saved(confirmed);
-              return saveResults.saved;
-            }, saveResults.failed),
-          ),
+        : deps
+            .moveScene({
+              scene,
+              target: columnDropTarget(columnOf(board, target)),
+              steps: deps.steps,
+            })
+            .then((moved) =>
+              moved.resolve((confirmed) => {
+                deps.saved(confirmed);
+                return saveResults.saved;
+              }, saveResults.failed),
+            ),
     (error) => Promise.resolve(saveResults.failed(error)),
   );

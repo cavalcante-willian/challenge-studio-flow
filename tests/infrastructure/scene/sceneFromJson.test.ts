@@ -100,7 +100,7 @@ describe('infrastructure · scene · sceneFromJson', () => {
     ['sem o episódio', { episode: undefined }],
     ['com o id vazio', { id: '' }],
     ['com o id numérico', { id: 7 }],
-    ['com a etapa fora do fluxo', { step: 6 }],
+    ['com a etapa fora do fluxo', { step: 0 }],
     ['com a etapa em texto', { step: '3' }],
     ['com a posição negativa', { position: -1 }],
     ['com a posição fracionária', { position: 1.5 }],

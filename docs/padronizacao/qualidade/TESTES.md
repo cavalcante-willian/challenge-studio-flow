@@ -789,7 +789,7 @@ muda o que a coluna "Documento" descreve atualiza o teste no mesmo PR.
 | `makeBrand` — tipos distintos | `VALORES.md` §2 | `SceneId` não é `ProductionId`, e `string` crua não é `SceneId` (`@ts-expect-error`) | Tipo |
 | fábrica de erro — código literal | `ERROS.md` §8 | uma fábrica com código diferente do tipo **não compila** | Tipo |
 | `fromAbsence`, `requireThat` | `CONDICIONAIS.md` §7 e §5 | os dois únicos guards do projeto fazem o que dizem | Unitário |
-| `canMove` (matriz completa) | README, B1 | só a etapa imediatamente seguinte é aceita | Unitário |
+| `canMove` (a lista de etapas da produção) | README, B1 | só a etapa imediatamente seguinte na lista é aceita, também com ids que não são 1 a 5 nem crescentes | Unitário |
 | `parseInstant` | `VALORES.md` §6 | recusa `2025-06-05T23:23:13Z` e `2025-02-30T…`; aceita `2024-02-29T…` | Unitário |
 | `placeScene` | `VALORES.md` §6.5 | carimba o `updatedAt` com o instante dado e deixa o `createdAt` como estava | Unitário |
 | `systemInstantSource` | `VALORES.md` §6.4 | devolve o relógio em UTC, com milissegundos e `Z`, a cada chamada | Unitário |

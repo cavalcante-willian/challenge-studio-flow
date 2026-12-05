@@ -27,6 +27,7 @@ export const useSceneDialog = ({
   board,
   saved,
   productionId,
+  steps,
 }: UseSceneDialogProps): UseSceneDialogResult => {
   const { createScene, updateScene, moveScene } = useUseCases();
   const [selection, setSelection] = useState<SceneSelection>(closedSelection);
@@ -40,7 +41,7 @@ export const useSceneDialog = ({
 
   const submit = (values: SceneFormValues): void => {
     setFeedback({ ...idleFeedback, saving: true });
-    const deps = { createScene, updateScene, moveScene, saved, productionId };
+    const deps = { createScene, updateScene, moveScene, saved, productionId, steps };
     void submitOf(view, deps, board, values).then((outcome) => {
       const next = feedbackOf(outcome);
       setFeedback(next);

@@ -86,7 +86,7 @@ describe('infrastructure · scene · httpScenePlacementSaver', () => {
   });
 
   it('devolve MalformedResponse quando a resposta não é uma cena válida', async () => {
-    const http = httpClientFake(() => success(aSceneJson({ step: 9 })));
+    const http = httpClientFake(() => success(aSceneJson({ step: 0 })));
     const result = await httpScenePlacementSaver(http).savePlacement(scene, anActionId());
     expect(outcomeOf(result)).toEqual({ error: malformedResponseError() });
   });

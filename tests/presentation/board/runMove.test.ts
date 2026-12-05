@@ -16,6 +16,7 @@ import { aColumnOf } from '@tests/support/factories/aColumnOf';
 import { aPosition } from '@tests/support/factories/aPosition';
 import { aScene } from '@tests/support/factories/aScene';
 import { aSceneId } from '@tests/support/factories/aSceneId';
+import { aSteps } from '@tests/support/factories/aSteps';
 
 const scene = aScene({ id: aSceneId('a'), step: 1 });
 const intent: MoveIntent = {
@@ -29,6 +30,7 @@ const setup = (moveScene = moveSceneFake()) => {
   const reloaded: StepId[] = [];
   const deps = {
     moveScene,
+    steps: aSteps(),
     ids: counterIdSource('m'),
     dispatch: (action: BoardAction) => dispatched.push(action),
     reload: (step: StepId) => reloaded.push(step),
@@ -49,7 +51,7 @@ describe('presentation · board · runMove', () => {
   it('entrega ao caso de uso a cena e o alvo', async () => {
     const { moveScene, run } = setup();
     await run();
-    expect(moveScene.commands).toEqual([{ scene, target: intent.target }]);
+    expect(moveScene.commands).toEqual([{ scene, target: intent.target, steps: aSteps() }]);
   });
 
   it('quando o servidor confirma, conta a cena que ele devolveu e não recarrega nada', async () => {
@@ -86,6 +88,7 @@ describe('presentation · board · runMove', () => {
     await runMove(
       {
         moveScene: moveSceneFake(() => Promise.resolve(failure(networkFailureError()))),
+        steps: aSteps(),
         ids: counterIdSource('m'),
         dispatch: (action) => dispatched.push(action),
         reload: (step) => reloaded.push(step),

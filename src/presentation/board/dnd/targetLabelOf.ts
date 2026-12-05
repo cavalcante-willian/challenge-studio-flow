@@ -10,4 +10,4 @@ import { sceneLabelsOf } from '@/presentation/board/dnd/sceneLabelsOf';
  * @param id - o identificador do alvo
  */
 export const targetLabelOf = (columns: readonly ColumnView[], id: string): string =>
-  [...columnLabelsOf(id), ...sceneLabelsOf(columns, id)].join('');
+  [...columnLabelsOf(columns, id), ...sceneLabelsOf(columns, id)].join('');

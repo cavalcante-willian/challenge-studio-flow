@@ -1,14 +1,17 @@
 import { MemoryRouter } from 'react-router-dom';
 
 import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 
+import { networkFailureError } from '@/domain/errors/integration/networkFailureError';
+import { failure } from '@/domain/result/failure';
 import { success } from '@/domain/result/success';
 import { ProductionBoard } from '@/presentation/app/ProductionBoard';
 import { appCopy } from '@/presentation/app/appCopy';
 import { boardCopy } from '@/presentation/board/boardCopy';
 import { UseCasesProvider } from '@/presentation/context/UseCasesProvider';
-import { layoutCopy } from '@/presentation/layout/layoutCopy';
+import { productionCopy } from '@/presentation/production/productionCopy';
 
 import { loadProductionsFake } from '@tests/fakes/loadProductionsFake';
 import { loadScenesFake } from '@tests/fakes/loadScenesFake';
@@ -17,11 +20,17 @@ import { aProduction } from '@tests/support/factories/aProduction';
 import { aProductionId } from '@tests/support/factories/aProductionId';
 import { aUseCases } from '@tests/support/factories/aUseCases';
 
+const shortFlow = [
+  { id: 1, label: 'Roteirizado', description: '' },
+  { id: 2, label: 'Finalizado', description: '' },
+  { id: 3, label: 'Arquivado', description: '' },
+] as const;
+
 const two = loadProductionsFake(() => ({
   kind: 'completed',
   value: success([
     aProduction({ id: aProductionId('1'), name: 'Renascer' }),
-    aProduction({ id: aProductionId('2'), name: 'Pantanal' }),
+    aProduction({ id: aProductionId('2'), name: 'Pantanal', steps: shortFlow }),
   ]),
 }));
 
@@ -43,38 +52,62 @@ describe('presentation · app · ProductionBoard', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Pantanal' })).toBeVisible();
   });
 
-  it('enquanto as produções chegam, o título é o da página, e o quadro já aparece', () => {
+  it('enquanto as produções chegam, avisa, e ainda não mostra quadro nenhum', () => {
     renderBoard(
       '1',
       loadProductionsFake(() => ({ kind: 'superseded' })),
     );
-    expect(screen.getByRole('heading', { level: 1, name: layoutCopy.studio })).toBeVisible();
-    expect(screen.getByRole('button', { name: boardCopy.create })).toBeVisible();
+    expect(screen.getByRole('status')).toHaveTextContent(productionCopy.loading);
+    expect(screen.queryByRole('button', { name: boardCopy.create })).not.toBeInTheDocument();
   });
 
-  it('se a produção não está na lista, o título continua o da página', async () => {
-    renderBoard('9');
-    await screen.findByRole('region', { name: 'Roteirizado' });
-    expect(screen.getByRole('heading', { level: 1, name: layoutCopy.studio })).toBeVisible();
-  });
-
-  it('o quadro pede só as cenas da produção dele', () => {
-    const { loadScenes } = renderBoard('2');
-    expect(new Set(loadScenes.queries.map(({ productionId }) => productionId))).toEqual(
-      new Set(['2']),
+  it('se as produções falham, mostra a falha, e tentar de novo busca outra vez', async () => {
+    const load = loadProductionsFake((call) =>
+      call === 1
+        ? { kind: 'completed', value: failure(networkFailureError()) }
+        : { kind: 'completed', value: success([aProduction()]) },
     );
+    renderBoard('1', load);
+    await userEvent.click(await screen.findByRole('button', { name: productionCopy.retry }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Renascer' })).toBeVisible();
+    expect(load.calls()).toBe(2);
   });
 
-  it('tem o caminho de volta à lista de produções', () => {
+  it('se o servidor não tem a produção, mostra "não encontrada", e não um quadro', async () => {
+    renderBoard('9');
+    expect(
+      await screen.findByRole('heading', { level: 1, name: appCopy.notFoundTitle }),
+    ).toBeVisible();
+    expect(screen.queryByRole('region', { name: 'Roteirizado' })).not.toBeInTheDocument();
+  });
+
+  it('o quadro tem uma coluna por etapa do fluxo da produção, com os nomes dela', async () => {
+    renderBoard('2');
+    await screen.findByRole('heading', { level: 1, name: 'Pantanal' });
+    expect(
+      screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent),
+    ).toEqual(['Roteirizado', 'Finalizado', 'Arquivado']);
+  });
+
+  it('o quadro pede só as cenas da produção dele, e só das etapas dela', async () => {
+    const { loadScenes } = renderBoard('2');
+    await screen.findByRole('heading', { level: 1, name: 'Pantanal' });
+    expect(
+      new Set(loadScenes.queries.map(({ productionId, step }) => `${productionId}:${step}`)),
+    ).toEqual(new Set(['2:1', '2:2', '2:3']));
+  });
+
+  it('tem o caminho de volta à lista de produções', async () => {
     renderBoard('1');
-    expect(screen.getByRole('link', { name: appCopy.backToProductions })).toHaveAttribute(
+    expect(await screen.findByRole('link', { name: appCopy.backToProductions })).toHaveAttribute(
       'href',
       '/',
     );
   });
 
-  it('um só h1', () => {
+  it('um só h1', async () => {
     renderBoard('1');
+    await screen.findByRole('heading', { level: 1, name: 'Renascer' });
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
   });
 

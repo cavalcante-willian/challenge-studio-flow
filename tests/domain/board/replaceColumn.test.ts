@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
-import { emptyBoard } from '@/domain/board/emptyBoard';
 import { replaceColumn } from '@/domain/board/replaceColumn';
 
 import { boardIds } from '@tests/support/boardIds';
+import { emptyBoard } from '@tests/support/emptyBoard';
 import { aBoard } from '@tests/support/factories/aBoard';
 import { aColumnOf } from '@tests/support/factories/aColumnOf';
 

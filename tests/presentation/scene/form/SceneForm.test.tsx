@@ -10,6 +10,7 @@ import { stepOptionsOf } from '@/presentation/scene/form/stepOptionsOf';
 
 import { expectNoViolations } from '@tests/support/axe/expectNoViolations';
 import { aSceneFormValues } from '@tests/support/factories/aSceneFormValues';
+import { aSteps } from '@tests/support/factories/aSteps';
 
 const props = (overrides: Partial<SceneFormProps> = {}): SceneFormProps => ({
   initial: emptySceneFormValues,
@@ -46,7 +47,9 @@ describe('presentation · scene · form · SceneForm', () => {
 
   it('com opções, mostra a lista de etapas, e a pessoa escolhe a seguinte', async () => {
     render(
-      <SceneForm {...props({ stepOptions: stepOptionsOf(1), initial: aSceneFormValues() })} />,
+      <SceneForm
+        {...props({ stepOptions: stepOptionsOf(aSteps(), 1), initial: aSceneFormValues() })}
+      />,
     );
     const select = screen.getByLabelText(sceneFormCopy.step);
     await userEvent.setup().selectOptions(select, '2');
@@ -65,7 +68,7 @@ describe('presentation · scene · form · SceneForm', () => {
       description: '',
       episode: '3',
       recordLocation: '',
-      step: '1',
+      step: '',
     });
   });
 
@@ -125,7 +128,7 @@ describe('presentation · scene · form · SceneForm', () => {
     const { container } = render(
       <SceneForm
         {...props({
-          stepOptions: stepOptionsOf(2),
+          stepOptions: stepOptionsOf(aSteps(), 2),
           initial: aSceneFormValues({ step: '2' }),
           fieldErrors: { title: ['Informe o título.'] },
         })}

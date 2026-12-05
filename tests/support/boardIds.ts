@@ -1,6 +1,10 @@
 import { type Board } from '@/domain/board/Board';
-import { allStepIds } from '@/domain/step/allStepIds';
 
-/** Os ids das cenas de cada coluna, na ordem delas: o que o teste compara de um quadro. */
+/**
+ * Os ids das cenas de cada coluna de um quadro, por etapa, como o teste os compara: `{ 1: ['a'],
+ * 2: [] }`. Só as colunas que o quadro tem.
+ */
 export const boardIds = (board: Board): Record<string, string[]> =>
-  Object.fromEntries(allStepIds.map((step) => [step, board[step].scenes.map(({ id }) => id)]));
+  Object.fromEntries(
+    Object.values(board).map((column) => [column.step, column.scenes.map(({ id }) => id)]),
+  );

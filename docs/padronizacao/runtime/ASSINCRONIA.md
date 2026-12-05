@@ -190,8 +190,8 @@ resultado superado, página ou falha, nunca vira `scenes.loaded` nem `scenes.loa
   ```tsx
   // presentation/board/useBoard.ts — o efeito de carga, como é hoje
   useEffect(() => {
-    for (const step of allStepIds) reload(step);
-  }, [reload]);
+    for (const { id } of steps) reload(id);
+  }, [reload, steps]);
   ```
 
 - **Em desenvolvimento, o `StrictMode` executa cada efeito duas vezes** (monta,

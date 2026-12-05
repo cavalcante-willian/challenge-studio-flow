@@ -4,7 +4,7 @@ import { displayedBoard } from '@/domain/board/state/displayedBoard';
 import { type ProductionId } from '@/domain/production/id/ProductionId';
 import { type Scene } from '@/domain/scene/Scene';
 import { type StepId } from '@/domain/step/StepId';
-import { allStepIds } from '@/domain/step/allStepIds';
+import { type Steps } from '@/domain/step/Steps';
 import { type UseBoardResult } from '@/presentation/board/UseBoardResult';
 import { columnsOf } from '@/presentation/board/columnsOf';
 import { counterIdSource } from '@/presentation/board/counterIdSource';
@@ -12,7 +12,7 @@ import { dropScene } from '@/presentation/board/dropScene';
 import { loadColumnPage } from '@/presentation/board/loadColumnPage';
 import { boardReducer } from '@/presentation/board/state/boardReducer';
 import { firstPageActions } from '@/presentation/board/state/firstPageActions';
-import { initialBoardViewState } from '@/presentation/board/state/initialBoardViewState';
+import { initialBoardViewStateOf } from '@/presentation/board/state/initialBoardViewStateOf';
 import { nextPageActions } from '@/presentation/board/state/nextPageActions';
 import { useUseCases } from '@/presentation/context/useUseCases';
 
@@ -23,11 +23,12 @@ import { useUseCases } from '@/presentation/context/useUseCases';
  * Soltar uma cena é `drop`: o movimento aparece na hora, pendente, e some se a gravação falhar.
  *
  * @param productionId - a produção do quadro: só as cenas dela são pedidas
+ * @param steps - as etapas da produção, na ordem do fluxo: uma coluna para cada uma
  * @returns as colunas, o aviso da última falha e os pedidos que a pessoa pode fazer
  */
-export const useBoard = (productionId: ProductionId): UseBoardResult => {
+export const useBoard = (productionId: ProductionId, steps: Steps): UseBoardResult => {
   const { loadScenes, moveScene } = useUseCases();
-  const [state, dispatch] = useReducer(boardReducer, initialBoardViewState);
+  const [state, dispatch] = useReducer(boardReducer, steps, initialBoardViewStateOf);
   const [ids] = useState(() => counterIdSource('move'));
 
   const reload = useCallback(
@@ -44,10 +45,10 @@ export const useBoard = (productionId: ProductionId): UseBoardResult => {
   );
   const drop = useCallback(
     (activeId: string, overId: string): void => {
-      const deps = { moveScene, ids, dispatch, reload };
+      const deps = { moveScene, steps, ids, dispatch, reload };
       void dropScene(deps, displayedBoard(state.board), activeId, overId);
     },
-    [moveScene, ids, reload, state.board],
+    [moveScene, steps, ids, reload, state.board],
   );
 
   const sceneSaved = useCallback(
@@ -56,11 +57,11 @@ export const useBoard = (productionId: ProductionId): UseBoardResult => {
   );
 
   useEffect(() => {
-    for (const step of allStepIds) reload(step);
-  }, [reload]);
+    for (const { id } of steps) reload(id);
+  }, [reload, steps]);
 
   return {
-    columns: columnsOf(state),
+    columns: columnsOf(state, steps),
     board: displayedBoard(state.board),
     notice: state.notice,
     reload,

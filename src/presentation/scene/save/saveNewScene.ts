@@ -1,6 +1,7 @@
 import { type Board } from '@/domain/board/Board';
+import { columnOf } from '@/domain/board/columnOf';
 import { readNewScene } from '@/domain/scene/draft/readNewScene';
-import { FIRST_STEP } from '@/domain/step/FIRST_STEP';
+import { firstStepOf } from '@/domain/step/firstStepOf';
 import { type SceneFormValues } from '@/presentation/scene/form/SceneFormValues';
 import { type SaveDeps } from '@/presentation/scene/save/SaveDeps';
 import { type SaveOutcome } from '@/presentation/scene/save/SaveOutcome';
@@ -27,7 +28,7 @@ export const saveNewScene = (
         await deps.createScene({
           draft,
           productionId: deps.productionId,
-          column: board[FIRST_STEP],
+          column: columnOf(board, firstStepOf(deps.steps)),
         })
       ).resolve((scene) => {
         deps.saved(scene);
