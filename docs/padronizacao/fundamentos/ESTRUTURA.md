@@ -385,7 +385,7 @@ infrastructure/                            # implementa as portas de `domain`; c
 │   ├── instantOrThrow.ts                  # marca o texto do relógio como `Instant`
 │   └── systemInstantSource.ts             # ÚNICO uso de `Date` do projeto — codigo/VALORES.md §6; um `Clock` com o "hoje" só nasce com quem o use
 ├── id/
-│   └── randomIdSource.ts                  # `crypto.randomUUID`
+│   └── randomIdSource.ts                  # `crypto.getRandomValues` (o `randomUUID` só existe em contexto seguro)
 └── browser/
     ├── GlobalErrorTarget.ts               # o que a captura pede à janela: ouvir `error` e `unhandledrejection`
     └── captureGlobalErrors.ts             # `error` e `unhandledrejection` → evento `app.uncaught_error` / `app.unhandled_rejection`, nível `error`
