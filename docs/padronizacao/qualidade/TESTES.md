@@ -409,6 +409,11 @@ de código de produção é acompanhada por teste que cobre o comportamento alte
 priorizando a superfície de risco da
 [seção 2](#2-prioridade-de-cobertura).
 
+**A lista de exceções hoje** (`coverage.exclude` em `vite.config.ts`) tem um item:
+`src/main.tsx`, que só liga `mountApp` ao documento e carrega o CSS; a montagem em
+si é testada em `mountApp`. A cobertura mede só o `src/`: o código original, que
+os testes de `tests/legacy/` exercitam, vive fora dele.
+
 **A porcentagem não substitui o resto desta seção:** a linha executada não prova que
 o teste verifica algo. Os critérios abaixo dizem o que "coberto" quer dizer; o 100%
 é o piso, e não a prova.
@@ -448,11 +453,35 @@ nuvem ou credenciais reais** — após a restauração de dependências, a suít
 autocontida.
 
 ```bash
-pnpm test                       # toda a suíte
-pnpm test:baseline              # só os registros do desafio: o código inicial
-pnpm test:contract              # só o contrato: o comportamento correto
+pnpm test                       # toda a suíte, com o gate de cobertura
+pnpm test:legacy                # só a comparação com o código original
 pnpm test --sequence.shuffle    # ordem embaralhada: deve passar também
 ```
+
+**A comparação com o código original.** O código do projeto original não está na
+árvore. Os testes de `tests/legacy/` o exercitam mesmo assim: antes de cada
+execução, o `globalSetup` (`scripts/legacy/extractLegacy.mjs`) extrai do histórico
+do git, com `git archive`, o commit fixado em `scripts/legacy/legacySource.mjs`
+para uma pasta de cache sob `node_modules/.cache/`, e a apaga ao terminar. A
+extração só repara um ponto: o `;` solto no JSX do `Button` original, que o
+compilador atual recusa. O CI faz o *checkout* com o histórico inteiro, porque o
+commit é antigo; num clone raso, `git fetch --unshallow`.
+
+- **`tests/legacy/baseline/`** registra o comportamento original, defeitos
+  incluídos, e passa contra a cópia extraída.
+- **`tests/legacy/parity/`** é a mesma bateria contra as duas implementações. Cada
+  caso (`contractCases.ts`) só fala com uma interface (`Target`), que tem uma ponta
+  para o código original e outra para o novo, e que abre a página inteira de cada
+  lado com um servidor de mentira (`newServer.ts` para o formato novo). Onde o
+  original ainda tem o defeito, o caso é uma falha esperada (`it.fails`), e passa
+  só enquanto o original continuar falhando; o código novo precisa passar em todos.
+  Hoje são os casos B1, B2, B5, D1, D3, D10 e D16, e um controle (as cinco
+  colunas e as cenas), que passa nos dois.
+- **`tests/legacy/known-defects/`** guarda o defeito do original que não tem par no
+  código novo: a data de gravação (B4), que o novo não tem como campo.
+- Como o código original só existe durante a execução, as análises estáticas não
+  resolvem os imports (`@legacy/`) e por isso `tests/legacy/` está em
+  `.legacyignore`; o Vitest o executa.
 
 **Regras:**
 

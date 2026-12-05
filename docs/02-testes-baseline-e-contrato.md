@@ -8,16 +8,21 @@ Setup em `src/test/` (`setup.ts`, `factories.ts`, `helpers.tsx`, `studio.tsx`).
 
 | Comando | O que roda |
 |---------|-----------|
-| `pnpm test` | tudo |
-| `pnpm test:baseline` | caracterização: **deve passar** no código original |
-| `pnpm test:contract` | contrato: **deve falhar** no original e passar no final |
+| `pnpm test` | tudo, com o gate de cobertura |
+| `pnpm test:legacy` | só `tests/legacy/`: o código original, extraído do histórico do git durante a execução |
 
-## Duas famílias de teste
+O código original não está mais na árvore. Antes de cada execução ele é extraído do histórico para uma
+pasta de cache e, ao terminar, a pasta é apagada (ver [`TESTES.md`](padronizacao/qualidade/TESTES.md)).
 
-- **Baseline** (`src/__tests__/baseline/`): fixam o comportamento **atual**, bugs inclusos. Cada teste cita o ID do bug (B/D).
-  Ao corrigir um bug, o teste baseline correspondente passa a falhar de propósito. Ele deve ser removido ou invertido,
-  e a mudança fica registrada como evolução.
-- **Contrato** (`src/__tests__/contract/`): o comportamento **correto** segundo o README.
+## Três grupos de teste
+
+- **Baseline** (`tests/legacy/baseline/`): fixam o comportamento **atual** do original, bugs inclusos. Cada teste
+  cita o ID do bug (B/D). Passam contra a cópia extraída.
+- **Paridade** (`tests/legacy/parity/`): o comportamento **correto** segundo o README, dito uma vez e executado contra
+  o código original e contra o novo. No original, onde o defeito persiste, o caso é falha esperada (`it.fails`);
+  no novo, tudo passa.
+- **Defeitos conhecidos** (`tests/legacy/known-defects/`): o que o original faz errado e o código novo trata de
+  outro jeito. Também falhas esperadas.
   Convenção de UI assumida: mensagens de erro em elemento com `role="alert"`.
 
 ## Resultado no baseline compilável (2026-11-27)
@@ -68,7 +73,8 @@ Setup em `src/test/` (`setup.ts`, `factories.ts`, `helpers.tsx`, `studio.tsx`).
 - **Decisão pendente (D6)**: as 100 cenas do seed têm `recordDate` no passado. O contrato de B4 testa só a
   **seleção de nova data no passado**, e não define o que ocorre ao salvar uma cena antiga sem mexer na data.
   Isso precisa ser decidido e testado.
-- Funcionalidades novas (criar cena, reordenar) ainda não têm testes. Serão escritos antes da implementação.
+- Criar cena e reordenar não existem no original, e por isso não entram na bateria comum; os testes delas estão
+  em `tests/`, ao lado do código novo.
 
 ## Observações
 
