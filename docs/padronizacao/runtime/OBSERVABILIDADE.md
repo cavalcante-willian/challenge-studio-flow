@@ -178,7 +178,7 @@ começo do gesto
 - **O `sessionId` identifica a carga da página** e é acrescentado a **toda** linha
   pelo adaptador — ninguém o passa. Várias ações da mesma sessão ficam agrupadas, e
   um relato de "foi depois que eu abri duas abas" tem como ser investigado.
-- **Só UUID.** O `ActionId` é gerado por nós (`crypto.randomUUID`); um valor vindo
+- **Só UUID.** O `ActionId` é gerado por nós (`crypto.getRandomValues`); um valor vindo
   de fora **nunca** vira identificador de log sem leitura.
 - **O servidor precisa registrá-lo para a correlação fechar.** O `json-server` do
   desafio **não devolve nem registra** o `X-Request-Id` (verificado), então, contra

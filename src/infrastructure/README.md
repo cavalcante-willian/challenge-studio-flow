@@ -138,8 +138,9 @@ domínio inteiro. É também o único lugar onde se captura exceção com `try/c
     destino que lança não derruba o gesto da pessoa nem impede os outros de receber, porque registrar é
     diagnóstico e a ação vale mais do que o seu registro.
 
-- **`id/`** — `randomIdSource`, o `IdSource` do navegador: um UUID v4 novo a cada chamada, com
-  `crypto.randomUUID`.
+- **`id/`** — `randomIdSource`, o `IdSource` do navegador: um UUID v4 novo a cada chamada, montado
+  com `crypto.getRandomValues`: o `crypto.randomUUID` só existe em contexto seguro, e numa página
+  servida por HTTP em outro endereço (um celular na mesma rede) a aplicação nem subiria.
 - **`browser/`** — `captureGlobalErrors`, a última rede do que acontece fora de qualquer `try` e fora
   da renderização: ouve o `error` e o `unhandledrejection` da janela e registra cada um como um
   evento `critical` (`app.uncaught_error` e `app.unhandled_rejection`), com o nome, a mensagem e a
@@ -207,7 +208,7 @@ src/infrastructure
 │           ├── toTransportFailure.ts         # o que o fetch lançou, como falha de domínio
 │           └── TransportFailure.ts           # a falha e o tipo dela para o log
 ├── id                                        # o gerador de identificadores
-│   └── randomIdSource.ts                     # IdSource com crypto.randomUUID
+│   └── randomIdSource.ts                     # IdSource com crypto.getRandomValues
 ├── json                                      # leitores de campo do JSON
 │   ├── ABSENT_VALUES.ts                      # o que um campo opcional vale quando não veio
 │   ├── arrayFrom.ts                          # o JSON como lista, ou MalformedResponse
