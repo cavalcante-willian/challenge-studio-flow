@@ -87,8 +87,8 @@ e o cálculo de **onde uma cena solta fica**. Nenhum código de negócio usa `Da
   fixo. É uma das duas operações do relógio previstas: a outra, o dia de hoje (`TodaySource`), e o
   `Clock` que as compõe só nascem com quem as use.
 - **`scene`** — a cena. `Scene` é imutável e guarda o que a pessoa vê e edita (`title`, `description`,
-  `episode` e `recordLocation`) e o que o quadro precisa para ordená-la (`id`, `step` e `position`) e
-  os dois carimbos de tempo (`createdAt` e `updatedAt`): mudar a etapa ou a posição devolve outra
+  `episode` e `recordLocation`) e o que o quadro precisa para ordená-la (`id`, `step` e `position`),
+  a produção a que pertence (`productionId`, dada na criação e fixa) e os dois carimbos de tempo (`createdAt` e `updatedAt`): mudar a etapa ou a posição devolve outra
   cena. **Não tem uma data de gravação editável**: o `recordDate` do código inicial era a marcação
   da criação deixada aberta à edição, e quem a escolhe pode mentir sobre ela. Quem a substitui é o
   `createdAt`, do sistema. **Não guarda o `columnId`** que o servidor devolve: a coluna é a etapa, e nos
@@ -100,8 +100,8 @@ e o cálculo de **onde uma cena solta fica**. Nenhum código de negócio usa `Da
   `updatedAt`, sem tocar o `createdAt`.
 - **`scene/draft`** — a cena ainda não gravada. `NewScene` é só o que a pessoa escreve ao criá-la
   (título, descrição, episódio e local), já como valores do domínio; não tem `id`, etapa, posição nem
-  carimbos. `sceneFromDraft` é a única forma de criar uma cena: dá ao rascunho o `id` e a `position`
-  que vieram de fora, a primeira etapa (`FIRST_STEP`) e os dois carimbos, que são o mesmo instante,
+  carimbos. `sceneFromDraft` é a única forma de criar uma cena: dá ao rascunho a produção, o `id` e a
+  `position` que vieram de fora, a primeira etapa (`FIRST_STEP`) e os dois carimbos, que são o mesmo instante,
   porque criar é a primeira atualização. `NewSceneInput` é o que o formulário de criação entrega, um
   texto por campo, e `readNewScene` é o ponto único que o lê: chama o `parse*` de cada campo e
   devolve a `NewScene` com valores do domínio, ou `ValidationFailed` com os erros de **todos** os
@@ -209,7 +209,9 @@ e o cálculo de **onde uma cena solta fica**. Nenhum código de negócio usa `Da
   como o servidor a entregou, já na ordem da coluna, ou uma `SceneGatewayError`. Quando o sinal é
   abortado, o adaptador para de esperar a resposta, e quem cancelou descarta o resultado. A
   paginação é do servidor, e o adaptador nunca busca a lista inteira para cortar na memória. Ler não
-  muda nada, e por isso repetir a busca, e cancelá-la, é seguro.
+  muda nada, e por isso repetir a busca, e cancelá-la, é seguro. `SceneCounter` é outra porta, porque
+  muda por outro motivo: conta as cenas de uma produção, em todas as etapas, e devolve só o
+  `TotalCount`, com o mesmo trato de `SceneFetcher` para o `ActionId`, o sinal e as falhas.
   `SceneSaver` grava a edição dos campos de uma cena: recebe a cena já editada, o que a edição muda
   (`SceneChanges`) e o `ActionId`, e o adaptador envia só esses campos e o carimbo da atualização, e
   devolve a cena como o servidor a confirmou ou uma `SceneGatewayError`. Nunca reenvia o lugar nem o
@@ -226,10 +228,10 @@ e o cálculo de **onde uma cena solta fica**. Nenhum código de negócio usa `Da
   `hasMorePages` diz se as páginas já carregadas, de `DEFAULT_PAGE_SIZE` itens cada uma, ainda não
   cobrem o total que o servidor contou: é o que decide se a coluna oferece "carregar mais".
 - **`number/rule`** — `isNonNegativeSafeInteger`, a regra que `parseTotalCount` usa.
-- **`scene/page`** — `ScenePageQuery` (a coluna, a página e o tamanho) e `ScenePage` (as cenas da página,
-  na ordem da coluna, e o total da coluna). O total vem do servidor, e por isso o contador da coluna
-  não precisa carregar os itens. `pageQueryOf` monta a consulta de uma página de uma coluna, com o
-  tamanho de página do projeto, e devolve `InvalidPageNumber` para uma página que não existe.
+- **`scene/page`** — `ScenePageQuery` (a produção, a coluna, a página e o tamanho) e `ScenePage` (as
+  cenas da página, na ordem da coluna, e o total da coluna). O total vem do servidor, e por isso o
+  contador da coluna não precisa carregar os itens. `pageQueryOf` monta a consulta de uma página de
+  uma coluna de uma produção, com o tamanho de página do projeto, e devolve `InvalidPageNumber` para uma página que não existe.
 - **`match`** — o despacho por tabela sobre uma união discriminada. `Handlers` exige uma entrada por
   `kind`, e `matchKind` chama a do `kind` do valor: esquecer uma variante não compila, e uma variante
   nova quebra todo lugar que consome a união. É a única função do projeto com asserção de tipo para

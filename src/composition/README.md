@@ -22,7 +22,7 @@ verificados por teste (`dependencyRule` e `sideEffectsOnlyInInfrastructure`).
 - **`buildAdapters`** — constrói os adaptadores do ambiente: o `sinkLogRecorder` (com o relógio do
   sistema, os destinos do ambiente e um `sessionId` gerado **uma vez**, igual em toda linha da carga da
   página), o cliente HTTP (com a base da API, o prazo `HTTP_TIMEOUT_MS` de dez segundos, ponto de
-  partida a decidir com a medição, e o `Fetcher`), o `httpSceneFetcher`, os dois gravadores (`placementSaver`, o
+  partida a decidir com a medição, e o `Fetcher`), o `httpSceneFetcher`, o `counter` (o `httpSceneCounter`, que conta as cenas de uma produção), os dois gravadores (`placementSaver`, o
   `httpScenePlacementSaver`, e `sceneSaver`, o `httpSceneSaver`), o `sceneCreator` (o
   `httpSceneCreator`), o `productionFetcher` (o `httpProductionFetcher`) e o `randomIdSource`. O
   `Fetcher` chega por parâmetro, para o teste trocar a rede. `browserFetcher` é o `fetch` do navegador,
@@ -127,7 +127,7 @@ toda peça com valor em execução tenha o teste no mesmo caminho, e a tabela ab
 | `readEnvironment` | `readEnvironment.test.ts` (o modo e a URL lidos, a URL ausente e o modo desconhecido recusados, e a leitura do `import.meta.env` do teste quando não há fonte) |
 | `sinksByEnvironment`, `buildLogSinks` | os dois `*.test.ts` de mesmo nome (um destino no desenvolvimento e em produção e nenhum nos testes, e o que cada um deixa passar no console) |
 | `HTTP_TIMEOUT_MS`, `browserFetcher` | os dois `*.test.ts` de mesmo nome (o prazo, e a chamada do `fetch` global com a URL e as opções) |
-| `buildAdapters` | `buildAdapters.test.ts` (a gravação do lugar, da edição e da cena nova, e a busca de uma página na base da API do ambiente, ids que não se repetem, o mesmo `sessionId` em toda linha e o carimbo do relógio do sistema) |
+| `buildAdapters` | `buildAdapters.test.ts` (a gravação do lugar, da edição e da cena nova, a busca de uma página e a contagem de uma produção na base da API do ambiente, ids que não se repetem, o mesmo `sessionId` em toda linha e o carimbo do relógio do sistema) |
 | `buildUseCases` | `buildUseCases.test.ts` (o `createScene` montado grava pela porta de criação e só por ela, e não espera o movimento de outra cena; o `moveScene` montado grava e registra, o `updateScene` grava a edição pela porta de edição e não pela de lugar, e o `loadScenes` busca e registra, pelas portas recebidas; com o movimento preso na gravação, a edição da mesma cena espera e a de outra cena segue; o último pedido da mesma coluna vence, e colunas diferentes não se superam) |
 | `startApp`, `bootstrap` | os dois `*.test.ts` de mesmo nome (a captura global instalada uma vez por canal na janela recebida, os casos de uso e o registrador entregues; o erro sem montar nem instalar nada com um ambiente inválido, e o ambiente do Vite sem fonte) |
 | `AppRoot`, `mountApp` | os dois `*.test.tsx` de mesmo nome (os casos de uso chegam à interface e o quadro os pede; um ambiente válido mostra a aplicação e instala a captura, e um inválido mostra a tela de falha e não instala nada) |
