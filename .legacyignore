@@ -1,29 +1,13 @@
-# Código que veio do projeto original e ainda não foi reescrito.
+# Testes que dependem de código que não está na árvore.
 #
-# Ele fica no repositório só como referência. Nenhuma ferramenta o verifica: tipos, lint, formatação,
-# EditorConfig, testes e build olham apenas o que é deste fork. Cada área sai desta lista no PR que
-# a reescreve; com a lista vazia, o projeto inteiro é verificado.
+# O código do projeto original foi apagado do repositório. Os testes em `tests/legacy/` o exercitam
+# mesmo assim: antes de cada execução da suíte, `scripts/legacy/extractLegacy.mjs` o extrai do
+# histórico do git para uma pasta de cache e a apaga ao terminar. Como o código só existe durante a
+# execução, nenhuma ferramenta de análise estática (tipos, lint, formatação, EditorConfig) consegue
+# resolver os imports desses testes, e por isso eles ficam fora delas. O Vitest os roda.
 #
 # Uma entrada por linha. Pasta termina em `/` e vale para tudo o que há abaixo dela. A lista é lida
-# pelo ESLint, pelo Prettier, pelo Vitest e pela ferramenta local de hooks; o `.ecrc` e o
-# `tsconfig.app.json` não leem arquivo, e `scripts/checkIgnores.mjs` confere que eles a repetem.
+# pelo ESLint, pelo Prettier e pela ferramenta local de hooks; o `.ecrc` e o `tsconfig.app.json`
+# não leem arquivo, e `scripts/checkIgnores.mjs` confere que eles a repetem.
 
-# A aplicação herdada
-src/App.tsx
-src/components/
-src/contexts/
-src/hooks/
-src/pages/
-src/reducers/
-src/routes/
-src/utils/
-src/tailwindcss.d.ts
-src/vite-env.d.ts
-
-# Os dados herdados
-data/
-
-# Os testes que descrevem o comportamento herdado importam o código acima, e o erro de sintaxe
-# que há nele impediria o compilador de conferir os tipos dos demais arquivos
-src/test/
-src/__tests__/
+tests/legacy/

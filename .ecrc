@@ -13,18 +13,6 @@
     "^public/",
     "pnpm-lock\\.yaml$",
     "\\.tsbuildinfo$",
-    "^src/App\\.tsx$",
-    "^src/components/",
-    "^src/contexts/",
-    "^src/hooks/",
-    "^src/pages/",
-    "^src/reducers/",
-    "^src/routes/",
-    "^src/utils/",
-    "^src/tailwindcss\\.d\\.ts$",
-    "^src/vite-env\\.d\\.ts$",
-    "^data/",
-    "^src/test/",
-    "^src/__tests__/"
+    "^tests/legacy/"
   ]
 }

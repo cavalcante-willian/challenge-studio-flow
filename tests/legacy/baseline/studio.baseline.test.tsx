@@ -4,11 +4,10 @@
  * Observação: o drag-and-drop (B1, B3, D2) não é exercitável em jsdom
  * (sem layout/pointer geometry). Fica coberto no reducer e em verificação manual/E2E.
  */
+import { makeScene } from '@legacy/test/factories';
+import { mockApi, renderStudio } from '@legacy/test/studio';
 import { screen, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-
-import { makeScene } from '@/test/factories';
-import { mockApi, renderStudio } from '@/test/studio';
 
 describe('baseline · Studio', () => {
   it('agrupa as cenas nas 5 colunas por step e mostra a contagem', async () => {
