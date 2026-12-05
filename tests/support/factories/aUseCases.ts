@@ -9,6 +9,7 @@ const neverFinishes = (): Promise<never> => new Promise<never>(() => undefined);
 export const aUseCases = (overrides: Partial<UseCases> = {}): UseCases => ({
   loadProductions: neverFinishes,
   loadScenes: neverFinishes,
+  loadSceneTotal: neverFinishes,
   createScene: neverFinishes,
   moveScene: neverFinishes,
   updateScene: neverFinishes,

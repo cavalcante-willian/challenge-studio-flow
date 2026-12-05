@@ -11,6 +11,7 @@ import { type SaveDeps } from '@/presentation/scene/save/SaveDeps';
 import { createSceneFake } from '@tests/fakes/createSceneFake';
 import { moveSceneFake } from '@tests/fakes/moveSceneFake';
 import { updateSceneFake } from '@tests/fakes/updateSceneFake';
+import { aProductionId } from '@tests/support/factories/aProductionId';
 
 /** As respostas que um teste quer dar aos casos de uso; o que faltar responde com o padrão. */
 export interface SaveReplies {
@@ -33,6 +34,7 @@ export const aSaveDeps = (replies: SaveReplies = {}) => {
     updateScene,
     moveScene,
     saved: (scene) => saved.push(scene),
+    productionId: aProductionId('1'),
   };
   return { createScene, updateScene, moveScene, saved, deps };
 };
