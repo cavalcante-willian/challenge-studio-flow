@@ -60,6 +60,7 @@ hook ou caso de uso chama `fetch`, monta URL ou conhece uma rota
 ```text
 GET    /productions
 GET    /scenes?productionId=…&step=N&_sort=position,id&_order=asc,asc&_page=P&_limit=L
+GET    /scenes?productionId=…&_page=1&_limit=1      ← só conta: o total vem no cabeçalho
 GET    /scenes/{id}
 POST   /scenes                      ← cria uma cena (o id é gerado pelo cliente)
 PATCH  /scenes/{id}                 ← edita, move e reordena (valores absolutos)
@@ -88,9 +89,9 @@ GET    /scenes/update?id=…          ← verbo na rota, e GET que altera estado
 **Alterações nos dados de partida** (`data/api.json`), já feitas: cada cena ganha
 `position` (a ordem na coluna), `createdAt` e `updatedAt` (os carimbos do sistema;
 a cena que já tinha `updatedAt` o mantém nos dois, e as demais recebem o mesmo
-instante fixo); saem `columnId`, `recordDate` e `version`. A cena **não** ganhou
-`productionId`: toda cena segue aparecendo em qualquer produção, e a produção
-escolhida só dá o título da página. A
+instante fixo); saem `columnId`, `recordDate` e `version`. Cada cena ganha também
+`productionId`, a produção a que pertence: as 100 cenas dos dados de partida
+pertencem à produção `1`, "Renascer". A
 `position` é uma **chave de ordem com espaçamento**, e não um índice: a seed usa
 1024, 2048, 3072… em cada coluna, na ordem atual do arquivo. Soltar uma cena entre
 duas vizinhas grava o ponto médio entre as posições delas, e soltá-la no fim da
@@ -416,7 +417,7 @@ GET /scenes?productionId=1&step=2&_sort=position,id&_order=asc,asc&_page=1&_limi
 
 | Parâmetro | Significado | Regra |
 |---|---|---|
-| `productionId` | a produção do quadro | só quando as cenas tiverem o campo: nos dados de partida elas não têm, e filtrar por ele devolveria uma lista vazia |
+| `productionId` | a produção do quadro | sempre enviado: cada quadro só pede as cenas da sua produção |
 | `step` | a coluna | `1` a `5` |
 | `_page` | a página, **base 1** | começa em 1 |
 | `_limit` | tamanho da página | padrão **20**, teto **100**; acima do teto, o cliente recusa antes de enviar |
