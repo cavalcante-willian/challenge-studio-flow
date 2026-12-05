@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -43,6 +43,22 @@ describe('presentation · board · BoardDnd', () => {
     await waitFor(() =>
       expect(screen.getByRole('status')).toHaveTextContent('Pegou a cena Chegada.'),
     );
+  });
+
+  it('o cartão que acompanha a mão não abre a cena, e a pegada continua', async () => {
+    const onOpen = vi.fn();
+    render(
+      <BoardDnd columns={columns} onDrop={vi.fn()}>
+        <DraggableSceneCard scene={scene} pending={false} onOpen={onOpen} />
+      </BoardDnd>,
+    );
+    screen.getByRole('button', { name: dragCopy.handleLabel('Chegada') }).focus();
+    const user = userEvent.setup();
+    await user.keyboard(' ');
+    const titles = await screen.findAllByRole('heading', { level: 3, name: 'Chegada' });
+    expect(titles).toHaveLength(2);
+    await user.click(within(titles[1] as HTMLElement).getByRole('button', { name: 'Chegada' }));
+    expect(onOpen).not.toHaveBeenCalled();
   });
 
   it('Esc cancela, é anunciado, e não pede nada', async () => {
