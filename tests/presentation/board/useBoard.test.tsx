@@ -15,6 +15,7 @@ import { loadScenesFake } from '@tests/fakes/loadScenesFake';
 import { moveSceneFake } from '@tests/fakes/moveSceneFake';
 import { deferred } from '@tests/support/async/deferred';
 import { aPosition } from '@tests/support/factories/aPosition';
+import { aProductionId } from '@tests/support/factories/aProductionId';
 import { aScene } from '@tests/support/factories/aScene';
 import { aSceneId } from '@tests/support/factories/aSceneId';
 import { aScenePage } from '@tests/support/factories/aScenePage';
@@ -23,7 +24,7 @@ import { aUseCases } from '@tests/support/factories/aUseCases';
 
 const setup = (loadScenes = loadScenesFake()) => ({
   loadScenes,
-  ...renderHook(() => useBoard(), {
+  ...renderHook(() => useBoard(aProductionId('1')), {
     wrapper: ({ children }) => (
       <UseCasesProvider useCases={aUseCases({ loadScenes })}>{children}</UseCasesProvider>
     ),
@@ -34,7 +35,7 @@ const setupWithMove = (
   loadScenes: ReturnType<typeof loadScenesFake>,
   moveScene: ReturnType<typeof moveSceneFake>,
 ) =>
-  renderHook(() => useBoard(), {
+  renderHook(() => useBoard(aProductionId('1')), {
     wrapper: ({ children }) => (
       <UseCasesProvider useCases={aUseCases({ loadScenes, moveScene })}>
         {children}

@@ -25,28 +25,28 @@ describe('presentation · layout · Sidebar', () => {
 
   it('tem um link para o estúdio, com o texto como nome acessível', () => {
     renderAt('/');
-    expect(screen.getByRole('link', { name: layoutCopy.studio })).toHaveAttribute('href', '/');
+    expect(screen.getByRole('link', { name: layoutCopy.productions })).toHaveAttribute('href', '/');
   });
 
   it('o link da página atual diz aria-current=page, e ganha o destaque', () => {
     renderAt('/');
-    const link = screen.getByRole('link', { name: layoutCopy.studio });
+    const link = screen.getByRole('link', { name: layoutCopy.productions });
     expect(link).toHaveAttribute('aria-current', 'page');
     expect(link).toHaveClass('bg-primary');
   });
 
   it('em outra página, o link não é o atual e não tem o destaque', () => {
     renderAt('/outra');
-    const link = screen.getByRole('link', { name: layoutCopy.studio });
+    const link = screen.getByRole('link', { name: layoutCopy.productions });
     expect(link).not.toHaveAttribute('aria-current');
     expect(link).not.toHaveClass('bg-primary');
   });
 
   it('o ícone é decorativo, e o texto sai da vista só quando a tela é estreita', () => {
     renderAt('/');
-    const link = screen.getByRole('link', { name: layoutCopy.studio });
+    const link = screen.getByRole('link', { name: layoutCopy.productions });
     expect(link.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
-    expect(screen.getByText(layoutCopy.studio)).toHaveClass('sr-only', 'md:not-sr-only');
+    expect(screen.getByText(layoutCopy.productions)).toHaveClass('sr-only', '2xl:not-sr-only');
   });
 
   it('não tem violação de acessibilidade', async () => {

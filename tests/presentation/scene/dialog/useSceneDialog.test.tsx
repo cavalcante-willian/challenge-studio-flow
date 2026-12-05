@@ -16,6 +16,7 @@ import { updateSceneFake } from '@tests/fakes/updateSceneFake';
 import { deferred } from '@tests/support/async/deferred';
 import { aBoard } from '@tests/support/factories/aBoard';
 import { aColumnOf } from '@tests/support/factories/aColumnOf';
+import { aProductionId } from '@tests/support/factories/aProductionId';
 import { aSceneFormValues } from '@tests/support/factories/aSceneFormValues';
 import { aSceneId } from '@tests/support/factories/aSceneId';
 import { aUseCases } from '@tests/support/factories/aUseCases';
@@ -26,7 +27,11 @@ const setup = (create = createSceneFake()) => {
   const saved: Scene[] = [];
   const view = renderHook(
     (props: { readonly board: Board }) =>
-      useSceneDialog({ board: props.board, saved: (scene) => saved.push(scene) }),
+      useSceneDialog({
+        board: props.board,
+        saved: (scene) => saved.push(scene),
+        productionId: aProductionId('1'),
+      }),
     {
       initialProps: { board },
       wrapper: ({ children }) => (
