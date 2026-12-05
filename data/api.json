@@ -3,39 +3,35 @@
     {
       "id": "1",
       "name": "Renascer",
-      "description": "A story about a man and his dog"
-    }
-  ],
-  "steps": [
-    {
-      "id": "1",
-      "step": 1,
-      "label": "Roteirizado",
-      "description": "Cenas roteirizadas"
-    },
-    {
-      "id": "2",
-      "step": 2,
-      "label": "Em pré-produção",
-      "description": "Cenas em pré-produção"
-    },
-    {
-      "id": "3",
-      "step": 3,
-      "label": "Em gravação",
-      "description": "Cenas em gravação"
-    },
-    {
-      "id": "4",
-      "step": 4,
-      "label": "Em pós-produção",
-      "description": "Cenas em pós-produção"
-    },
-    {
-      "id": "5",
-      "step": 5,
-      "label": "Finalizado",
-      "description": "Cenas finalizadas"
+      "description": "A story about a man and his dog",
+      "author": "Equipe de Desenvolvimento",
+      "steps": [
+        {
+          "id": 1,
+          "label": "Roteirizado",
+          "description": "Cenas roteirizadas"
+        },
+        {
+          "id": 2,
+          "label": "Em pré-produção",
+          "description": "Cenas em pré-produção"
+        },
+        {
+          "id": 3,
+          "label": "Em gravação",
+          "description": "Cenas em gravação"
+        },
+        {
+          "id": 4,
+          "label": "Em pós-produção",
+          "description": "Cenas em pós-produção"
+        },
+        {
+          "id": 5,
+          "label": "Finalizado",
+          "description": "Cenas finalizadas"
+        }
+      ]
     }
   ],
   "scenes": [
