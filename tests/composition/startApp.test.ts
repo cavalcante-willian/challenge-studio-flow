@@ -19,6 +19,7 @@ describe('composition · startApp', () => {
     expect(Object.keys(useCases).sort()).toEqual([
       'createScene',
       'loadProductions',
+      'loadSceneTotal',
       'loadScenes',
       'moveScene',
       'updateScene',

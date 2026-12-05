@@ -5,4 +5,7 @@ export const appCopy = {
   recoveryTitle: 'Algo deu errado',
   recoveryMessage: 'A tela parou de funcionar. Recarregue a página para continuar.',
   reload: 'Recarregar a página',
+  notFoundTitle: 'Página não encontrada',
+  notFoundHint: 'O endereço não leva a nenhuma página do StudioFlow.',
+  backToProductions: 'Voltar às produções',
 } as const;

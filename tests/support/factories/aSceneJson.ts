@@ -6,6 +6,7 @@ export const aSceneJson = (
   overrides: Readonly<Record<string, unknown>> = {},
 ): Record<string, unknown> => ({
   id: '7',
+  productionId: '1',
   title: 'A Chegada',
   description: 'João chega à cidade',
   step: 3,

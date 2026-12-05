@@ -10,6 +10,7 @@ import { firstPageActions } from '@/presentation/board/state/firstPageActions';
 import { nextPageActions } from '@/presentation/board/state/nextPageActions';
 
 import { loadScenesFake } from '@tests/fakes/loadScenesFake';
+import { aProductionId } from '@tests/support/factories/aProductionId';
 import { aScene } from '@tests/support/factories/aScene';
 import { aScenePage } from '@tests/support/factories/aScenePage';
 import { aTotalCount } from '@tests/support/factories/aTotalCount';
@@ -20,7 +21,14 @@ const run = async (
   actions: PageActions,
 ) => {
   const dispatched: BoardAction[] = [];
-  await loadColumnPage(loadScenes, (action) => dispatched.push(action), actions, 3, page);
+  await loadColumnPage(
+    loadScenes,
+    aProductionId('9'),
+    (action) => dispatched.push(action),
+    actions,
+    3,
+    page,
+  );
   return dispatched;
 };
 
@@ -59,7 +67,7 @@ describe('presentation · board · loadColumnPage', () => {
   it('pede ao caso de uso a etapa e a página, com o tamanho de página do projeto', async () => {
     const loadScenes = loadScenesFake();
     await run(loadScenes, 2, firstPageActions);
-    expect(loadScenes.queries).toEqual([{ step: 3, page: 2, size: 20 }]);
+    expect(loadScenes.queries).toEqual([{ productionId: '9', step: 3, page: 2, size: 20 }]);
   });
 
   it('usa as ações que recebeu: as da página seguinte contam como página seguinte', async () => {

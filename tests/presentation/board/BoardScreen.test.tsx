@@ -23,6 +23,7 @@ import { loadScenesFake } from '@tests/fakes/loadScenesFake';
 import { moveSceneFake } from '@tests/fakes/moveSceneFake';
 import { updateSceneFake } from '@tests/fakes/updateSceneFake';
 import { expectNoViolations } from '@tests/support/axe/expectNoViolations';
+import { aProductionId } from '@tests/support/factories/aProductionId';
 import { aScene } from '@tests/support/factories/aScene';
 import { aSceneId } from '@tests/support/factories/aSceneId';
 import { aScenePage } from '@tests/support/factories/aScenePage';
@@ -35,7 +36,7 @@ const titled = (id: string, title: string, step: 1 | 2 = 1) =>
 const renderScreen = (loadScenes = loadScenesFake()) =>
   render(
     <UseCasesProvider useCases={aUseCases({ loadScenes })}>
-      <BoardScreen />
+      <BoardScreen productionId={aProductionId('1')} />
     </UseCasesProvider>,
   );
 
@@ -62,7 +63,7 @@ const loadsSceneA = () =>
 const renderWith = (useCases: Partial<UseCases>) =>
   render(
     <UseCasesProvider useCases={aUseCases(useCases)}>
-      <BoardScreen />
+      <BoardScreen productionId={aProductionId('1')} />
     </UseCasesProvider>,
   );
 

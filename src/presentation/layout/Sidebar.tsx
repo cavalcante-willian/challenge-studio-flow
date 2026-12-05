@@ -15,12 +15,12 @@ import { sidebarLinkClass } from '@/presentation/layout/sidebarLinkClass';
 export const Sidebar = (): ReactElement => (
   <nav
     aria-label={layoutCopy.navigationLabel}
-    className='w-14 shrink-0 space-y-1 border-r border-border bg-background px-2 py-4 md:w-64'
+    className='w-14 shrink-0 space-y-1 border-r border-border bg-background px-2 py-4 2xl:w-56'
   >
     {mainNavigation.map(({ label, to, icon: Icon }) => (
       <NavLink key={to} to={to} className={sidebarLinkClass}>
         <Icon aria-hidden='true' className='size-5 shrink-0' />
-        <span className='sr-only md:not-sr-only'>{label}</span>
+        <span className='sr-only 2xl:not-sr-only'>{label}</span>
       </NavLink>
     ))}
   </nav>

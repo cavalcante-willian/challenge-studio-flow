@@ -23,7 +23,13 @@ export const saveNewScene = (
 ): Promise<SaveOutcome> =>
   readNewScene(values).resolve(
     async (draft) =>
-      (await deps.createScene({ draft, column: board[FIRST_STEP] })).resolve((scene) => {
+      (
+        await deps.createScene({
+          draft,
+          productionId: deps.productionId,
+          column: board[FIRST_STEP],
+        })
+      ).resolve((scene) => {
         deps.saved(scene);
         return saveResults.saved;
       }, saveResults.failed),

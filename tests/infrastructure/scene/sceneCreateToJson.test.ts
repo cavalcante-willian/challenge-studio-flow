@@ -5,6 +5,7 @@ import { makeBrand } from '@/domain/value/makeBrand';
 import { sceneCreateToJson } from '@/infrastructure/scene/sceneCreateToJson';
 
 import { aPosition } from '@tests/support/factories/aPosition';
+import { aProductionId } from '@tests/support/factories/aProductionId';
 import { aScene } from '@tests/support/factories/aScene';
 import { aSceneId } from '@tests/support/factories/aSceneId';
 import { anInstant } from '@tests/support/factories/anInstant';
@@ -13,6 +14,7 @@ const CREATED = '2026-12-03T10:00:00.000Z';
 
 const created = aScene({
   id: aSceneId('nova'),
+  productionId: aProductionId('2'),
   title: makeBrand<string, 'SceneTitle'>('A Chegada'),
   description: makeBrand<string, 'SceneDescription'>('João chega'),
   episode: makeBrand<number, 'EpisodeNumber'>(3),
@@ -27,6 +29,7 @@ describe('infrastructure · scene · sceneCreateToJson', () => {
   it('monta a cena inteira, com o episódio como texto e os carimbos como texto ISO', () => {
     expect(sceneCreateToJson(created)).toEqual({
       id: 'nova',
+      productionId: '2',
       title: 'A Chegada',
       description: 'João chega',
       episode: '3',
@@ -55,6 +58,7 @@ describe('infrastructure · scene · sceneCreateToJson', () => {
   it('serializa sempre na mesma ordem, para duas requisições iguais terem o mesmo corpo', () => {
     expect(Object.keys(sceneCreateToJson(created))).toEqual([
       'id',
+      'productionId',
       'title',
       'description',
       'episode',

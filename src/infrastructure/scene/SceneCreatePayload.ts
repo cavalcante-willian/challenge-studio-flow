@@ -8,6 +8,7 @@ import { type StepId } from '@/domain/step/StepId';
  */
 export interface SceneCreatePayload {
   readonly id: string;
+  readonly productionId: string;
   readonly title: string;
   readonly description: string;
   readonly episode: string;

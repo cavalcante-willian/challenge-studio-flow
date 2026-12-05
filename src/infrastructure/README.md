@@ -90,8 +90,8 @@ domínio inteiro. É também o único lugar onde se captura exceção com `try/c
   e o `updatedAt`, montado por `sceneEditToJson`: a etapa e a posição nunca vão numa edição, para ela
   não sobrescrever um lugar que outro gesto acabou de gravar. Todo campo vai como **texto**, como o
   contrato o guarda: o episódio é o número `2` no domínio e `"2"` no JSON. A resposta só vira `Scene` em
-  `sceneFromJson`, que junta três leituras: `sceneBoardFrom` (o que o quadro precisa: `id`, `step` e
-  `position`), `sceneDetailsFrom` (o que a pessoa vê e edita: `title`, `description`, `episode` e
+  `sceneFromJson`, que junta três leituras: `sceneBoardFrom` (o que o quadro precisa: `id`, `productionId`,
+  `step` e `position`), `sceneDetailsFrom` (o que a pessoa vê e edita: `title`, `description`, `episode` e
   `recordLocation`) e `sceneStampsFrom` (os carimbos `createdAt` e `updatedAt`, lidos por `stampFrom`:
   ausente, `null` ou vazio é a cena nunca carimbada, como as dos dados de partida, e um texto que não
   é um instante é `MalformedResponse`). Cada campo tem o seu leitor, que usa o `parse*` do domínio
@@ -103,8 +103,8 @@ domínio inteiro. É também o único lugar onde se captura exceção com `try/c
 
   `httpSceneFetcher` implementa `SceneFetcher` com um `GET` em `/scenes`, levando ao cliente o sinal
   de cancelamento de quem pediu. A paginação é do servidor:
-  `scenePageQueryToParams` monta a consulta sempre na mesma ordem (a etapa, a ordenação por posição
-  com desempate pelo id, a página e o limite), com o campo e o sentido fixos, e nunca a partir de
+  `scenePageQueryToParams` monta a consulta sempre na mesma ordem (a produção, a etapa, a ordenação
+  por posição com desempate pelo id, a página e o limite), com o campo e o sentido fixos, e nunca a partir de
   texto de fora. O limite vai sempre, para nunca depender do padrão do servidor. Um 404 numa listagem
   é um status inesperado, e não uma cena que sumiu. A resposta vira `ScenePage` em `scenePageFrom`:
   `scenesFromJson` lê o corpo como uma lista de cenas (uma cena inválida torna a página inteira
@@ -267,7 +267,10 @@ src/infrastructure
 │   ├── httpSceneSaver.ts                     # PATCH dos campos editados em /scenes/{id}
 │   ├── positionFrom.ts                       # o campo position como Position
 │   ├── recordLocationFrom.ts                 # o campo recordLocation como RecordLocation
-│   ├── sceneBoardFrom.ts                     # o que o quadro precisa: id, step e position
+│   ├── sceneBoardFrom.ts                     # o que o quadro precisa: id, productionId, step e position
+│   ├── httpSceneCounter.ts                   # GET de uma cena em /scenes, só para contar as de uma produção
+│   ├── sceneTotalFrom.ts                     # o total de cenas de uma produção, lido do cabeçalho
+│   ├── sceneTotalQueryToParams.ts            # os parâmetros do pedido que só conta: a produção e uma página de uma cena
 │   ├── SceneCreatePayload.ts                 # o corpo do POST da criação: a cena inteira, em texto
 │   ├── sceneCreateToJson.ts                  # a borda de saída da criação: Scene → corpo
 │   ├── SceneEditPayload.ts                   # o corpo do PATCH da edição: campos em texto e updatedAt
@@ -356,6 +359,8 @@ Atualize-a a cada PR que mudar a árvore.
 | `classify`, `failureByStatus`, `failureFor`, `readBody`, `successOf` | os cinco `*.test.ts` de mesmo nome (só o 404 tem significado próprio, todo outro status é `UnexpectedStatus` com o status, um corpo que não é JSON ou está vazio é `MalformedResponse`, e o cabeçalho lido sem diferenciar a caixa, ou `null` se não veio) |
 | `arrayFrom`, `isDigitsOnly`, `countFrom` | os três `*.test.ts` de mesmo nome (a lista como veio, e o objeto, o `null` e o texto recusados; só algarismos de um a quinze, e o vazio, o sinal, o ponto e a notação científica recusados, sem `Number("")` virar zero) |
 | `totalCountFrom`, `TOTAL_COUNT_HEADER`, `scenesFromJson`, `scenePageFrom`, `scenePageQueryToParams` | os cinco `*.test.ts` de mesmo nome (o total do cabeçalho, e o ausente ou inválido recusado; a lista de cenas na ordem, a coluna vazia que não é erro e a cena inválida que derruba a página inteira; o total que não sai do tamanho da página; e a consulta na ordem fixa, com o limite sempre presente) |
+| `sceneTotalFrom`, `sceneTotalQueryToParams` | os dois `*.test.ts` de mesmo nome (o total lido do cabeçalho, sem olhar o corpo, e o cabeçalho ausente ou inválido recusado; a produção, uma página de uma cena e o limite sempre enviado, na mesma ordem) |
+| `httpSceneCounter` | `httpSceneCounter.test.ts` (o `GET` só da produção e de uma página de uma cena, com o gesto, o mesmo sinal levado ao cliente, o total do cabeçalho e não o tamanho do corpo, o total ausente como `MalformedResponse`, o 404 como `UnexpectedStatus` e as falhas do cliente repassadas) |
 | `httpSceneFetcher` | `httpSceneFetcher.test.ts` (o `GET` em `/scenes` com a consulta, sem corpo e com o gesto, o mesmo sinal levado ao cliente, a página lida com o total, o 404 como `UnexpectedStatus`, o total ausente como `MalformedResponse` e as falhas do cliente repassadas) |
 | `httpRequestCompleted`, `httpRequestFailed`, `observeBody`, `elapsedSince`, `monotonicNow` | os cinco `*.test.ts` de mesmo nome (o nível por status, os campos combinados e **só** eles, e o relógio monotônico, que não depende do `Date`) |
 | `isRecord`, `recordFrom`, `textFrom`, `numberFrom` | os quatro `*.test.ts` de mesmo nome (cada tipo aceito, e `null`, lista, texto e número recusados onde não servem) |

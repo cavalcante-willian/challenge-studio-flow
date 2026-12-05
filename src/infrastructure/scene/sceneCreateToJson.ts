@@ -7,6 +7,7 @@ import { type SceneCreatePayload } from '@/infrastructure/scene/SceneCreatePaylo
  */
 export const sceneCreateToJson = (scene: Scene): SceneCreatePayload => ({
   id: scene.id,
+  productionId: scene.productionId,
   title: scene.title,
   description: scene.description,
   episode: String(scene.episode),

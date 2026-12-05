@@ -5,6 +5,9 @@ import { type World } from './Target';
 const STAMP = '2025-06-05T00:00:00.000Z';
 const STEP_COUNT = 5;
 
+/** A produção do mundo de mentira, e a do endereço em que a página abre. */
+export const PRODUCTION_ID = '1';
+
 const json = (body: unknown, status = 200, headers: Record<string, string> = {}): Response =>
   new Response(JSON.stringify(body), {
     status,
@@ -16,6 +19,7 @@ export const stubNewServer = (world: World): string[] => {
   const writes: string[] = [];
   const stored = world.scenes.map(({ title, step }, index) => ({
     id: String(index + 1),
+    productionId: PRODUCTION_ID,
     title,
     description: 'Descrição',
     step,
@@ -45,12 +49,16 @@ export const stubNewServer = (world: World): string[] => {
       return Promise.resolve(json([{ id: '1', name: 'Renascer', description: 'desc' }]));
     }
     if (url.pathname === '/scenes') {
-      const step = Number(url.searchParams.get('step'));
-      const inStep = stored.filter((scene) => scene.step === step && step <= STEP_COUNT);
+      const stepText = url.searchParams.get('step');
+      const matching = stored.filter(
+        (scene) =>
+          scene.productionId === url.searchParams.get('productionId') &&
+          (stepText === null || (scene.step === Number(stepText) && scene.step <= STEP_COUNT)),
+      );
       return Promise.resolve(
         world.loadFails
           ? new Response('<html>erro</html>', { status: 500 })
-          : json(inStep, 200, { 'X-Total-Count': String(inStep.length) }),
+          : json(matching, 200, { 'X-Total-Count': String(matching.length) }),
       );
     }
     return Promise.resolve(json({}, 404));

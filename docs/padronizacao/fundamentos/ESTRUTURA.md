@@ -272,6 +272,7 @@ domain/                                    # TypeScript puro: sem React, sem DOM
 │   └── …
 └── ports/                                 # contratos — pasta única enquanto forem poucas
     ├── SceneFetcher.ts                    # papel: buscar as cenas
+    ├── SceneCounter.ts                    # papel: contar as cenas de uma produção
     ├── SceneSaver.ts                      # papel: gravar a edição de uma cena
     ├── SceneCreator.ts                    # papel: criar uma cena
     ├── ScenePlacementSaver.ts             # papel: gravar a etapa e a posição (mover e reordenar são a mesma escrita)
@@ -306,6 +307,7 @@ application/                               # depende só de `domain`
 │   │   ├── scenesLoaded.ts                # o evento de log `scenes.loaded`
 │   │   ├── scenesLoadFailed.ts
 │   │   └── scenesLoadSuperseded.ts        # o evento de log `scenes.load_superseded`, em `debug`
+│   ├── loadSceneTotal/                    # conta as cenas de uma produção: `LoadLatestSceneTotal` (o último pedido da produção vence), `createLoadSceneTotal` e os eventos `scenes.total_*`
 │   ├── moveScene/                         # mover para outra etapa e reordenar na coluna: a mesma operação
 │   │   ├── MoveScene.ts
 │   │   ├── MoveSceneDeps.ts
@@ -354,6 +356,7 @@ infrastructure/                            # implementa as portas de `domain`; c
 │   ├── sceneBoardFrom.ts, sceneDetailsFrom.ts         # o que o quadro precisa e o que a pessoa vê e edita
 │   ├── sceneIdFrom.ts, stepFrom.ts, positionFrom.ts   # cada campo do JSON → o tipo do domínio
 │   ├── titleFrom.ts, descriptionFrom.ts, episodeFrom.ts, recordLocationFrom.ts
+│   ├── httpSceneCounter.ts, sceneTotalQueryToParams.ts, sceneTotalFrom.ts   # a contagem das cenas de uma produção: o adaptador, os parâmetros do pedido e o total lido do cabeçalho
 │   ├── scenePlacementToJson.ts            # Scene → corpo do PATCH de lugar (a borda de saída)
 │   └── ScenePlacementPayload.ts
 ├── production/                            # httpProductionFetcher, productionFromJson, productionsFromJson, productionIdFrom, productionNameFrom, httpProductionGateway
@@ -401,8 +404,10 @@ presentation/                              # React, estilos e eventos do navegad
 ├── README.md
 ├── app/
 │   ├── App.tsx                            # o componente raiz da interface: o roteador do navegador e as rotas
-│   ├── AppRoutes.tsx                      # as rotas: a moldura, e dentro dela a página do estúdio na raiz
-│   ├── StudioPage.tsx, studioHeadingOf.ts # a página: o `<h1>` com o nome da produção, a escolha e o quadro
+│   ├── AppRoutes.tsx                      # as rotas: a moldura, e dentro dela a lista de produções na raiz, o quadro em `/producoes/:id` e a página de "não encontrada"
+│   ├── ProductionsPage.tsx                # a lista de produções, com o `<h1>`
+│   ├── ProductionPage.tsx, ProductionBoard.tsx, studioHeadingOf.ts   # o quadro de uma produção: o identificador do endereço, o `<h1>` com o nome dela e o caminho de volta
+│   ├── NotFoundPage.tsx                   # o endereço que não leva a lugar nenhum (e o identificador de produção recusado)
 │   ├── AppErrorBoundary.tsx               # ÚNICA classe do projeto: a última rede da renderização (+ Props, State)
 │   ├── RecoveryScreen.tsx, reloadPage.ts  # a tela que ocupa o lugar de uma árvore quebrada, e o botão de recarregar
 │   ├── StartupFailure.tsx                 # a tela de quando o ambiente não serve e a aplicação nem sobe
@@ -460,10 +465,11 @@ presentation/                              # React, estilos e eventos do navegad
 │   │   └── useSceneDialog.ts, SceneDialog.tsx, sceneDialogViewOf.ts, submitOf.ts, feedbackOf.ts   # o hook, o diálogo e o que cada passo decide
 │   ├── form/                              # o formulário da cena, para criar e editar: SceneForm.tsx, os valores (texto), as etapas oferecidas e o foco no primeiro campo inválido
 │   └── save/                              # os envios: saveNewScene, saveSceneEdit (edita e depois move), e o desfecho de cada um
-├── production/                            # a escolha da produção
+├── production/                            # a lista de produções
 │   ├── useProductions.ts, ProductionsView.ts   # carrega as produções; a tela as vê como loading | failure | ready
-│   ├── ProductionPicker.tsx               # escolhe a peça do estado: ProductionsLoading, ProductionsFailure ou ProductionSelect
-│   └── chosenProductionOf.ts, productionListOf.ts   # a produção que vale (zero ou uma) e a lista oferecida
+│   ├── ProductionList.tsx, ProductionCard.tsx  # a lista (a peça do estado) e o cartão de uma produção, que é o link para o quadro
+│   ├── useSceneTotal.ts, SceneTotalView.ts, sceneTotalViewOf.ts, sceneTotalLabelOf.ts   # o total de cenas do cartão: contando, indisponível ou "N cenas"
+│   └── productionOfId.ts, productionListOf.ts, productionPathOf.ts   # a produção de um id (zero ou uma), a lista oferecida e o caminho do quadro
 ├── format/                                # formatInstant — apresentação, sem `Date`: mostra os carimbos da cena
 └── styles/                                # global.css, theme.css — arquivos de estilo, fora da regra de export
 ```

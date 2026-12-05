@@ -31,7 +31,7 @@ export const BoardColumn = ({
       aria-labelledby={headingId}
       aria-busy={column.load.kind === 'loading'}
       className={cn(
-        'flex h-full w-72 shrink-0 flex-col rounded-lg border border-border',
+        'flex h-full min-w-56 flex-1 flex-col rounded-lg border border-border',
         'bg-secondary text-secondary-foreground',
       )}
     >

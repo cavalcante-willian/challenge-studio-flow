@@ -49,7 +49,7 @@ caso.
   a cena inteira. Cada evento é uma peça só, `sceneMoved` e `sceneMoveRejected`.
 
 - **`scene/loadScenes`** — carregar uma página de cenas de uma coluna. A consulta (`ScenePageQuery`, do
-  domínio) traz a etapa, a página e o tamanho, e a paginação é do servidor: cada coluna pede a sua
+  domínio) traz a produção, a etapa, a página e o tamanho, e a paginação é do servidor: cada coluna pede a sua
   página, e a lista nunca é buscada inteira. O caso de uso cria um `ActionId` por busca (pela porta
   `IdSource`), pede a página à porta `SceneFetcher` e devolve a `ScenePage` (as cenas na ordem da
   coluna e o total da coluna) como o servidor a entregou, ou a falha (`NetworkFailure`,
@@ -65,9 +65,16 @@ caso.
   em `scenesLoadSuperseded`), nunca `scenes.loaded` nem `scenes.load_failed`; quem cancelou descarta
   o resultado, que o caso de uso devolve como veio.
 
+- **`scene/loadSceneTotal`** — contar as cenas de uma produção, em todas as etapas. O caso de uso
+  (`createLoadSceneTotal`) pede o total à porta `SceneCounter`, com o `ActionId` e o
+  `signal`, e devolve o `TotalCount` ou a falha tipada. Registra um evento por contagem:
+  `scenes.total_loaded` (`info`), com o gesto, a produção e o total, e `scenes.total_load_failed`, no
+  nível da categoria do erro, sem a mensagem; com o sinal abortado, só `scenes.total_load_superseded`
+  (`debug`). `LoadLatestSceneTotal` é o tipo do `loadSceneTotal` em que o último pedido da mesma
+  produção vence, e produções diferentes não se superam.
 - **`scene/createScene`** — criar uma cena e gravar. O pedido (`CreateSceneCommand`) traz o que a
-  pessoa escreveu (`NewScene`, do domínio, já com valores do domínio) e a primeira coluna, como a
-  tela a tem; não há id, etapa nem carimbo nele. Os passos: gerar o id da cena pela porta
+  pessoa escreveu (`NewScene`, do domínio, já com valores do domínio), a produção do quadro em que ela
+  criou e a primeira coluna, como a tela a tem; não há id, etapa nem carimbo nele. Os passos: gerar o id da cena pela porta
   `IdSource` (e conferi-lo com `parseSceneId`), calcular a posição do fim da coluna com
   `endOfColumn`, montar a cena com `sceneFromDraft` (primeira etapa, e os dois carimbos no instante da
   porta `InstantSource`) e gravar pela porta `SceneCreator`. Um id novo que não vale ou uma posição
@@ -118,7 +125,7 @@ caso.
   instância. `outcomeUnlessAborted` decide o desfecho de um pedido que acabou de esperar, e
   `LoadLatestScenes` é o tipo do `loadScenes` com essa proteção.
 
-Na raiz, `UseCases` reúne os casos de uso (`loadProductions`, `loadScenes`, `createScene`, `moveScene` e `updateScene`) numa só forma: é o que a
+Na raiz, `UseCases` reúne os casos de uso (`loadProductions`, `loadScenes`, `loadSceneTotal`, `createScene`, `moveScene` e `updateScene`) numa só forma: é o que a
 composição entrega à interface, que conhece os tipos e nunca a construção.
 
 ## Estrutura
@@ -155,7 +162,7 @@ src/application
 ├── scene                                     # os casos de uso sobre cenas
 │   ├── createScene                           # criar uma cena na primeira etapa, ao fim da coluna
 │   │   ├── createCreateScene.ts              # a fábrica: recebe as portas, devolve a função pronta
-│   │   ├── CreateSceneCommand.ts             # o que a pessoa escreveu e a primeira coluna
+│   │   ├── CreateSceneCommand.ts             # o que a pessoa escreveu, a produção e a primeira coluna
 │   │   ├── CreateSceneDeps.ts                # as portas: gravar, registrar o log, gerar ids e a hora
 │   │   ├── CreateSceneError.ts               # a união das falhas possíveis
 │   │   ├── CreateScene.ts                    # o tipo da função do caso de uso
@@ -169,6 +176,14 @@ src/application
 │   │   ├── scenesLoaded.ts                   # o evento scenes.loaded: a página chegou
 │   │   ├── scenesLoadFailed.ts               # o evento scenes.load_failed, no nível da categoria
 │   │   └── scenesLoadSuperseded.ts           # o evento scenes.load_superseded: um pedido mais novo venceu
+│   ├── loadSceneTotal                        # contar as cenas de uma produção
+│   │   ├── createLoadSceneTotal.ts           # a fábrica: recebe as portas, devolve a função pronta
+│   │   ├── LoadSceneTotalDeps.ts             # as portas: contar, registrar o log e gerar o ActionId
+│   │   ├── LoadLatestSceneTotal.ts           # o tipo do loadSceneTotal em que o último pedido da produção vence
+│   │   ├── LoadSceneTotal.ts                 # o tipo da função do caso de uso
+│   │   ├── sceneTotalLoaded.ts               # o evento scenes.total_loaded: o total chegou
+│   │   ├── sceneTotalLoadFailed.ts           # o evento scenes.total_load_failed, no nível da categoria
+│   │   └── sceneTotalLoadSuperseded.ts       # o evento scenes.total_load_superseded: um pedido mais novo venceu
 │   ├── moveScene                             # mover para outra etapa ou reordenar na coluna
 │   │   ├── createMoveScene.ts                # a fábrica: recebe as portas, devolve a função pronta
 │   │   ├── MoveSceneCommand.ts               # a cena e o alvo da soltura
@@ -259,6 +274,8 @@ Atualize-a a cada PR que mudar a árvore.
 | `createLoadScenes` | `createLoadScenes.test.ts` (devolve a página e o total como o servidor os entregou, passa a consulta inalterada, trata a coluna vazia como página sem cenas, devolve as falhas como vieram, cria um `ActionId` por busca e o entrega ao servidor, e registra um evento só por busca, sem alterar o resultado) |
 | `scenesLoadSuperseded` | `scenesLoadSuperseded.test.ts` (o evento em `debug`, com o gesto e a coluna, e nunca em `error`) |
 | `scenesLoaded` | `scenesLoaded.test.ts` (o evento `scenes.loaded` em `info`, com o gesto, a coluna, a contagem e o total, e nunca as cenas) |
+| `createLoadSceneTotal` | `createLoadSceneTotal.test.ts` (devolve o total como o servidor o entregou, pede a produção recebida, trata a produção sem cenas como total zero, devolve as falhas como vieram, cria um `ActionId` por contagem, registra um evento só por contagem e leva o sinal ao servidor; com o sinal abortado, só o evento de superado) |
+| `sceneTotalLoaded`, `sceneTotalLoadFailed`, `sceneTotalLoadSuperseded` | os três `*.test.ts` de mesmo nome (cada evento no nível certo, com o gesto e a produção, e nunca a mensagem do erro) |
 | `serialByKey` | `serialByKey.test.ts` (a segunda tarefa da mesma chave só começa depois da primeira, mesmo lenta; três tarefas na ordem de chegada; o valor devolvido sem mudar; uma tarefa que falha não trava a seguinte e entrega a falha só a quem a chamou; a fila volta a rodar logo quando esvazia; chaves diferentes e instâncias diferentes não esperam umas pelas outras; as promessas são controladas à mão, e sem a fila cinco testes caem) |
 | `serializedBySceneId` | `serializedBySceneId.test.ts` (passa o pedido e devolve o desfecho sem mudar, uma escrita por vez para a mesma cena, cenas diferentes em paralelo, e casos de uso diferentes na mesma fila) |
 | `SerialRunner` | `serialByKey.test.ts` | é o tipo da função, sem valor em execução |

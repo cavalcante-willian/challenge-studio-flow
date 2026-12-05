@@ -15,7 +15,7 @@ export const Layout = (): ReactElement => (
     <Header />
     <div className='flex flex-1 overflow-hidden'>
       <Sidebar />
-      <main className='flex-1 overflow-hidden p-6'>
+      <main className='relative flex-1 overflow-hidden p-4 md:p-6'>
         <Outlet />
       </main>
     </div>

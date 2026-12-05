@@ -12,7 +12,7 @@ import { globalErrorTargetFake } from '@tests/fakes/globalErrorTargetFake';
 import { aScene } from '@tests/support/factories/aScene';
 
 import { type Studio, type Target } from './Target';
-import { stubNewServer } from './newServer';
+import { PRODUCTION_ID, stubNewServer } from './newServer';
 import {
   alertsOnScreen,
   columnLabelsOnScreen,
@@ -45,6 +45,7 @@ export const newTarget: Target = {
     const writes = stubNewServer(world);
     const container = document.body.appendChild(document.createElement('div'));
     mounted.push(container);
+    window.history.pushState({}, '', `/producoes/${PRODUCTION_ID}`);
     act(() =>
       mountApp(globalErrorTargetFake(), container, {
         MODE: 'test',
@@ -63,5 +64,8 @@ export const newTarget: Target = {
     };
     return studio;
   },
-  cleanup: () => mounted.splice(0).forEach((container) => container.remove()),
+  cleanup: () => {
+    mounted.splice(0).forEach((container) => container.remove());
+    window.history.pushState({}, '', '/');
+  },
 };
