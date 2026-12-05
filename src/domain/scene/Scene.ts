@@ -1,3 +1,4 @@
+import { type ProductionId } from '@/domain/production/id/ProductionId';
 import { type SceneDescription } from '@/domain/scene/description/SceneDescription';
 import { type EpisodeNumber } from '@/domain/scene/episode/EpisodeNumber';
 import { type SceneId } from '@/domain/scene/id/SceneId';
@@ -13,10 +14,12 @@ import { type StepId } from '@/domain/step/StepId';
  * posição) e os dois carimbos de tempo, que são do sistema: `createdAt` é o momento da criação e
  * nunca muda, e `updatedAt` é o da última atualização, novo a cada alteração. Não tem `columnId`: a
  * coluna é a etapa, e guardar as duas deixaria uma divergir da outra. Também não tem uma data de
- * gravação editável: a marcação da criação é do sistema, e quem edita não a escolhe.
+ * gravação editável: a marcação da criação é do sistema, e quem edita não a escolhe. Pertence a uma
+ * produção (`productionId`), que é dada na criação e não muda: cada produção tem o seu quadro.
  */
 export interface Scene {
   readonly id: SceneId;
+  readonly productionId: ProductionId;
   readonly title: SceneTitle;
   readonly description: SceneDescription;
   readonly step: StepId;
