@@ -4,6 +4,13 @@ import { type World } from './Target';
 
 const STAMP = '2025-06-05T00:00:00.000Z';
 const STEP_COUNT = 5;
+const STEPS = [
+  { id: 1, label: 'Roteirizado', description: '' },
+  { id: 2, label: 'Em pré-produção', description: '' },
+  { id: 3, label: 'Em gravação', description: '' },
+  { id: 4, label: 'Em pós-produção', description: '' },
+  { id: 5, label: 'Finalizado', description: '' },
+];
 
 /** A produção do mundo de mentira, e a do endereço em que a página abre. */
 export const PRODUCTION_ID = '1';
@@ -46,7 +53,7 @@ export const stubNewServer = (world: World): string[] => {
           );
     }
     if (url.pathname === '/productions') {
-      return Promise.resolve(json([{ id: '1', name: 'Renascer', description: 'desc' }]));
+      return Promise.resolve(json([{ id: '1', name: 'Renascer', description: 'desc', steps: STEPS }]));
     }
     if (url.pathname === '/scenes') {
       const stepText = url.searchParams.get('step');

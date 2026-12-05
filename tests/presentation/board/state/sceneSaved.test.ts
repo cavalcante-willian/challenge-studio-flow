@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { columnOf } from '@/domain/board/columnOf';
 import { makeBrand } from '@/domain/value/makeBrand';
 import { sceneSaved } from '@/presentation/board/state/sceneSaved';
 
@@ -30,7 +31,7 @@ describe('presentation · board · state · sceneSaved', () => {
       title: makeBrand<string, 'SceneTitle'>('Partida'),
     });
     const state = sceneSaved(base(), edited);
-    expect(state.board.confirmed[1].scenes).toEqual([edited]);
+    expect(columnOf(state.board.confirmed, 1).scenes).toEqual([edited]);
   });
 
   it('uma cena que o servidor moveu passa para a coluna nova', () => {

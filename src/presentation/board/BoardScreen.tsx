@@ -16,9 +16,13 @@ import { useSceneDialog } from '@/presentation/scene/dialog/useSceneDialog';
  *   criar
  * @returns a linha de cima, o quadro e o diálogo
  */
-export const BoardScreen = ({ productionId, children }: BoardScreenProps): ReactElement => {
-  const { columns, board, notice, reload, loadMore, drop, sceneSaved } = useBoard(productionId);
-  const dialog = useSceneDialog({ board, saved: sceneSaved, productionId });
+export const BoardScreen = ({ production, children }: BoardScreenProps): ReactElement => {
+  const { id: productionId, steps } = production;
+  const { columns, board, notice, reload, loadMore, drop, sceneSaved } = useBoard(
+    productionId,
+    steps,
+  );
+  const dialog = useSceneDialog({ board, saved: sceneSaved, productionId, steps });
   return (
     <div className='flex h-full flex-col gap-4'>
       <div className='flex flex-wrap items-end gap-4'>
@@ -34,6 +38,7 @@ export const BoardScreen = ({ productionId, children }: BoardScreenProps): React
         onOpen={dialog.open}
       />
       <SceneDialog
+        steps={steps}
         view={dialog.view}
         feedback={dialog.feedback}
         onClose={dialog.close}

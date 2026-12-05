@@ -10,6 +10,7 @@ import { idleFeedback } from '@/presentation/scene/dialog/idleFeedback';
 
 import { globalErrorTargetFake } from '@tests/fakes/globalErrorTargetFake';
 import { aScene } from '@tests/support/factories/aScene';
+import { aSteps } from '@tests/support/factories/aSteps';
 
 import { type Studio, type Target } from './Target';
 import { PRODUCTION_ID, stubNewServer } from './newServer';
@@ -29,10 +30,11 @@ export const newTarget: Target = {
   name: 'código novo',
   knownDefects: [],
   stepAfterMove: (from, to) =>
-    isAllowedMove({ from: from as StepId, to: to as StepId }) ? to : from,
+    isAllowedMove({ steps: aSteps(), from: from as StepId, to: to as StepId }) ? to : from,
   stepOptions: (step) => {
     render(
       <SceneDialog
+        steps={aSteps()}
         view={{ kind: 'editing', scene: aScene({ step: step as StepId }) }}
         feedback={idleFeedback}
         onClose={() => undefined}

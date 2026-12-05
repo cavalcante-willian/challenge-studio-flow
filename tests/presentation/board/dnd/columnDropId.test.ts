@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 
-import { allStepIds } from '@/domain/step/allStepIds';
 import { columnDropId } from '@/presentation/board/dnd/columnDropId';
 
 describe('presentation · board · dnd · columnDropId', () => {
@@ -9,6 +8,7 @@ describe('presentation · board · dnd · columnDropId', () => {
   });
 
   it('cada etapa tem o seu identificador, e nenhum se repete', () => {
-    expect(new Set(allStepIds.map(columnDropId)).size).toBe(allStepIds.length);
+    const ids = [1, 2, 3, 4, 5, 30];
+    expect(new Set(ids.map(columnDropId)).size).toBe(ids.length);
   });
 });

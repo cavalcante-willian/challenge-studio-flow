@@ -24,10 +24,12 @@ import { aColumnOf } from '@tests/support/factories/aColumnOf';
 import { aPosition } from '@tests/support/factories/aPosition';
 import { aScene } from '@tests/support/factories/aScene';
 import { aSceneId } from '@tests/support/factories/aSceneId';
+import { aSteps } from '@tests/support/factories/aSteps';
 import { anInstant } from '@tests/support/factories/anInstant';
 import { outcomeOf } from '@tests/support/outcomeOf';
 import { plainScene } from '@tests/support/plainScene';
 
+const steps = aSteps();
 const moving = aScene({ id: aSceneId('a'), step: 2, position: aPosition(1024) });
 const nextColumn = aColumnOf(3, [
   ['x', 1024],
@@ -49,7 +51,7 @@ describe('application · scene · moveScene · createMoveScene', () => {
   describe('o movimento', () => {
     it('avança a cena para o fim da próxima etapa e grava a etapa e a posição novas', async () => {
       const { saver, move } = setup();
-      const result = await move({ scene: moving, target: columnDropTarget(nextColumn) });
+      const result = await move({ scene: moving, steps, target: columnDropTarget(nextColumn) });
       const expected = { ...plainScene(moving), step: 3, position: 3072, updatedAt: AT };
       expect(plainValueOf(result)).toEqual(expected);
       expect(saver.saved.map(plainScene)).toEqual([expected]);
@@ -60,6 +62,7 @@ describe('application · scene · moveScene · createMoveScene', () => {
       const { saver, move } = setup();
       await move({
         scene: aScene({ ...moving, createdAt: created }),
+        steps,
         target: columnDropTarget(nextColumn),
       });
       expect(saver.saved.map(plainScene)).toMatchObject([
@@ -69,7 +72,7 @@ describe('application · scene · moveScene · createMoveScene', () => {
 
     it('não grava nada, nem carimbo, quando o movimento é recusado', async () => {
       const { saver, move } = setup();
-      await move({ scene: moving, target: columnDropTarget(aColumnOf(1, [])) });
+      await move({ scene: moving, steps, target: columnDropTarget(aColumnOf(1, [])) });
       expect(saver.saved).toEqual([]);
     });
 
@@ -81,7 +84,7 @@ describe('application · scene · moveScene · createMoveScene', () => {
       ]);
       const under = column.scenes.filter((scene) => scene.id === 'c')[0] ?? aScene();
       const { move } = setup();
-      const result = await move({ scene: moving, target: sceneDropTarget(column, under) });
+      const result = await move({ scene: moving, steps, target: sceneDropTarget(column, under) });
       expect(plainValueOf(result)).toEqual({
         ...plainScene(moving),
         position: 4096,
@@ -92,14 +95,14 @@ describe('application · scene · moveScene · createMoveScene', () => {
     it('devolve a cena como o servidor a confirmou, e não a que foi enviada', async () => {
       const confirmed = { ...moving, step: 3 as const, position: aPosition(3000) };
       const { move } = setup(scenePlacementSaverFake(() => success(confirmed)));
-      const result = await move({ scene: moving, target: columnDropTarget(nextColumn) });
+      const result = await move({ scene: moving, steps, target: columnDropTarget(nextColumn) });
       expect(outcomeOf(result)).toEqual({ value: confirmed });
     });
 
     it('não altera a cena recebida', async () => {
       const before = { ...moving };
       const { move } = setup();
-      await move({ scene: moving, target: columnDropTarget(nextColumn) });
+      await move({ scene: moving, steps, target: columnDropTarget(nextColumn) });
       expect(moving).toEqual(before);
     });
   });
@@ -108,14 +111,18 @@ describe('application · scene · moveScene · createMoveScene', () => {
     it('recusa pular etapa com InvalidTransition, sem gravar nada', async () => {
       const { saver, move } = setup();
       const farColumn = aColumnOf(4, [['z', 1024]]);
-      const result = await move({ scene: moving, target: columnDropTarget(farColumn) });
+      const result = await move({ scene: moving, steps, target: columnDropTarget(farColumn) });
       expect(outcomeOf(result)).toEqual({ error: invalidTransitionError(2, 4) });
       expect(saver.saved).toEqual([]);
     });
 
     it('recusa voltar etapa com InvalidTransition, sem gravar nada', async () => {
       const { saver, move } = setup();
-      const result = await move({ scene: moving, target: columnDropTarget(aColumnOf(1, [])) });
+      const result = await move({
+        scene: moving,
+        steps,
+        target: columnDropTarget(aColumnOf(1, [])),
+      });
       expect(outcomeOf(result)).toEqual({ error: invalidTransitionError(2, 1) });
       expect(saver.saved).toEqual([]);
     });
@@ -127,7 +134,7 @@ describe('application · scene · moveScene · createMoveScene', () => {
       ]);
       const under = tight.scenes.filter((scene) => scene.id === 'y')[0] ?? aScene();
       const { saver, move } = setup();
-      const result = await move({ scene: moving, target: sceneDropTarget(tight, under) });
+      const result = await move({ scene: moving, steps, target: sceneDropTarget(tight, under) });
       expect(outcomeOf(result)).toEqual({ error: noRoomForPositionError() });
       expect(saver.saved).toEqual([]);
     });
@@ -141,7 +148,7 @@ describe('application · scene · moveScene · createMoveScene', () => {
       ['a resposta vem mal formada', malformedResponseError()],
     ])('devolve a falha como veio quando %s', async (_when, error) => {
       const { saver, move } = setup(scenePlacementSaverFake(() => failure(error)));
-      const result = await move({ scene: moving, target: columnDropTarget(nextColumn) });
+      const result = await move({ scene: moving, steps, target: columnDropTarget(nextColumn) });
       expect(outcomeOf(result)).toEqual({ error });
       expect(saver.saved).toHaveLength(1);
     });
@@ -156,14 +163,14 @@ describe('application · scene · moveScene · createMoveScene', () => {
         ids: idSourceFake('gesto'),
         instants: instantSourceFake(AT),
       });
-      await move({ scene: moving, target: columnDropTarget(nextColumn) });
-      await move({ scene: moving, target: columnDropTarget(nextColumn) });
+      await move({ scene: moving, steps, target: columnDropTarget(nextColumn) });
+      await move({ scene: moving, steps, target: columnDropTarget(nextColumn) });
       expect(saver.actionIds).toEqual(['gesto-1', 'gesto-2']);
     });
 
     it('registra scene.moved em info quando o servidor confirma, com o ActionId', async () => {
       const { saver, log, move } = setup();
-      await move({ scene: moving, target: columnDropTarget(nextColumn) });
+      await move({ scene: moving, steps, target: columnDropTarget(nextColumn) });
       expect(log.events).toEqual([
         {
           level: 'info',
@@ -177,7 +184,7 @@ describe('application · scene · moveScene · createMoveScene', () => {
     it('registra o to com a etapa que o servidor confirmou', async () => {
       const confirmed = { ...moving, step: 3 as const, position: aPosition(3000) };
       const { log, move } = setup(scenePlacementSaverFake(() => success(confirmed)));
-      await move({ scene: moving, target: columnDropTarget(nextColumn) });
+      await move({ scene: moving, steps, target: columnDropTarget(nextColumn) });
       expect(log.events[0]?.fields).toMatchObject({ from: 2, to: 3 });
     });
 
@@ -188,7 +195,7 @@ describe('application · scene · moveScene · createMoveScene', () => {
       'registra scene.move_rejected em info quando a regra recusa %s, sem gravar',
       async (_what, target, code, level) => {
         const { saver, log, move } = setup();
-        await move({ scene: moving, target });
+        await move({ scene: moving, steps, target });
         expect(log.events).toEqual([
           {
             level,
@@ -209,7 +216,7 @@ describe('application · scene · moveScene · createMoveScene', () => {
       'registra scene.move_rejected no nível da categoria quando %s',
       async (_when, error, level, category) => {
         const { log, move } = setup(scenePlacementSaverFake(() => failure(error)));
-        await move({ scene: moving, target: columnDropTarget(nextColumn) });
+        await move({ scene: moving, steps, target: columnDropTarget(nextColumn) });
         expect(log.events).toEqual([
           {
             level,
@@ -222,7 +229,7 @@ describe('application · scene · moveScene · createMoveScene', () => {
 
     it('registra um evento só por gesto, e só os campos combinados', async () => {
       const { log, move } = setup();
-      await move({ scene: moving, target: columnDropTarget(nextColumn) });
+      await move({ scene: moving, steps, target: columnDropTarget(nextColumn) });
       expect(log.events).toHaveLength(1);
       expect(log.events.flatMap(({ fields }) => Object.keys(fields)).sort()).toEqual([
         'actionId',
@@ -235,7 +242,7 @@ describe('application · scene · moveScene · createMoveScene', () => {
     it('não põe a mensagem do erro nem a cena inteira no log', async () => {
       const error = sceneNotFoundError(moving.id);
       const { log, move } = setup(scenePlacementSaverFake(() => failure(error)));
-      await move({ scene: moving, target: columnDropTarget(nextColumn) });
+      await move({ scene: moving, steps, target: columnDropTarget(nextColumn) });
       const logged = JSON.stringify(log.events);
       expect(logged).not.toContain(error.message);
       expect(logged).not.toContain('position');
@@ -244,7 +251,7 @@ describe('application · scene · moveScene · createMoveScene', () => {
     it('não altera o resultado ao registrá-lo', async () => {
       const error = networkFailureError();
       const { move } = setup(scenePlacementSaverFake(() => failure(error)));
-      const result = await move({ scene: moving, target: columnDropTarget(nextColumn) });
+      const result = await move({ scene: moving, steps, target: columnDropTarget(nextColumn) });
       expect(outcomeOf(result)).toEqual({ error });
     });
   });

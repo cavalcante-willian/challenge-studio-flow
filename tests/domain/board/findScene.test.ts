@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
-import { emptyBoard } from '@/domain/board/emptyBoard';
 import { findScene } from '@/domain/board/findScene';
 
+import { emptyBoard } from '@tests/support/emptyBoard';
 import { aBoard } from '@tests/support/factories/aBoard';
 import { aColumnOf } from '@tests/support/factories/aColumnOf';
 import { aSceneId } from '@tests/support/factories/aSceneId';

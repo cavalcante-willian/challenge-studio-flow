@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
-import { emptyBoardState } from '@/domain/board/state/emptyBoardState';
 import { moveStarted } from '@/domain/board/state/moveStarted';
 
+import { emptyBoardState } from '@tests/support/emptyBoardState';
 import { aPendingMove } from '@tests/support/factories/aPendingMove';
 
 const first = aPendingMove({ id: 'm1', sceneId: 'a', step: 2, position: 1024 });

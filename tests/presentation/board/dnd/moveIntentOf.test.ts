@@ -5,6 +5,7 @@ import { nothingToMove } from '@/presentation/board/dnd/nothingToMove';
 
 import { aBoard } from '@tests/support/factories/aBoard';
 import { aColumnOf } from '@tests/support/factories/aColumnOf';
+import { aSteps } from '@tests/support/factories/aSteps';
 import { outcomeOf } from '@tests/support/outcomeOf';
 
 const board = aBoard([
@@ -16,7 +17,7 @@ const board = aBoard([
 ]);
 
 const placementOf = (activeId: string, overId: string) => {
-  const outcome = outcomeOf(moveIntentOf(board, activeId, overId));
+  const outcome = outcomeOf(moveIntentOf(board, aSteps(), activeId, overId));
   return 'value' in outcome ? outcome.value.placement : outcome;
 };
 

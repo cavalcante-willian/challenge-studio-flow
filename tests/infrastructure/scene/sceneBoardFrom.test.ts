@@ -18,7 +18,7 @@ describe('infrastructure · scene · sceneBoardFrom', () => {
     { productionId: '' },
     { productionId: undefined },
     { productionId: 1 },
-    { step: 6 },
+    { step: 0 },
     { position: -1 },
     { id: undefined },
   ])('recusa %j com MalformedResponse', (change) => {

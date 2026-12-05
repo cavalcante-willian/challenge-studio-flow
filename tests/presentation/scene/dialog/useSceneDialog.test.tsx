@@ -19,6 +19,7 @@ import { aColumnOf } from '@tests/support/factories/aColumnOf';
 import { aProductionId } from '@tests/support/factories/aProductionId';
 import { aSceneFormValues } from '@tests/support/factories/aSceneFormValues';
 import { aSceneId } from '@tests/support/factories/aSceneId';
+import { aSteps } from '@tests/support/factories/aSteps';
 import { aUseCases } from '@tests/support/factories/aUseCases';
 
 const board = aBoard([aColumnOf(1, [['a', 1024]])]);
@@ -31,6 +32,7 @@ const setup = (create = createSceneFake()) => {
         board: props.board,
         saved: (scene) => saved.push(scene),
         productionId: aProductionId('1'),
+        steps: aSteps(),
       }),
     {
       initialProps: { board },

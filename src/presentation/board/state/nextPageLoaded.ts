@@ -3,6 +3,7 @@ import { type TotalCount } from '@/domain/page/TotalCount';
 import { type Scene } from '@/domain/scene/Scene';
 import { type StepId } from '@/domain/step/StepId';
 import { type BoardViewState } from '@/presentation/board/state/BoardViewState';
+import { columnLoadOf } from '@/presentation/board/state/columnLoadOf';
 import { readyLoad } from '@/presentation/board/state/readyLoad';
 import { whenReady } from '@/presentation/board/state/whenReady';
 import { withLoad } from '@/presentation/board/state/withLoad';
@@ -21,5 +22,5 @@ export const nextPageLoaded = (
   withLoad(
     { ...state, board: scenesLoaded(state.board, scenes) },
     step,
-    whenReady(state.loads[step], (ready) => readyLoad(ready.pages + 1, total)),
+    whenReady(columnLoadOf(state.loads, step), (ready) => readyLoad(ready.pages + 1, total)),
   );

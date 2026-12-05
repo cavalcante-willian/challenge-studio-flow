@@ -1,8 +1,13 @@
 import { type Board } from '@/domain/board/Board';
 import { type Column } from '@/domain/board/Column';
-import { emptyBoard } from '@/domain/board/emptyBoard';
+import { emptyBoardOf } from '@/domain/board/emptyBoardOf';
 import { replaceColumn } from '@/domain/board/replaceColumn';
 
-/** Um quadro para os testes: o vazio, com as colunas dadas no lugar das vazias das suas etapas. */
+import { aSteps } from '@tests/support/factories/aSteps';
+
+/**
+ * Um quadro para os testes: o vazio das cinco etapas de `aSteps`, com as colunas dadas no lugar das
+ * vazias das suas etapas.
+ */
 export const aBoard = (columns: readonly Column[] = []): Board =>
-  columns.reduce(replaceColumn, emptyBoard);
+  columns.reduce(replaceColumn, emptyBoardOf(aSteps()));

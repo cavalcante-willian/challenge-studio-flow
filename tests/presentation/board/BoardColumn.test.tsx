@@ -2,7 +2,6 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
-import { stepLabels } from '@/domain/step/stepLabels';
 import { BoardColumn } from '@/presentation/board/BoardColumn';
 import { type ColumnView } from '@/presentation/board/ColumnView';
 import { boardCopy } from '@/presentation/board/boardCopy';
@@ -20,9 +19,9 @@ const renderColumn = (
 
 describe('presentation · board · BoardColumn', () => {
   it('é uma região nomeada pelo nome da etapa, um h2', () => {
-    renderColumn(aColumnView({ step: 3 }));
-    expect(screen.getByRole('region', { name: stepLabels[3] })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { level: 2, name: stepLabels[3] })).toBeInTheDocument();
+    renderColumn(aColumnView({ step: 3, label: 'Em gravação' }));
+    expect(screen.getByRole('region', { name: 'Em gravação' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: 'Em gravação' })).toBeInTheDocument();
   });
 
   it.each(['idle', 'loading'] as const)(

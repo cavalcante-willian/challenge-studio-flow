@@ -1,4 +1,5 @@
 import { type Board } from '@/domain/board/Board';
+import { columnOf } from '@/domain/board/columnOf';
 import { findScene } from '@/domain/board/findScene';
 import { type DropTarget } from '@/domain/board/placement/DropTarget';
 import { sceneDropTarget } from '@/domain/board/placement/sceneDropTarget';
@@ -23,6 +24,6 @@ export const sceneTargetOf = (board: Board, overId: string): Result<DropTarget, 
     (id) =>
       mapResult(
         fromAbsence(findScene(board, id), () => unknownDropTarget),
-        (under) => sceneDropTarget(board[under.step], under),
+        (under) => sceneDropTarget(columnOf(board, under.step), under),
       ),
   );

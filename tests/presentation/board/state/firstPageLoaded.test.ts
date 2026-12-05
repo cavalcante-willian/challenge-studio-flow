@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { DEFAULT_PAGE_SIZE } from '@/domain/page/DEFAULT_PAGE_SIZE';
+import { columnLoadOf } from '@/presentation/board/state/columnLoadOf';
 import { firstPageLoaded } from '@/presentation/board/state/firstPageLoaded';
 
 import { boardIds } from '@tests/support/boardIds';
@@ -45,11 +46,17 @@ describe('presentation · board · state · firstPageLoaded', () => {
 
   it('uma coluna sem cenas é uma coluna pronta e vazia, e não uma falha', () => {
     const state = firstPageLoaded(aBoardViewState(), 4, [], aTotalCount(0));
-    expect([state.loads[4].kind, boardIds(state.board.confirmed)[4]]).toEqual(['ready', []]);
+    expect([columnLoadOf(state.loads, 4).kind, boardIds(state.board.confirmed)[4]]).toEqual([
+      'ready',
+      [],
+    ]);
   });
 
   it('as outras colunas não mudam', () => {
     const state = firstPageLoaded(aBoardViewState(), 2, [sceneIn('a')], aTotalCount(1));
-    expect([state.loads[1].kind, state.loads[3].kind]).toEqual(['idle', 'idle']);
+    expect([columnLoadOf(state.loads, 1).kind, columnLoadOf(state.loads, 3).kind]).toEqual([
+      'idle',
+      'idle',
+    ]);
   });
 });

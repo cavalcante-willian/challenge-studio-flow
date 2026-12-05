@@ -7,6 +7,7 @@ import { type BoardAction } from '@/presentation/board/state/BoardAction';
 import { moveSceneFake } from '@tests/fakes/moveSceneFake';
 import { aBoard } from '@tests/support/factories/aBoard';
 import { aColumnOf } from '@tests/support/factories/aColumnOf';
+import { aSteps } from '@tests/support/factories/aSteps';
 
 const board = aBoard([aColumnOf(1, [['a', 1024]]), aColumnOf(2, [['b', 1024]])]);
 
@@ -16,6 +17,7 @@ const drop = async (activeId: string, overId: string) => {
   await dropScene(
     {
       moveScene,
+      steps: aSteps(),
       ids: counterIdSource('m'),
       dispatch: (a) => dispatched.push(a),
       reload: () => undefined,

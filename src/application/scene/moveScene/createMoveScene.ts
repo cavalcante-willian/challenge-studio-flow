@@ -10,11 +10,11 @@ import { placeScene } from '@/domain/scene/placeScene';
 /** Monta o caso de uso `moveScene` com as portas de que ele precisa. */
 export const createMoveScene =
   ({ saver, log, ids, instants }: MoveSceneDeps): MoveScene =>
-  async ({ scene, target }) => {
+  async ({ scene, target, steps }) => {
     const actionId = newActionId(ids);
     const result = await chainResultAsync(
       chainResult(target.placementFor(scene), (placement) =>
-        placeScene(scene, placement, instants.now()),
+        placeScene(scene, placement, instants.now(), steps),
       ),
       (placed) => saver.savePlacement(placed, actionId),
     );

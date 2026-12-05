@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { columnLoadOf } from '@/presentation/board/state/columnLoadOf';
 import { firstPageRequested } from '@/presentation/board/state/firstPageRequested';
 import { readyLoad } from '@/presentation/board/state/readyLoad';
 
@@ -20,6 +21,9 @@ describe('presentation · board · state · firstPageRequested', () => {
       },
       2,
     );
-    expect([state.loads[2].kind, state.loads[3].kind]).toEqual(['loading', 'ready']);
+    expect([columnLoadOf(state.loads, 2).kind, columnLoadOf(state.loads, 3).kind]).toEqual([
+      'loading',
+      'ready',
+    ]);
   });
 });

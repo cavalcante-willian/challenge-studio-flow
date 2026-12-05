@@ -18,7 +18,7 @@ export const createCreateScene =
     const result = await chainResultAsync(
       chainResult(parseSceneId(ids.next()), (id) =>
         mapResult(endOfColumn(column), (position) =>
-          sceneFromDraft(draft, productionId, id, position, instants.now()),
+          sceneFromDraft(draft, productionId, column.step, id, position, instants.now()),
         ),
       ),
       (scene) => creator.saveNew(scene, actionId),

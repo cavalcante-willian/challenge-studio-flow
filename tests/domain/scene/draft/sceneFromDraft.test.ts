@@ -14,11 +14,11 @@ const AT = anInstant('2026-12-03T10:00:00.000Z');
 const PRODUCTION = aProductionId('2');
 
 const draftScene = (draft = aNewScene()) =>
-  sceneFromDraft(draft, PRODUCTION, aSceneId('x'), aPosition(1024), AT);
+  sceneFromDraft(draft, PRODUCTION, 1, aSceneId('x'), aPosition(1024), AT);
 
 describe('domain · scene · draft · sceneFromDraft', () => {
-  it('dá ao rascunho a produção, o id, a posição, a primeira etapa e os dois carimbos', () => {
-    const scene = sceneFromDraft(aNewScene(), PRODUCTION, aSceneId('nova'), aPosition(4096), AT);
+  it('dá ao rascunho a produção, a etapa, o id, a posição e os dois carimbos', () => {
+    const scene = sceneFromDraft(aNewScene(), PRODUCTION, 1, aSceneId('nova'), aPosition(4096), AT);
     expect(plainScene(scene)).toEqual({
       id: 'nova',
       productionId: '2',
@@ -57,7 +57,10 @@ describe('domain · scene · draft · sceneFromDraft', () => {
     expect(scene.createdAt.asText()).toBe(scene.updatedAt.asText());
   });
 
-  it('nasce sempre na primeira etapa', () => {
-    expect(draftScene().step).toBe(1);
+  it('nasce na etapa que veio de fora, que é a primeira do fluxo da produção', () => {
+    expect([
+      draftScene().step,
+      sceneFromDraft(aNewScene(), PRODUCTION, 7, aSceneId('x'), aPosition(1024), AT).step,
+    ]).toEqual([1, 7]);
   });
 });

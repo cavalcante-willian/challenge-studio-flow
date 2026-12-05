@@ -5,7 +5,10 @@ import { targetLabelOf } from '@/presentation/board/dnd/targetLabelOf';
 import { aColumnOf } from '@tests/support/factories/aColumnOf';
 import { aColumnView } from '@tests/support/factories/aColumnView';
 
-const columns = [aColumnView({ step: 1, scenes: aColumnOf(1, [['a', 1024]]).scenes })];
+const columns = [
+  aColumnView({ step: 1, scenes: aColumnOf(1, [['a', 1024]]).scenes }),
+  aColumnView({ step: 2, label: 'Em pré-produção' }),
+];
 
 describe('presentation · board · dnd · targetLabelOf', () => {
   it('nomeia uma coluna e uma cena como alvos', () => {

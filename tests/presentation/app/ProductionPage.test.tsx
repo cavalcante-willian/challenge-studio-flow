@@ -3,18 +3,21 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
+import { success } from '@/domain/result/success';
 import { ProductionPage } from '@/presentation/app/ProductionPage';
 import { appCopy } from '@/presentation/app/appCopy';
 import { UseCasesProvider } from '@/presentation/context/UseCasesProvider';
 
 import { loadProductionsFake } from '@tests/fakes/loadProductionsFake';
 import { loadScenesFake } from '@tests/fakes/loadScenesFake';
+import { aProduction } from '@tests/support/factories/aProduction';
+import { aProductionId } from '@tests/support/factories/aProductionId';
 import { aUseCases } from '@tests/support/factories/aUseCases';
 
-const renderRoutes = (path: string, routePath: string) => {
+const renderRoutes = (path: string, routePath: string, loadProductions = loadProductionsFake()) => {
   const loadScenes = loadScenesFake();
   render(
-    <UseCasesProvider useCases={aUseCases({ loadProductions: loadProductionsFake(), loadScenes })}>
+    <UseCasesProvider useCases={aUseCases({ loadProductions, loadScenes })}>
       <MemoryRouter initialEntries={[path]}>
         <Routes>
           <Route path={routePath} element={<ProductionPage />} />
@@ -38,8 +41,16 @@ describe('presentation · app · ProductionPage', () => {
     expect(loadScenes.queries.map(({ productionId }) => productionId)).toContain('1');
   });
 
-  it('o identificador é lido do endereço já decodificado', () => {
-    const loadScenes = renderAt('/producoes/a%20b');
+  it('o identificador é lido do endereço já decodificado', async () => {
+    const loadScenes = renderRoutes(
+      '/producoes/a%20b',
+      '/producoes/:productionId',
+      loadProductionsFake(() => ({
+        kind: 'completed',
+        value: success([aProduction({ id: aProductionId('a b') })]),
+      })),
+    );
+    await screen.findByRole('heading', { level: 1 });
     expect(loadScenes.queries.map(({ productionId }) => productionId)).toContain('a b');
   });
 

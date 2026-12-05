@@ -12,11 +12,12 @@ import { dialogCopy } from '@/presentation/ui/dialog/dialogCopy';
 
 import { expectNoViolations } from '@tests/support/axe/expectNoViolations';
 import { aScene } from '@tests/support/factories/aScene';
+import { aSteps } from '@tests/support/factories/aSteps';
 
 const scene = aScene({ title: makeBrand<string, 'SceneTitle'>('Chegada'), step: 2 });
 
 const renderDialog = (view: SceneDialogView, handlers = { onClose: vi.fn(), onSubmit: vi.fn() }) =>
-  render(<SceneDialog view={view} feedback={idleFeedback} {...handlers} />);
+  render(<SceneDialog steps={aSteps()} view={view} feedback={idleFeedback} {...handlers} />);
 
 describe('presentation · scene · dialog · SceneDialog', () => {
   it('fechado, não deixa nada na página', () => {
@@ -71,6 +72,7 @@ describe('presentation · scene · dialog · SceneDialog', () => {
   it('mostra o que a última tentativa disse: erro de campo e mensagem de gravação', () => {
     render(
       <SceneDialog
+        steps={aSteps()}
         view={{ kind: 'creating' }}
         feedback={{
           fieldErrors: { title: ['Informe o título.'] },
@@ -92,6 +94,7 @@ describe('presentation · scene · dialog · SceneDialog', () => {
     await expectNoViolations(baseElement);
     rerender(
       <SceneDialog
+        steps={aSteps()}
         view={{ kind: 'creating' }}
         feedback={idleFeedback}
         onClose={vi.fn()}

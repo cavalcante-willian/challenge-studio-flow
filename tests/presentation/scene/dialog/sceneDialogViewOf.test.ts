@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { columnOf } from '@/domain/board/columnOf';
 import { sceneDialogViewOf } from '@/presentation/scene/dialog/sceneDialogViewOf';
 
 import { aBoard } from '@tests/support/factories/aBoard';
@@ -15,7 +16,7 @@ describe('presentation · scene · dialog · sceneDialogViewOf', () => {
 
   it('uma cena escolhida que o quadro tem abre o diálogo com a cena que o quadro tem agora', () => {
     const view = sceneDialogViewOf({ kind: 'existing', sceneId: aSceneId('a') }, board);
-    expect(view.kind === 'editing' && view.scene).toBe(board[2].scenes[0]);
+    expect(view.kind === 'editing' && view.scene).toBe(columnOf(board, 2).scenes[0]);
   });
 
   it('uma cena escolhida que o quadro já não tem deixa o diálogo fechado', () => {

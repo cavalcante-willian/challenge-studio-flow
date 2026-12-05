@@ -2,6 +2,7 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 import { type MoveSceneError } from '@/application/scene/moveScene/MoveSceneError';
+import { columnOf } from '@/domain/board/columnOf';
 import { networkFailureError } from '@/domain/errors/integration/networkFailureError';
 import { type Result } from '@/domain/result/Result';
 import { failure } from '@/domain/result/failure';
@@ -19,12 +20,16 @@ import { aProductionId } from '@tests/support/factories/aProductionId';
 import { aScene } from '@tests/support/factories/aScene';
 import { aSceneId } from '@tests/support/factories/aSceneId';
 import { aScenePage } from '@tests/support/factories/aScenePage';
+import { aSteps } from '@tests/support/factories/aSteps';
 import { aTotalCount } from '@tests/support/factories/aTotalCount';
 import { aUseCases } from '@tests/support/factories/aUseCases';
 
+/** Uma lista só, como a da produção que a tela guarda: uma nova a cada render refaria o pedido. */
+const steps = aSteps();
+
 const setup = (loadScenes = loadScenesFake()) => ({
   loadScenes,
-  ...renderHook(() => useBoard(aProductionId('1')), {
+  ...renderHook(() => useBoard(aProductionId('1'), steps), {
     wrapper: ({ children }) => (
       <UseCasesProvider useCases={aUseCases({ loadScenes })}>{children}</UseCasesProvider>
     ),
@@ -35,7 +40,7 @@ const setupWithMove = (
   loadScenes: ReturnType<typeof loadScenesFake>,
   moveScene: ReturnType<typeof moveSceneFake>,
 ) =>
-  renderHook(() => useBoard(aProductionId('1')), {
+  renderHook(() => useBoard(aProductionId('1'), steps), {
     wrapper: ({ children }) => (
       <UseCasesProvider useCases={aUseCases({ loadScenes, moveScene })}>
         {children}
@@ -109,7 +114,7 @@ describe('presentation · board · useBoard · sceneSaved', () => {
     await waitFor(() => expect(result.current.columns[0]?.scenes).toHaveLength(1));
     act(() => result.current.sceneSaved(aScene({ id: aSceneId('b'), step: 1 })));
     expect(idsIn([...result.current.columns])).toEqual([['a', 'b'], [], [], [], []]);
-    expect(result.current.board[1].scenes.map(({ id }) => id)).toEqual(['a', 'b']);
+    expect(columnOf(result.current.board, 1).scenes.map(({ id }) => id)).toEqual(['a', 'b']);
   });
 
   it('entrega o quadro com os movimentos pendentes, de onde saem os alvos', async () => {
@@ -120,7 +125,7 @@ describe('presentation · board · useBoard · sceneSaved', () => {
     );
     await waitFor(() => expect(result.current.columns[0]?.scenes).toHaveLength(1));
     act(() => result.current.drop('a', 'column-2'));
-    expect(result.current.board[2].scenes.map(({ id }) => id)).toEqual(['a']);
+    expect(columnOf(result.current.board, 2).scenes.map(({ id }) => id)).toEqual(['a']);
   });
 
   it('mantém a identidade de sceneSaved entre renders', async () => {

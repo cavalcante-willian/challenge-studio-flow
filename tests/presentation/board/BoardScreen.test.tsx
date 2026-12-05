@@ -9,7 +9,6 @@ import { type Result } from '@/domain/result/Result';
 import { failure } from '@/domain/result/failure';
 import { success } from '@/domain/result/success';
 import { type ScenePage } from '@/domain/scene/page/ScenePage';
-import { stepLabels } from '@/domain/step/stepLabels';
 import { makeBrand } from '@/domain/value/makeBrand';
 import { BoardScreen } from '@/presentation/board/BoardScreen';
 import { boardCopy } from '@/presentation/board/boardCopy';
@@ -23,12 +22,13 @@ import { loadScenesFake } from '@tests/fakes/loadScenesFake';
 import { moveSceneFake } from '@tests/fakes/moveSceneFake';
 import { updateSceneFake } from '@tests/fakes/updateSceneFake';
 import { expectNoViolations } from '@tests/support/axe/expectNoViolations';
-import { aProductionId } from '@tests/support/factories/aProductionId';
+import { aProduction } from '@tests/support/factories/aProduction';
 import { aScene } from '@tests/support/factories/aScene';
 import { aSceneId } from '@tests/support/factories/aSceneId';
 import { aScenePage } from '@tests/support/factories/aScenePage';
 import { aTotalCount } from '@tests/support/factories/aTotalCount';
 import { aUseCases } from '@tests/support/factories/aUseCases';
+import { stepLabelOf } from '@tests/support/stepLabelOf';
 
 const titled = (id: string, title: string, step: 1 | 2 = 1) =>
   aScene({ id: aSceneId(id), step, title: makeBrand<string, 'SceneTitle'>(title) });
@@ -36,7 +36,7 @@ const titled = (id: string, title: string, step: 1 | 2 = 1) =>
 const renderScreen = (loadScenes = loadScenesFake()) =>
   render(
     <UseCasesProvider useCases={aUseCases({ loadScenes })}>
-      <BoardScreen productionId={aProductionId('1')} />
+      <BoardScreen production={aProduction()} />
     </UseCasesProvider>,
   );
 
@@ -49,7 +49,7 @@ const repliesByStep: Record<number, Result<ScenePage, SceneGatewayError>[]> = {
 
 const nextReply = (step: number) => (repliesByStep[step] ?? []).shift();
 
-const column = (step: 1 | 2 | 3 | 4 | 5) => screen.getByRole('region', { name: stepLabels[step] });
+const column = (step: number) => screen.getByRole('region', { name: stepLabelOf(step) });
 
 const sceneA = titled('a', 'Chegada');
 const loadsSceneA = () =>
@@ -63,7 +63,7 @@ const loadsSceneA = () =>
 const renderWith = (useCases: Partial<UseCases>) =>
   render(
     <UseCasesProvider useCases={aUseCases(useCases)}>
-      <BoardScreen productionId={aProductionId('1')} />
+      <BoardScreen production={aProduction()} />
     </UseCasesProvider>,
   );
 

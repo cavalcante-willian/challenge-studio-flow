@@ -1,6 +1,7 @@
 import { type Board } from '@/domain/board/Board';
 import { type ProductionId } from '@/domain/production/id/ProductionId';
 import { type Scene } from '@/domain/scene/Scene';
+import { type Steps } from '@/domain/step/Steps';
 
 /** O que `useSceneDialog` precisa do quadro. */
 export interface UseSceneDialogProps {
@@ -10,4 +11,6 @@ export interface UseSceneDialogProps {
   readonly saved: (scene: Scene) => void;
   /** A produção do quadro aberto, a que a cena criada pelo diálogo pertence. */
   readonly productionId: ProductionId;
+  /** As etapas da produção do quadro, na ordem do fluxo. */
+  readonly steps: Steps;
 }

@@ -21,6 +21,7 @@ import { Dialog } from '@/presentation/ui/dialog/Dialog';
  * @returns o diálogo, que fechado não deixa nada na página
  */
 export const SceneDialog = ({
+  steps,
   view,
   feedback,
   onClose,
@@ -42,7 +43,7 @@ export const SceneDialog = ({
           key={scene.id}
           initial={sceneFormValuesOf(scene)}
           submitLabel={sceneFormCopy.save}
-          stepOptions={stepOptionsOf(scene.step)}
+          stepOptions={stepOptionsOf(steps, scene.step)}
           fieldErrors={feedback.fieldErrors}
           messages={feedback.messages}
           saving={feedback.saving}

@@ -1,5 +1,6 @@
 import { type StepId } from '@/domain/step/StepId';
 import { type BoardViewState } from '@/presentation/board/state/BoardViewState';
+import { columnLoadOf } from '@/presentation/board/state/columnLoadOf';
 import { whenReady } from '@/presentation/board/state/whenReady';
 import { withLoad } from '@/presentation/board/state/withLoad';
 
@@ -11,5 +12,8 @@ export const nextPageRequested = (state: BoardViewState, step: StepId): BoardVie
   withLoad(
     state,
     step,
-    whenReady(state.loads[step], (ready) => ({ ...ready, more: { kind: 'loading' } })),
+    whenReady(columnLoadOf(state.loads, step), (ready) => ({
+      ...ready,
+      more: { kind: 'loading' },
+    })),
   );

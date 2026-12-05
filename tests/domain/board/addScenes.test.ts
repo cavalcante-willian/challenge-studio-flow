@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { addScenes } from '@/domain/board/addScenes';
+import { columnOf } from '@/domain/board/columnOf';
 
 import { boardIds } from '@tests/support/boardIds';
 import { aBoard } from '@tests/support/factories/aBoard';
@@ -22,7 +23,9 @@ describe('domain · board · addScenes', () => {
   it('uma cena que o quadro já tinha é trocada pela que chegou, e não aparece duas vezes', () => {
     const board = aBoard([aColumnOf(1, [['a', 1024]])]);
     const result = addScenes(board, [sceneIn('a', 1, 4096)]);
-    expect(result[1].scenes.map(({ id, position }) => [id, position])).toEqual([['a', 4096]]);
+    expect(columnOf(result, 1).scenes.map(({ id, position }) => [id, position])).toEqual([
+      ['a', 4096],
+    ]);
   });
 
   it('uma cena que mudou de etapa sai da coluna antiga', () => {
