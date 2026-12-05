@@ -2,12 +2,8 @@
  * TESTES DE CARACTERIZAÇÃO (baseline) do Modal de detalhes da cena.
  * Passam no código ORIGINAL e documentam os bugs B2, B4, B5, D1, D3, D9.
  */
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
-
-import { Modal } from '@/components/modal';
-import { makeScene } from '@/test/factories';
+import { Modal } from '@legacy/components/modal';
+import { makeScene } from '@legacy/test/factories';
 import {
   getDateInput,
   getStatusSelect,
@@ -15,7 +11,10 @@ import {
   mockFetch,
   renderModal,
   swallowUnhandledRejections,
-} from '@/test/helpers';
+} from '@legacy/test/helpers';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it, vi } from 'vitest';
 
 describe('baseline · Modal', () => {
   it('renderiza os campos da cena', () => {

@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
 import { columnDropTarget } from '@/domain/board/placement/columnDropTarget';
+import { noRoomForPositionError } from '@/domain/errors/ruleViolation/noRoomForPositionError';
+import { failure } from '@/domain/result/failure';
 import { moveIntentFor } from '@/presentation/board/dnd/moveIntentFor';
 import { nothingToMove } from '@/presentation/board/dnd/nothingToMove';
 
@@ -27,6 +29,11 @@ describe('presentation · board · dnd · moveIntentFor', () => {
 
   it('pular uma etapa não é um movimento, e nem chega a ser pedido', () => {
     expect(placementTo(3)).toEqual({ error: nothingToMove });
+  });
+
+  it('um alvo sem lugar para a cena não é um movimento, e nem chega a ser pedido', () => {
+    const full = { placementFor: () => failure(noRoomForPositionError()) };
+    expect(outcomeOf(moveIntentFor(moving, full))).toEqual({ error: nothingToMove });
   });
 
   it('o movimento leva a cena e o alvo que recebeu', () => {

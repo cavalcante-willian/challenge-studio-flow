@@ -4,10 +4,9 @@
  * Devem PASSAR no baseline. Quando um bug for corrigido, o teste correspondente
  * aqui passa a falhar de propósito e é substituído pelo teste de contrato.
  */
+import { initialSceneState, sceneReducer } from '@legacy/reducers/scenes';
+import { makeScene } from '@legacy/test/factories';
 import { describe, expect, it } from 'vitest';
-
-import { initialSceneState, sceneReducer } from '@/reducers/scenes';
-import { makeScene } from '@/test/factories';
 
 const stateWith = (...steps: number[]) => ({
   ...initialSceneState,

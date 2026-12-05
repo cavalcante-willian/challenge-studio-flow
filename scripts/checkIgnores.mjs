@@ -29,10 +29,10 @@ const ecrcLegacy = () => {
 };
 
 /** `tsconfig.app.json`: o `exclude` cita a entrada, sem a barra final. O `include` dele é só
- * `src` e `tests`, então só as entradas de `src/` precisam constar. */
+ * `src` e `tests`, então só as entradas dessas duas pastas precisam constar. */
 const tsconfigLegacy = () => {
   const text = read('tsconfig.app.json');
-  return LEGACY.filter((entry) => entry.startsWith('src/')).filter(
+  return LEGACY.filter((entry) => entry.startsWith('src/') || entry.startsWith('tests/')).filter(
     (entry) => !text.includes(`"${entry.replace(/\/$/, '')}"`),
   );
 };

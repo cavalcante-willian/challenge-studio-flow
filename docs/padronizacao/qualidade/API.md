@@ -85,9 +85,12 @@ GET    /scenes/update?id=…          ← verbo na rota, e GET que altera estado
 | — | `POST /scenes` | criar cena |
 | — | `PATCH` de `position` **só na cena movida** | reordenar |
 
-**Alterações nos dados de partida** (`data/api.json`), a registrar na migração: cada
-cena ganha `position` (a ordem na coluna) e `productionId` (a produção a que
-pertence — hoje toda cena aparece em qualquer produção); o campo `columnId` sai. A
+**Alterações nos dados de partida** (`data/api.json`), já feitas: cada cena ganha
+`position` (a ordem na coluna), `createdAt` e `updatedAt` (os carimbos do sistema;
+a cena que já tinha `updatedAt` o mantém nos dois, e as demais recebem o mesmo
+instante fixo); saem `columnId`, `recordDate` e `version`. A cena **não** ganhou
+`productionId`: toda cena segue aparecendo em qualquer produção, e a produção
+escolhida só dá o título da página. A
 `position` é uma **chave de ordem com espaçamento**, e não um índice: a seed usa
 1024, 2048, 3072… em cada coluna, na ordem atual do arquivo. Soltar uma cena entre
 duas vizinhas grava o ponto médio entre as posições delas, e soltá-la no fim da
