@@ -61,13 +61,16 @@ e o cálculo de **onde uma cena solta fica**. Nenhum código de negócio usa `Da
   `InvalidRecordLocation` (`SFL-VAL-LOC-001`), estes quatro presos ao campo de que falam. Nenhuma mensagem repete o valor recebido. Cada erro tem o tipo e a fábrica
   `<tipo>Error`; o sufixo evita dois arquivos que só diferem na caixa, que não convivem em macOS nem
   em Windows. O código é um literal no formato `SFL-<CATEGORIA>-<ÁREA>-<SEQ>`.
-- **`step`** — o fluxo de uma cena. `StepId` é a união fechada de 1 a 5, e `allStepIds` as lista na
-  ordem. `FIRST_STEP` é a primeira, a cena roteirizada, onde toda cena nova nasce.
-  `stepLabels` guarda o nome de cada etapa num só lugar. `nextStepsOf` escreve o fluxo como tabela: cada
-  etapa aponta só para a seguinte, e a última para nenhuma, de modo que mudar o fluxo é mudar a tabela,
-  e o compilador exige uma entrada por etapa. `parseStepId` lê um número vindo de fora como etapa, ou
-  `InvalidStepId`, consultando `stepById`. `canMove` responde se uma cena pode ir de uma etapa a
-  outra consultando a tabela.
+- **`step`** — o fluxo de uma cena, que é da produção: cada produção tem as suas etapas. `Step` é
+  `{ id, label, description }`, e `Steps` é a lista não vazia delas; **a ordem da lista é a ordem do
+  fluxo**, e não a dos ids. `StepId` é um número, único só dentro da produção, e por isso não leva
+  marca: só vale conferido contra a lista. `firstStepOf` dá a primeira etapa, onde toda cena nova
+  nasce. `nextStepsOf(steps, id)` devolve a etapa seguinte (zero ou uma), e a última não tem
+  nenhuma. `parseStepId(steps, valor)` lê um número vindo de fora como etapa dessa lista, ou
+  `InvalidStepId`; `parseStepNumber` confere só o formato (inteiro de 1 em diante), para quem ainda
+  não conhece a produção. `canMove(steps, de, para)` responde se uma cena pode ir de uma etapa a
+  outra, consultando a lista. `asSteps` entrega a lista como `Steps`, ou nada se ela está vazia, e
+  `hasUniqueStepIds` é a regra de ids sem repetição.
 - **`time/calendarDate`** — as regras do dia do calendário, que o `Instant` usa para conferir que o dia
   do seu texto existe. Não há mais um tipo `CalendarDate`: nenhuma peça tem uma data sem hora, e o
   único momento do sistema é o `Instant`. `isCalendarDate` confere o formato `AAAA-MM-DD`
@@ -101,7 +104,7 @@ e o cálculo de **onde uma cena solta fica**. Nenhum código de negócio usa `Da
 - **`scene/draft`** — a cena ainda não gravada. `NewScene` é só o que a pessoa escreve ao criá-la
   (título, descrição, episódio e local), já como valores do domínio; não tem `id`, etapa, posição nem
   carimbos. `sceneFromDraft` é a única forma de criar uma cena: dá ao rascunho a produção, o `id` e a
-  `position` que vieram de fora, a primeira etapa (`FIRST_STEP`) e os dois carimbos, que são o mesmo instante,
+  `position` que vieram de fora, a etapa da coluna em que ela nasce (a primeira da produção) e os dois carimbos, que são o mesmo instante,
   porque criar é a primeira atualização. `NewSceneInput` é o que o formulário de criação entrega, um
   texto por campo, e `readNewScene` é o ponto único que o lê: chama o `parse*` de cada campo e
   devolve a `NewScene` com valores do domínio, ou `ValidationFailed` com os erros de **todos** os
@@ -157,7 +160,8 @@ e o cálculo de **onde uma cena solta fica**. Nenhum código de negócio usa `Da
 - **`scene/order`** — `compareScenes` ordena pela posição e desempata pelo id, comparando o id como
   texto e não pelo idioma de quem compara. `isBefore` responde se uma cena vem antes de outra.
 - **`scene/rule`** — as regras da cena. `isSameStep`, `isImmediateNextStep` e `isAllowedMove` decidem
-  o movimento, e `requireValidMove` o transforma no passo que o movimento atravessa antes de qualquer
+  o movimento, sempre contra a lista de etapas da produção que o pedido leva (B1: só a etapa
+  seguinte nela), e `requireValidMove` o transforma no passo que o movimento atravessa antes de qualquer
   gravação. Não há regra sobre a data: a cena não tem uma data que alguém escolha, e por isso o B4
   ("não selecionar uma data de gravação no passado") se cumpre por construção.
 - **`board`** — o quadro. `Column` é a etapa com as suas cenas, já na ordem da coluna, e `placement/`
@@ -169,8 +173,10 @@ e o cálculo de **onde uma cena solta fica**. Nenhum código de negócio usa `Da
   vale para as cenas que a coluna traz, e uma que o servidor tem e a coluna não carregou pode ficar
   depois dela.
 
-  `Board` é o quadro: uma coluna para cada etapa (`Record<StepId, Column>`), mesmo vazia, e por isso
-  nenhuma etapa fica sem coluna. `emptyBoard` é o quadro antes de qualquer carga, e `mapColumns` é o
+  `Board` é o quadro: uma coluna para cada etapa da produção (`Record<StepId, Column>`), mesmo vazia.
+  `emptyBoardOf(steps)` é o quadro antes de qualquer carga, e `columnOf(board, etapa)` lê uma coluna: se
+  o quadro não tem a etapa, devolve uma coluna vazia dela, em vez de `undefined` (assim uma cena em
+  etapa que a produção não tem simplesmente não aparece). `mapColumns` é o
   único lugar que monta um quadro a partir de outro. `replaceColumn`, `removeScene`, `insertScene` (na
   ordem de sempre, posição e depois id) e `moveSceneTo` o transformam sem alterar o recebido, e
   `findScene` diz a cena carregada, ou `undefined`. Mover uma cena que não está carregada não muda o
@@ -189,7 +195,8 @@ e o cálculo de **onde uma cena solta fica**. Nenhum código de negócio usa `Da
   um movimento ainda não confirmado, para a tela marcá-la. Só mover e reordenar são mostrados antes
   da confirmação: criar e editar esperam por ela.
 - **`production`** — a produção que a pessoa escolhe para abrir o quadro. `Production` tem o `id`
-  (`ProductionId`, que não se confunde com o id de uma cena), o `name` e a `description`: só se lê do
+  (`ProductionId`, que não se confunde com o id de uma cena), o `name`, a `description` e as `steps`
+  (as etapas dela, em ordem de fluxo; o `author` que o servidor guarda não é do domínio): só se lê do
   servidor, e por isso o nome e a descrição são o texto que ele devolve, sem regra de entrada
   própria, e a descrição, quando falta, é o texto vazio. `parseProductionId` é o único ponto de
   criação de `ProductionId` e recusa o texto vazio (`InvalidProductionId`, `SFL-VAL-PRD-001`). A regra
@@ -275,7 +282,8 @@ src/domain
 │   ├── addScenes.ts                          # as cenas de uma página, cada uma na coluna da sua etapa
 │   ├── Board.ts                              # uma coluna por etapa: Record<StepId, Column>
 │   ├── Column.ts                             # a etapa e as suas cenas, na ordem da coluna
-│   ├── emptyBoard.ts                         # o quadro antes de qualquer carga
+│   ├── columnOf.ts                           # a coluna de uma etapa, vazia se o quadro não a tem
+│   ├── emptyBoardOf.ts                       # o quadro das etapas da produção antes de qualquer carga
 │   ├── findScene.ts                          # a cena carregada de um id, ou undefined
 │   ├── insertScene.ts                        # a cena na coluna da etapa dela, na ordem de sempre
 │   ├── mapColumns.ts                         # o único lugar que monta um quadro a partir de outro
@@ -286,7 +294,7 @@ src/domain
 │   │   ├── BoardState.ts                     # o confirmado e os movimentos pendentes
 │   │   ├── columnLoaded.ts                   # uma coluna chegou do servidor: vira o confirmado
 │   │   ├── displayedBoard.ts                 # o confirmado com os pendentes por cima
-│   │   ├── emptyBoardState.ts                # o estado antes de qualquer carga
+│   │   ├── emptyBoardStateOf.ts              # o estado das etapas da produção antes de qualquer carga
 │   │   ├── isPendingScene.ts                 # a cena tem um movimento ainda não confirmado?
 │   │   ├── moveConfirmed.ts                  # o servidor confirmou: a cena como ele a devolveu
 │   │   ├── moveFailed.ts                     # falhou: tira o movimento e os seguintes da mesma cena
@@ -404,7 +412,7 @@ src/domain
 │   ├── id                                    # a identidade da produção
 │   │   ├── parseProductionId.ts              # o único ponto de criação de ProductionId
 │   │   └── ProductionId.ts                   # tipo de marca do id
-│   └── Production.ts                         # id, nome e descrição: só se lê do servidor
+│   └── Production.ts                         # id, nome, descrição e etapas: só se lê do servidor
 ├── result                                    # o resultado de quem pode falhar
 │   ├── chainResultAsync.ts                   # encadear um passo assíncrono que pode falhar
 │   ├── chainResult.ts                        # encadear um passo que também pode falhar
@@ -477,7 +485,7 @@ src/domain
 │   │   ├── isAllowedMove.ts                  # ficar na mesma etapa ou avançar uma
 │   │   ├── isImmediateNextStep.ts            # o destino é a etapa seguinte
 │   │   ├── isSameStep.ts                     # o destino é a própria etapa
-│   │   ├── MoveRequest.ts                    # de que etapa a cena sai e para qual vai
+│   │   ├── MoveRequest.ts                    # as etapas da produção, e de que etapa a cena sai e para qual vai
 │   │   └── requireValidMove.ts               # o pedido ou InvalidTransition
 │   ├── Scene.ts                              # o que a pessoa vê e edita, o que ordena e os carimbos
 │   ├── stamp                                 # os carimbos de tempo, que são do sistema
@@ -492,14 +500,16 @@ src/domain
 │       ├── SCENE_TITLE_MAX_LENGTH.ts         # 80: o maior título
 │       └── SceneTitle.ts                     # texto de uma linha, com marca
 ├── step                                      # as etapas do fluxo
-│   ├── allStepIds.ts                         # as cinco etapas, na ordem
-│   ├── canMove.ts                            # pode ir de uma etapa a outra?
-│   ├── FIRST_STEP.ts                         # a primeira etapa: onde toda cena nova nasce
-│   ├── nextStepsOf.ts                        # o fluxo como tabela
-│   ├── parseStepId.ts                        # um número de fora como etapa, ou InvalidStepId
-│   ├── stepById.ts                           # cada etapa pelo número: a consulta de parseStepId
-│   ├── StepId.ts                             # a união fechada 1 | 2 | 3 | 4 | 5
-│   └── stepLabels.ts                         # o nome de cada etapa
+│   ├── asSteps.ts                            # uma lista como `Steps`, ou nada se vazia
+│   ├── canMove.ts                            # pode ir de uma etapa a outra da lista?
+│   ├── firstStepOf.ts                        # a primeira etapa: onde toda cena nova nasce
+│   ├── nextStepsOf.ts                        # a etapa seguinte na lista, zero ou uma
+│   ├── parseStepId.ts                        # um número de fora como etapa da lista, ou InvalidStepId
+│   ├── parseStepNumber.ts                    # só o formato: inteiro de 1 em diante
+│   ├── rule                                  # isStepNumber, hasUniqueStepIds
+│   ├── Step.ts                               # { id, label, description }
+│   ├── Steps.ts                              # a lista não vazia: a ordem é a do fluxo
+│   └── StepId.ts                             # o id da etapa: número, único dentro da produção
 ├── text                                      # texto
 │   └── rule                                  # regras que os campos de texto compartilham
 │       ├── hasNoControlCharacters.ts         # sem nenhum caractere de controle
@@ -599,7 +609,7 @@ Atualize-a a cada PR que mudar a árvore.
 | `errorFieldsOf` | `errorFieldsOf.test.ts` (um `Error` vira o nome, a mensagem e a pilha; o resto vira um campo só, sem ser convertido) |
 | `logFieldOf`, `logAt`, `logLevelOf` | os três `*.test.ts` de mesmo nome (o nome e o valor separados, o nível dado e os campos na ordem, e uma entrada por categoria de erro, sem nenhuma a mais) |
 | `parseProductionId` | `parseProductionId.test.ts` (o texto lido como o próprio id, e o vazio e o só de espaços recusados com `InvalidProductionId`) |
-| `parseSceneId`, `isNonBlankText`, `parseStepId`, `stepById` | os quatro `*.test.ts` de mesmo nome (o texto vazio e só de espaços recusados, as cinco etapas aceitas, e a etapa 0, a 6, a fracionária e `NaN` recusadas) |
+| `parseSceneId`, `isNonBlankText`, `parseStepId`, `parseStepNumber`, `isStepNumber`, `hasUniqueStepIds` | os `*.test.ts` de mesmo nome (o texto vazio e só de espaços recusados; `parseStepId` aceita só ids da lista e recusa a etapa 0, a fracionária e `NaN`; `parseStepNumber` confere só o formato; ids repetidos recusados) |
 | `logLevelRank`, `isAtLeastLevel` | os dois `*.test.ts` de mesmo nome (os níveis em ordem crescente de gravidade, uma entrada por nível, e todas as combinações de nível e mínimo) |
 | `parseInstant`, `isInstant` e as cinco regras de `time/instant/rule` | os sete `*.test.ts` de mesmo nome (o texto sem milissegundos, sem o `Z` ou com fuso recusado, `2025-02-30` e `2024-02-29`, e a hora 24, o minuto 60 e o segundo 60 recusados) |
 | `mapError`, `fromAbsence` | os dois `*.test.ts` de mesmo nome (o outro lado passa sem chamar a função; `0`, `""` e `false` são valores que existem, e só `undefined` é ausência) |
@@ -607,7 +617,7 @@ Atualize-a a cada PR que mudar a árvore.
 | `mapResult`, `chainResult`, `chainResultAsync` | os três `*.test.ts` de mesmo nome (o erro passa sem chamar a transformação nem o próximo passo; a promessa resolve com a falha, e não rejeita) |
 | `allOf`, `anyOf`, `requireThat` | os três `*.test.ts` de mesmo nome (lista vazia, parada na primeira regra que decide, a entrada ou o erro montado a partir dela) |
 | `makeBrand`, `Brand` | `makeBrand.test.ts` (o mesmo valor em execução, o tipo marcado, e a troca recusada pelo compilador) |
-| `canMove`, `nextStepsOf`, `allStepIds`, `stepLabels`, `StepId` | os cinco `*.test.ts` de mesmo nome (a matriz do fluxo, uma entrada por etapa, a etapa 6 recusada no tipo) |
+| `canMove`, `nextStepsOf`, `firstStepOf`, `asSteps`, `StepId` | os `*.test.ts` de mesmo nome (o fluxo é a ordem da lista, também quando os ids não são 1 a 5 nem crescentes; a última etapa e uma etapa que a lista não tem não avançam; lista vazia não é `Steps`) |
 | `hasNoControlCharacters`, `hasNoControlExceptNewline`, `isAtMostLength` | os três `*.test.ts` de mesmo nome (tabulação, quebra de linha, `\u0000` e `\u007f`; a quebra de linha que só a regra de várias linhas aceita; e o emoji contado como um caractere) |
 | `SCENE_TITLE_MAX_LENGTH`, `isSceneTitle`, `parseSceneTitle` | os três `*.test.ts` de mesmo nome (o limite de 80, o título vazio, só de espaços, longo demais e com controle recusados, as pontas tiradas e o meio intacto, e `"  Cena  "` igual a `"Cena"`) |
 | `DESCRIPTION_MAX_LENGTH`, `isSceneDescription`, `parseSceneDescription` | os três `*.test.ts` de mesmo nome (o limite de 500, a quebra de linha aceita, o vazio como descrição vazia, e a tabulação e o excesso recusados) |
@@ -629,8 +639,8 @@ Atualize-a a cada PR que mudar a árvore.
 | `placeScene` | `placeScene.test.ts` (avança, reordena, reordena na última etapa, três recusas, a cena recebida não muda, e o `updatedAt` carimbado com o instante dado, trocando o anterior e deixando o `createdAt` como estava) |
 | `recordedStamp`, `unrecordedStamp`, `parseStamp` | os três `*.test.ts` de mesmo nome (o instante registrado como texto, o carimbo ausente como texto vazio sem inventar data, o vazio lido como a cena nunca carimbada, e o texto sem milissegundos, com fuso, com dia inexistente ou com espaço nas pontas recusado com `InvalidInstant`) |
 | `othersInColumn`, `placeInSlot`, `isMovingDownWithin`, `slotNextTo` | os quatro `*.test.ts` de mesmo nome (cada encaixe, coluna vazia, subir, descer, vir de outra coluna) |
-| `emptyBoard`, `mapColumns`, `replaceColumn`, `findScene`, `removeScene`, `insertScene`, `moveSceneTo` | os sete `*.test.ts` de mesmo nome (cinco colunas, uma por etapa, e nenhuma a mais; cada operação só toca o que deve, mantém a ordem de posição e depois id, não altera o quadro recebido, e mover uma cena que não está carregada devolve o mesmo quadro) |
-| `displayedBoard`, `isPendingScene`, `moveStarted`, `moveConfirmed`, `moveFailed`, `columnLoaded`, `emptyBoardState`, `newOperationId` | os oito `*.test.ts` de mesmo nome (o confirmado com os pendentes por cima, e dois da mesma cena que se compõem; a falha de `m1` tira `m1` e `m3`, da mesma cena, e deixa `m2`, de outra, com `a` de volta à etapa 1 e `b` na 2; a confirmação põe a cena como o servidor a devolveu; sem tirar os seguintes da mesma cena, dois testes caem) |
+| `emptyBoardOf`, `columnOf`, `mapColumns`, `replaceColumn`, `findScene`, `removeScene`, `insertScene`, `moveSceneTo` | os `*.test.ts` de mesmo nome (uma coluna por etapa da produção, e nenhuma a mais; `columnOf` devolve coluna vazia para etapa que o quadro não tem; cada operação só toca o que deve, mantém a ordem de posição e depois id, não altera o quadro recebido, e mover uma cena que não está carregada devolve o mesmo quadro) |
+| `displayedBoard`, `isPendingScene`, `moveStarted`, `moveConfirmed`, `moveFailed`, `columnLoaded`, `emptyBoardStateOf`, `newOperationId` | os oito `*.test.ts` de mesmo nome (o confirmado com os pendentes por cima, e dois da mesma cena que se compõem; a falha de `m1` tira `m1` e `m3`, da mesma cena, e deixa `m2`, de outra, com `a` de volta à etapa 1 e `b` na 2; a confirmação põe a cena como o servidor a devolveu; sem tirar os seguintes da mesma cena, dois testes caem) |
 | `addScenes`, `scenesLoaded` | os dois `*.test.ts` de mesmo nome (cada cena na coluna da sua etapa e na ordem dela, a repetida trocada e nunca duplicada, a que mudou de etapa saindo da coluna antiga, o quadro recebido intacto e os pendentes por cima) |
 | `hasMorePages`, `pageQueryOf` | os dois `*.test.ts` de mesmo nome (o total exato coberto, um item além, duas páginas; a consulta com o tamanho do projeto e a página 0, a negativa, a fracionária e `NaN` recusadas) |
 | `matchKind`, `Handlers` | `matchKind.test.ts` (a entrada do `kind`, a variante com os campos dela, só uma entrada chamada, e a tabela sem uma variante que não compila) |
@@ -646,7 +656,7 @@ Peças sem teste próprio, só de tipos, que o compilador confere e que cada pe�
 | `DomainErrorShape`, `DomainError`, `ErrorCategory`, as quatro `*ErrorShape` e as quatro uniões de categoria (`RuleViolationError`, `ValidationError`, `NotFoundError`, `IntegrationError`) | os testes das fábricas de erro | só existem como contrato de uma variante, e cada variante os exercita |
 | `InvalidTransition`, `NoRoomForPosition`, `InvalidPosition`, `SceneNotFound`, `NetworkFailure`, `UnexpectedStatus`, `MalformedResponse` | o teste da fábrica de mesmo nome | o tipo é o que a fábrica devolve |
 | `InstantSource`, `Instant` | `sinkLogRecorder.test.ts`, em `tests/infrastructure`, com o fake `instantSourceFake` | são o contrato da porta e a forma do dado; o fake devolve os instantes que o teste escolhe |
-| `sceneFromDraft`, `endOfColumn`, `FIRST_STEP` | os três `*.test.ts` de mesmo nome (a cena nasce na primeira etapa com o id, a posição e os campos dados e os dois carimbos iguais; a posição do fim é um espaçamento acima da última, o primeiro espaçamento numa coluna vazia, e `InvalidPosition` quando já não é um inteiro seguro; sem olhar o fim da coluna, seis testes caem) |
+| `sceneFromDraft`, `endOfColumn` | os `*.test.ts` de mesmo nome (a cena nasce na etapa dada com o id, a posição e os campos dados e os dois carimbos iguais; a posição do fim é um espaçamento acima da última, o primeiro espaçamento numa coluna vazia, e `InvalidPosition` quando já não é um inteiro seguro; sem olhar o fim da coluna, seis testes caem) |
 | `SceneCreator`, `NewScene` | `createCreateScene.test.ts`, em `tests/application`, com o fake `sceneCreatorFake` | são o contrato da porta e a forma dos dados; o caso de uso prova que a cena chega à porta com o `ActionId`, e o que cada falha faz |
 | `SceneSaver`, `SceneChanges` | `createUpdateScene.test.ts`, em `tests/application`, com o fake `sceneSaverFake` | são o contrato da porta e a forma dos dados; o caso de uso prova que a edição chega à porta com o que ela muda e o `ActionId`, e o que cada falha dela faz |
 | `ScenePlacementSaver`, `SceneGatewayError`, `IdSource` | `createMoveScene.test.ts`, em `tests/application`, com os fakes `scenePlacementSaverFake` e `idSourceFake` | são o contrato da porta; o caso de uso que a consome prova o que cada falha dela faz e que o `ActionId` chega até ela |

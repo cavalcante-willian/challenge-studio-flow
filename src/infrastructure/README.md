@@ -70,8 +70,11 @@ domínio inteiro. É também o único lugar onde se captura exceção com `try/c
   recurso que sumiu, é estreitada para integração por `integrationFailureOf` (em `http/contract`). A
   resposta vira a lista de `Production` em `productionsFromJson`, que lê cada item com
   `productionFromJson`: o `id` (`productionIdFrom`) e o `name` (`productionNameFrom`, com algum
-  caractere que não é espaço) são obrigatórios, a `description` é opcional e ausente vale o texto
-  vazio, e um campo desconhecido é ignorado. Uma lista com um item inválido não é entregue pela
+  caractere que não é espaço) e as `steps` são obrigatórios, a `description` é opcional e ausente vale
+  o texto vazio, e um campo desconhecido, como o `author`, é ignorado. As etapas são lidas por
+  `step/stepsFromJson`, item a item por `stepFromJson` (`id` inteiro de 1 em diante e `label`
+  obrigatórios, `description` opcional): a lista não pode ser vazia nem repetir `id`, e a ordem em
+  que vem é a do fluxo. Uma lista com um item inválido não é entregue pela
   metade, e é `MalformedResponse`.
 - **`scene/`** — o adaptador de cenas e a fronteira entre o JSON e o domínio.
   `httpSceneCreator` implementa `SceneCreator` com um `POST` em `/scenes`, que o cliente HTTP passa a
@@ -259,6 +262,9 @@ src/infrastructure
 │   ├── productionNameFrom.ts                 # o campo name: texto com algum caractere que não é espaço
 │   └── productionsFromJson.ts                # a borda de entrada de uma lista de produções
 ├── README.md                                 # este arquivo
+├── step                                      # as etapas de uma produção
+│   ├── stepFromJson.ts                       # a borda de entrada: unknown → Step
+│   └── stepsFromJson.ts                      # a lista: não vazia, ids únicos, na ordem do fluxo
 ├── scene                                     # o adaptador de cenas
 │   ├── descriptionFrom.ts                    # o campo description como SceneDescription
 │   ├── episodeFrom.ts                        # o campo episode: texto do servidor → EpisodeNumber
@@ -286,7 +292,7 @@ src/infrastructure
 │   ├── scenesFromJson.ts                     # a borda de entrada de uma lista de cenas
 │   ├── sceneStampsFrom.ts                    # os carimbos createdAt e updatedAt
 │   ├── stampFrom.ts                          # um carimbo de tempo: ausente é a cena nunca carimbada
-│   ├── stepFrom.ts                           # o campo step como StepId
+│   ├── stepFrom.ts                           # o campo step como número de etapa (só o formato)
 │   ├── titleFrom.ts                          # o campo title como SceneTitle
 │   ├── totalCountFrom.ts                     # o cabeçalho de total como TotalCount
 │   └── TOTAL_COUNT_HEADER.ts                 # o nome do cabeçalho: X-Total-Count
@@ -369,11 +375,12 @@ Atualize-a a cada PR que mudar a árvore.
 | `titleFrom`, `descriptionFrom`, `episodeFrom`, `recordLocationFrom` | os quatro `*.test.ts` de mesmo nome (o valor válido, o campo opcional ausente ou `null` como vazio, o episódio só como texto de inteiro positivo, e o excesso, o controle e o tipo errado recusados com `MalformedResponse`) |
 | `stampFrom`, `sceneStampsFrom` | os dois `*.test.ts` de mesmo nome (o instante lido como carimbo registrado, o ausente, o `null` e o vazio como a cena nunca carimbada, e o número, a data sem hora e o instante sem milissegundos recusados com `MalformedResponse`) |
 | `sceneBoardFrom`, `sceneDetailsFrom` | os dois `*.test.ts` de mesmo nome (cada um lê só os seus campos, e cada campo inválido é `MalformedResponse`) |
-| `scenePlacementToJson`, `sceneIdFrom`, `stepFrom`, `positionFrom` | os quatro `*.test.ts` de mesmo nome (só `step` e `position`, na mesma ordem, e o campo ausente, vazio, fora do fluxo, negativo ou fracionário recusado) |
+| `scenePlacementToJson`, `sceneIdFrom`, `stepFrom`, `positionFrom` | os quatro `*.test.ts` de mesmo nome (só `step` e `position`, na mesma ordem, e o campo ausente, vazio, zero, negativo ou fracionário recusado: o `step` da cena só tem o formato conferido aqui, e se a etapa existe na produção é do domínio) |
 | `sceneFromJson` | `sceneFromJson.test.ts` (a cena válida com o episódio já como número, os campos desconhecidos ignorados, entre eles o `recordDate` do código inicial, a descrição e o local ausentes ou nulos lidos como vazios, os carimbos lidos ou ausentes, as pontas do título tiradas, os corpos inválidos, e que o corpo recebido não vai ao erro) |
 | `sceneEditToJson` | `sceneEditToJson.test.ts` (só os campos da edição e o `updatedAt`, o episódio como texto, o texto vazio como valor, e nunca o id, a etapa, a posição nem o carimbo de criação) |
 | `sceneCreateToJson` | `sceneCreateToJson.test.ts` (a cena inteira, com o episódio como texto e os carimbos como texto ISO, o texto vazio como valor, nunca o `columnId` nem a `version`, e sempre na mesma ordem) |
-| `productionIdFrom`, `productionNameFrom`, `productionFromJson`, `productionsFromJson` | os quatro `*.test.ts` de mesmo nome (o id e o nome lidos, a descrição ausente ou `null` como texto vazio, um campo desconhecido ignorado, e cada campo obrigatório ausente, vazio ou de outro tipo como `MalformedResponse`; a lista na ordem do servidor, a vazia como lista, e uma lista com um item inválido recusada inteira) |
+| `stepFromJson`, `stepsFromJson` | os dois `*.test.ts` de mesmo nome (o id, o nome e a descrição lidos, a descrição ausente como vazia, campo desconhecido ignorado; id que não é inteiro de 1 em diante, nome vazio, lista vazia, ids repetidos e item inválido como `MalformedResponse`; a ordem da lista preservada) |
+| `productionIdFrom`, `productionNameFrom`, `productionFromJson`, `productionsFromJson` | os quatro `*.test.ts` de mesmo nome (o id, o nome e as etapas lidos, a descrição ausente ou `null` como texto vazio, um campo desconhecido ignorado, e cada campo obrigatório ausente, vazio ou de outro tipo como `MalformedResponse`; a lista na ordem do servidor, a vazia como lista, e uma lista com um item inválido recusada inteira) |
 | `captureGlobalErrors` | `captureGlobalErrors.test.ts` (o erro que ninguém tratou vira `app.uncaught_error` e a promessa rejeitada vira `app.unhandled_rejection`, ambos `critical`; só registra, e não impede o evento de seguir) |
 | `httpProductionFetcher` | `httpProductionFetcher.test.ts` (o `GET` em `/productions` sem consulta nem corpo e com o gesto, o mesmo sinal levado ao cliente, as produções lidas na ordem do corpo, o 404 como `UnexpectedStatus`, a falha de recurso que sumiu estreitada para 404 inesperado, `MalformedResponse` e a falha do cliente repassada) |
 | `integrationFailureOf` | `integrationFailureOf.test.ts` (a falha de integração passa como veio, e a de recurso que sumiu vira um 404 inesperado) |

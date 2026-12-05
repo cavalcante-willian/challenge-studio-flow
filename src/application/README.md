@@ -31,9 +31,9 @@ caso.
   vence, e a composição o entrega em `UseCases`.
 - **`scene/moveScene`** — mover uma cena para onde foi solta, e gravar. É uma operação só para os dois
   gestos, porque os dois são a mesma escrita: soltar sobre outra etapa e soltar noutro lugar da mesma
-  coluna mudam a `step` e a `position` da cena. O pedido (`MoveSceneCommand`) traz a cena e o alvo da
-  soltura (`DropTarget`, do domínio), e o alvo sabe calcular o lugar. Os passos, nesta ordem: calcular o
-  lugar, conferir com `placeScene` que o fluxo permite, carimbando a atualização com o instante da
+  coluna mudam a `step` e a `position` da cena. O pedido (`MoveSceneCommand`) traz a cena, o alvo da
+  soltura (`DropTarget`, do domínio) e as etapas da produção, e o alvo sabe calcular o lugar. Os
+  passos, nesta ordem: calcular o lugar, conferir com `placeScene` que o fluxo da produção permite, carimbando a atualização com o instante da
   porta `InstantSource` (mover é atualizar), e gravar pela porta `ScenePlacementSaver`. O
   primeiro que falha encerra a operação, e **nada é gravado depois dele**: uma etapa pulada ou uma
   posição sem espaço nunca chegam ao servidor. A cena devolvida é a que o servidor confirmou, e é só a
@@ -76,7 +76,7 @@ caso.
   pessoa escreveu (`NewScene`, do domínio, já com valores do domínio), a produção do quadro em que ela
   criou e a primeira coluna, como a tela a tem; não há id, etapa nem carimbo nele. Os passos: gerar o id da cena pela porta
   `IdSource` (e conferi-lo com `parseSceneId`), calcular a posição do fim da coluna com
-  `endOfColumn`, montar a cena com `sceneFromDraft` (primeira etapa, e os dois carimbos no instante da
+  `endOfColumn`, montar a cena com `sceneFromDraft` (a etapa da coluna, que é a primeira da produção, e os dois carimbos no instante da
   porta `InstantSource`) e gravar pela porta `SceneCreator`. Um id novo que não vale ou uma posição
   que não cabe recusam sem chamar o servidor. A cena devolvida é a que o servidor confirmou, ou a
   falha (`InvalidSceneId`, `NoRoomForPosition`, `InvalidPosition`, `NetworkFailure`,

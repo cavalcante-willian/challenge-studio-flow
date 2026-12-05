@@ -56,8 +56,8 @@ limite de erro de renderização e a tela de quando a aplicação não sobe.
   seguinte se junta a elas sem duplicar. O **carregamento** é `loadColumnPage`, que pede uma página
   ao caso de uso e conta ao quadro que pediu, que chegou ou que falhou, com a mensagem do erro; o
   pedido superado por outro da mesma coluna não conta nada, porque o mais novo fala por ela. `useBoard`
-  liga os dois: pede a primeira página das cinco etapas ao montar, todas juntas, e devolve as colunas
-  (`columnsOf`) e os pedidos `reload` e `loadMore`, de identidade estável. A **tela**: `BoardScreen`
+  liga os dois: recebe a produção e as etapas dela, pede a primeira página de cada etapa ao montar,
+  todas juntas, e devolve as colunas (`columnsOf`, com o nome que a produção deu a cada etapa) e os pedidos `reload` e `loadMore`, de identidade estável. A **tela**: `BoardScreen`
   liga o hook ao `Board`, que só renderiza uma região com nome e uma coluna por etapa. `BoardColumn`
   não tem estado próprio: o título é o nome da etapa (`h2`), o total só aparece quando o servidor o
   contou, e o conteúdo sai de uma tabela sobre o carregamento, com o esqueleto (`ColumnSkeleton`, no
@@ -93,7 +93,7 @@ limite de erro de renderização e a tela de quando a aplicação não sobe.
   `noValidate`, com as mensagens do projeto, e guarda só o que a pessoa digita, tudo como texto
   (`SceneFormValues`); quem aceita ou recusa é o domínio. Depois de um envio recusado, o foco vai ao
   primeiro campo inválido (`useFocusFirstInvalid`). A lista de etapas só aparece ao editar, e
-  oferece a atual e a seguinte (`stepOptionsOf`), vindas do domínio.
+  oferece a atual e a seguinte (`stepOptionsOf(steps, atual)`), vindas da lista de etapas da produção.
 - **`scene/save`** — os envios do formulário, sem React. `saveNewScene` pede ao domínio que leia
   todos os campos (`readNewScene`) e, aceitos, cria a cena ao fim da primeira coluna. `saveSceneEdit`
   lê só os campos que a pessoa mudou (`changesInputOf`, `readSceneChanges`) e, aceitos, grava a
@@ -111,9 +111,11 @@ limite de erro de renderização e a tela de quando a aplicação não sobe.
   três páginas: a `ProductionsPage` na raiz, com o `<h1>` e a lista de produções; a `ProductionPage`
   em `/producoes/:productionId`, que lê o identificador do endereço, texto de fora, e o recusa com o
   domínio, levando à `NotFoundPage` se ele não serve; e a própria `NotFoundPage` para o resto. O
-  `ProductionBoard` mostra o `<h1>` com o nome da produção (ou o da página até ele chegar), o
-  caminho de volta à lista e o quadro, só com as cenas daquela produção. O quadro não espera as
-  produções, e uma falha ao buscá-las não o esconde. `AppErrorBoundary` é a única
+  `ProductionBoard` **espera a produção**, porque as colunas vêm das etapas dela: enquanto a lista
+  chega, avisa que carrega; se ela falha, mostra a falha com "Tentar de novo"; se a produção não está
+  nela, mostra a `NotFoundPage`; e, achada, mostra o `<h1>` com o nome da produção, o caminho de
+  volta à lista e o quadro, só com as cenas daquela produção e uma coluna por etapa dela.
+  `AppErrorBoundary` é a única
   classe do projeto: se a árvore lança ao renderizar, mostra a `RecoveryScreen`, com o botão de
   recarregar, e registra `app.render_error` como `critical`; não cobre o erro de um tratador de
   evento nem o de uma promessa, que chegam à captura global. `StartupFailure` é a tela de quando o
@@ -155,10 +157,9 @@ src/presentation
 │   ├── StartupFailureProps.ts                # as props: a mensagem do erro de partida
 │   ├── NotFoundPage.tsx                      # a página do endereço que não leva a lugar nenhum
 │   ├── ProductionBoard.tsx                   # o título, o caminho de volta e o quadro de uma produção
-│   ├── ProductionBoardProps.ts               # as props: a produção
+│   ├── ProductionBoardProps.ts               # as props: o id da produção
 │   ├── ProductionPage.tsx                    # lê o identificador do endereço e o valida
-│   ├── ProductionsPage.tsx                   # o título e a lista de produções
-│   └── studioHeadingOf.ts                    # o `<h1>`: o nome da produção, ou o da página
+│   └── ProductionsPage.tsx                   # o título e a lista de produções
 ├── board
 │   ├── Board.tsx                             # a região do quadro, uma coluna por etapa
 │   ├── BoardColumn.tsx                       # a coluna, sem estado próprio
@@ -223,7 +224,8 @@ src/presentation
 │   │   ├── firstPageFailed.ts                # a primeira página falhou: a mensagem
 │   │   ├── firstPageLoaded.ts                # a primeira página chegou: troca as cenas
 │   │   ├── firstPageRequested.ts             # pediu a primeira página: a espera
-│   │   ├── initialBoardViewState.ts          # o estado antes de qualquer pedido
+│   │   ├── columnLoadOf.ts                   # o carregamento de uma etapa; a que o quadro não conhece está parada
+│   │   ├── initialBoardViewStateOf.ts        # o estado das etapas da produção antes de qualquer pedido
 │   │   ├── MoreScenes.ts                     # none | available | loading | failed
 │   │   ├── moveRefused.ts                    # a gravação falhou: o pendente sai e o erro vira aviso
 │   │   ├── moveRequested.ts                  # soltou num lugar permitido: entra nos pendentes
@@ -402,7 +404,7 @@ que toda peça com valor em execução tenha o teste no mesmo caminho, e a tabel
 | `UseCasesContext`, `UseCasesProvider`, `useUseCases`, `failWithoutUseCases` | os quatro `*.test.ts*` de mesmo nome (sem provedor o contexto é `undefined`, a árvore recebe o mesmo conjunto, o provedor de dentro vale mais, e sem provedor falha com a mensagem) |
 | `layoutCopy`, `mainNavigation`, `sidebarLinkClass` | os três `*.test.ts` de mesmo nome (nenhum texto vazio, o estúdio como único destino com ícone, e o destaque do link atual com o foco visível nos dois casos) |
 | `Header`, `Sidebar`, `Layout` | os três `*.test.tsx` de mesmo nome (o marco `banner` sem título, a navegação nomeada com `aria-current`, os três marcos, a rota em `<main>`, um só `h1`, e sem violação do `axe`) |
-| `boardReducer`, `boardTransitions`, `initialBoardViewState`, `withLoad`, `whenReady`, `readyLoad` | os seis `*.test.ts` de mesmo nome (pedir, receber e pedir mais levam a coluna do esqueleto às cenas das duas páginas; a falha e a recarga; o estado recebido intacto; só a coluna pronta é transformada; a página seguinte oferecida acompanha as que chegaram) |
+| `boardReducer`, `boardTransitions`, `initialBoardViewStateOf`, `columnLoadOf`, `withLoad`, `whenReady`, `readyLoad` | os sete `*.test.ts` de mesmo nome (pedir, receber e pedir mais levam a coluna do esqueleto às cenas das duas páginas; a falha e a recarga; o estado recebido intacto; só a coluna pronta é transformada; a página seguinte oferecida acompanha as que chegaram) |
 | `firstPageRequested`, `firstPageLoaded`, `firstPageFailed`, `nextPageRequested`, `nextPageLoaded`, `nextPageFailed` | os seis `*.test.ts` de mesmo nome (a espera, as cenas trocadas ou juntas sem duplicar, o total do servidor, a mensagem do erro, e as outras colunas e o quadro intactos) |
 | `firstPageActions`, `nextPageActions`, `loadColumnPage` | os três `*.test.ts` de mesmo nome (as três ações de cada família; pedir e depois chegar ou falhar, com a mensagem do erro; o pedido superado sem contar nada; a consulta com o tamanho do projeto; a página que não existe sem chamar o caso de uso) |
 | `columnsOf`, `totalsOf`, `useBoard` | os três `*.test.ts*` de mesmo nome (uma coluna por etapa na ordem do fluxo, o movimento pendente na coluna de destino, o total só da coluna pronta; as cinco primeiras páginas pedidas ao montar, a falha de uma que não atrapalha as outras, `reload`, `loadMore` e a identidade estável dos pedidos; `drop` mostra a cena na etapa seguinte na hora, pendente, a confirma, a desfaz com aviso e recarga na falha, e não chama o caso de uso quando a regra recusa) |
@@ -422,9 +424,9 @@ que toda peça com valor em execução tenha o teste no mesmo caminho, e a tabel
 | `sceneTitleOf`, `columnLabelsOf`, `sceneLabelsOf`, `targetLabelOf`, `announcementsFor` | os cinco `*.test.ts` de mesmo nome (os nomes que o leitor de tela lê, e os quatro anúncios em português, inclusive soltar fora de qualquer destino) |
 | `counterIdSource`, `runMove`, `dropScene` | os três `*.test.ts` de mesmo nome (os identificadores em sequência; mostrar na hora e gravar, confirmar com a cena do servidor, desfazer e recarregar origem e destino na falha; o que não é movimento não pede nada) |
 | `DraggableSceneCard`, `ColumnDropZone`, `BoardDnd` | os três `*.test.tsx` de mesmo nome (a alça com nome e papel em português; a cena pendente; pegar com Espaço, cancelar com Esc e soltar anunciados, e o `onDrop` com a cena e o destino; e sem violação do `axe`) |
-| `appCopy`, `reloadPage`, `studioHeadingOf` | os três `*.test.ts` de mesmo nome (nenhum texto vazio; recarregar chama o navegador; o título é o nome da produção que vale, ou o da página) |
+| `appCopy`, `reloadPage` | os dois `*.test.ts` de mesmo nome (nenhum texto vazio; recarregar chama o navegador) |
 | `RecoveryScreen`, `StartupFailure`, `AppErrorBoundary` | os três `*.test.tsx` de mesmo nome (o título e o alerta, o botão que recarrega; a mensagem do erro de partida; a árvore intacta sem erro, a tela de recuperação e o registro `app.render_error` com erro de renderização; e sem violação do `axe`) |
-| `ProductionsPage`, `ProductionPage`, `ProductionBoard`, `NotFoundPage`, `AppRoutes`, `App` | os seis `*.test.tsx` de mesmo nome (a lista com um só `h1`, a falha com "Tentar de novo"; o identificador do endereço lido, decodificado e recusado, e a ausência dele; o título com o nome da produção do quadro, o da página enquanto as produções chegam ou se a produção não está na lista, e o quadro que pede só as cenas dela; o caminho de volta; a moldura em cada rota) |
+| `ProductionsPage`, `ProductionPage`, `ProductionBoard`, `NotFoundPage`, `AppRoutes`, `App` | os seis `*.test.tsx` de mesmo nome (a lista com um só `h1`, a falha com "Tentar de novo"; o identificador do endereço lido, decodificado e recusado, e a ausência dele; o título com o nome da produção do quadro; o aviso enquanto as produções chegam, a falha com "Tentar de novo" e a página de "não encontrada" se a produção não está na lista; uma coluna por etapa dela, com os nomes dela, e o quadro que pede só as cenas dela e só dessas etapas; o caminho de volta; a moldura em cada rota) |
 | `productionCopy`, `productionsLoadingView`, `productionsViewOf`, `productionListOf`, `productionOfId`, `productionPathOf` | os seis `*.test.ts` de mesmo nome (a vista que carrega; `ready` e `failure` a partir do resultado; a lista vazia enquanto não há; a produção de um id, nenhuma se não está e uma só se o id se repete; o caminho com o id codificado) |
 | `sceneTotalLoadingView`, `sceneTotalViewOf`, `sceneTotalLabelOf`, `useSceneTotal` | os quatro `*.test.ts*` de mesmo nome (a contagem que ainda não chegou; `ready` e `failure` sem a mensagem; "1 cena" e "N cenas" e as frases de contando e indisponível; carrega, falha, contagem superada e recontar se a produção muda) |
 | `useProductions`, `ProductionsLoading`, `ProductionsFailure`, `ProductionList`, `ProductionCard` | os cinco `*.test.ts*` de mesmo nome (carrega, falha, busca superada e buscar de novo; o aviso como `status`; o alerta e "Tentar de novo"; um cartão por produção, e o aviso de que não há nenhuma; o cartão com o nome como link, a descrição e o total de cenas, inclusive quando a contagem falha; e sem violação do `axe`) |
