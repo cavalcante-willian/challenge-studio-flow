@@ -39,6 +39,8 @@
 
 @layer theme {
   .dark {
+    color-scheme: dark;
+
     --color-background: hsl(222.2 84% 4.9%);
     --color-foreground: hsl(210 40% 98%);
 

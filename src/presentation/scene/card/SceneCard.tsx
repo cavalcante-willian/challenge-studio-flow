@@ -8,22 +8,28 @@ import { cn } from '@/presentation/ui/cn';
 /**
  * O cartão de uma cena: o título, o episódio e, quando há, o local de gravação. O título é um `h3`,
  * abaixo do `h2` da coluna, e é um `<button>` que abre a cena, de modo que Enter e Espaço fazem o
- * que o clique faz. O local que não foi dado não deixa linha vazia. Uma cena com um movimento ainda
- * não confirmado fica mais apagada e diz "Gravando…", para a pessoa nunca confundir "arrastei" com
- * "gravado".
+ * que o clique faz. A área do botão cobre o cartão inteiro, para que tocar em qualquer ponto dele
+ * abra a cena; a alça de arrastar fica por cima, no canto. O local que não foi dado não deixa
+ * linha vazia. Uma cena com um movimento ainda não confirmado fica mais apagada e diz "Gravando…",
+ * para a pessoa nunca confundir "arrastei" com "gravado".
  *
  * @param props - a cena, se ela está pendente e o pedido de abri-la
  * @returns o cartão
  */
 export const SceneCard = ({ scene, pending, onOpen }: SceneCardProps): ReactElement => (
-  <Card className={cn('space-y-1 bg-background p-3 pr-12', { 'opacity-70': pending })}>
+  <Card
+    className={cn('relative cursor-pointer space-y-1 bg-background p-3 pr-12 hover:bg-muted', {
+      'opacity-70': pending,
+    })}
+  >
     <h3 className='text-sm font-medium'>
       <button
         type='button'
         onClick={() => onOpen(scene.id)}
         className={cn(
-          'text-left hover:underline focus-visible:outline-none focus-visible:ring-2',
-          'focus-visible:ring-ring motion-reduce:transition-none',
+          'text-left hover:underline focus-visible:outline-none motion-reduce:transition-none',
+          'after:absolute after:inset-0 after:rounded-lg',
+          'focus-visible:after:ring-2 focus-visible:after:ring-ring',
         )}
       >
         {scene.title}
