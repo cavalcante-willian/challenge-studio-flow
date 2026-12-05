@@ -58,7 +58,7 @@ hook ou caso de uso chama `fetch`, monta URL ou conhece uma rota
 **Recursos** (substantivos, plural, em inglês, como já são no servidor):
 
 ```text
-GET    /productions
+GET    /productions                 ← cada produção traz as suas etapas (`steps`), em ordem de fluxo
 GET    /scenes?productionId=…&step=N&_sort=position,id&_order=asc,asc&_page=P&_limit=L
 GET    /scenes?productionId=…&_page=1&_limit=1      ← só conta: o total vem no cabeçalho
 GET    /scenes/{id}
@@ -91,8 +91,20 @@ GET    /scenes/update?id=…          ← verbo na rota, e GET que altera estado
 a cena que já tinha `updatedAt` o mantém nos dois, e as demais recebem o mesmo
 instante fixo); saem `columnId`, `recordDate` e `version`. Cada cena ganha também
 `productionId`, a produção a que pertence: as 100 cenas dos dados de partida
-pertencem à produção `1`, "Renascer". A
-`position` é uma **chave de ordem com espaçamento**, e não um índice: a seed usa
+pertencem à produção `1`, "Renascer".
+
+**As etapas são da produção.** O arquivo tem duas coleções, `productions` e
+`scenes`, e cada produção traz embutida a lista `steps`, de objetos
+`{ id, label, description }`: **a ordem da lista é a ordem do fluxo**, e o `id`
+é único só dentro da produção. A cena guarda em `step` o `id` da etapa (e não a
+posição dela na lista), o que deixa reordenar ou acrescentar etapas sem
+reescrever as cenas. O `id` da etapa é um **número inteiro de 1 em diante**, e
+não texto como os demais ids: é uma exceção deliberada, já que a etapa nunca é
+um recurso próprio e só existe dentro da produção. A produção ainda guarda um
+`author`, que o cliente ignora. Sai a coleção `steps` do topo do arquivo, que
+valia para todas as produções.
+
+A `position` é uma **chave de ordem com espaçamento**, e não um índice: a seed usa
 1024, 2048, 3072… em cada coluna, na ordem atual do arquivo. Soltar uma cena entre
 duas vizinhas grava o ponto médio entre as posições delas, e soltá-la no fim da
 coluna grava a última mais 1024. Todo movimento ou reordenação é, portanto, **uma

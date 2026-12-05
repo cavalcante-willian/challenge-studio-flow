@@ -195,13 +195,16 @@ domain/                                    # TypeScript puro: sem React, sem DOM
 │       ├── TodaySource.ts                 # o dia de hoje — só nasce com quem a use (hoje ninguém: a data de gravação saiu)
 │       └── Clock.ts                       # só compõe as duas operações — idem
 ├── step/                                  # as etapas do fluxo
-│   ├── StepId.ts                          # união literal 1 | 2 | 3 | 4 | 5
-│   ├── allStepIds.ts                      # as cinco etapas, na ordem
-│   ├── FIRST_STEP.ts                      # a primeira etapa: onde toda cena nova nasce
-│   ├── nextStepsOf.ts                     # Record<StepId, readonly StepId[]> — a última etapa tem lista vazia
-│   ├── stepLabels.ts                      # Record<StepId, string>
-│   ├── canMove.ts                         # "só avança uma etapa" — a regra mora num lugar só
-│   └── FINAL_STEP.ts
+│   ├── StepId.ts                          # o id da etapa: número, único dentro da produção
+│   ├── Step.ts                            # { id, label, description }: uma etapa da produção
+│   ├── Steps.ts                           # a lista não vazia de etapas; a ordem da lista é a ordem do fluxo
+│   ├── asSteps.ts                         # lista qualquer → zero ou um `Steps` (vazia não é fluxo)
+│   ├── firstStepOf.ts                     # o id da primeira etapa: onde toda cena nova nasce
+│   ├── nextStepsOf.ts                     # (steps, id) → zero ou um id: a etapa seguinte; a última devolve vazio
+│   ├── canMove.ts                         # "só avança uma etapa" — a regra mora num lugar só, e lê a lista
+│   ├── parseStepId.ts                     # (steps, valor): o id tem de ser de uma etapa da lista
+│   ├── parseStepNumber.ts                 # só o formato (inteiro ≥ 1), sem saber de que produção é
+│   └── rule/                              # isStepNumber, hasUniqueStepIds
 ├── scene/
 │   ├── Scene.ts                           # a cena, imutável
 │   ├── placeScene.ts                      # a única forma de mudar a etapa ou a posição de uma cena
@@ -221,15 +224,16 @@ domain/                                    # TypeScript puro: sem React, sem DOM
 │   │   └── sceneFromDraft.ts              # a única forma de criar: id, posição, primeira etapa e os dois carimbos
 │   └── rule/                              # isImmediateNextStep, isNotFinished, canMoveScene, MoveRequest
 ├── board/
-│   ├── Board.ts                           # uma coluna por etapa: Record<StepId, Column>
-│   ├── emptyBoard.ts, mapColumns.ts       # o quadro vazio e o único lugar que monta um quadro de outro
+│   ├── Board.ts                           # uma coluna por etapa da produção: Record<StepId, Column>
+│   ├── emptyBoardOf.ts, columnOf.ts       # o quadro vazio das etapas; a coluna de uma etapa (vazia se o quadro não a tem)
+│   ├── mapColumns.ts                      # o único lugar que monta um quadro de outro
 │   ├── replaceColumn.ts, findScene.ts, removeScene.ts, insertScene.ts, moveSceneTo.ts, addScenes.ts
 │   ├── groupScenesByStep.ts               # uma passada, não uma por coluna — qualidade/PERFORMANCE.md
 │   ├── scenesOfStep.ts
 │   ├── state/                             # confirmado + pendentes — runtime/ASSINCRONIA.md §5
 │   │   ├── BoardState.ts                  # `confirmed` (o que o servidor confirmou) + `pending` (o que ainda não foi)
 │   │   ├── PendingMove.ts, OperationId.ts, newOperationId.ts
-│   │   ├── emptyBoardState.ts, displayedBoard.ts, isPendingScene.ts
+│   │   ├── emptyBoardStateOf.ts, displayedBoard.ts, isPendingScene.ts
 │   │   └── moveStarted.ts, moveConfirmed.ts, moveFailed.ts, columnLoaded.ts, scenesLoaded.ts   # uma função por ação
 │   └── placement/                         # soltar uma cena: sobre a coluna ou sobre outra cena
 │       ├── DropTarget.ts                  # interface — cada alvo sabe calcular onde a cena fica
@@ -245,7 +249,7 @@ domain/                                    # TypeScript puro: sem React, sem DOM
 ├── text/
 │   └── rule/                              # regras de texto que os campos compartilham: hasNoControlCharacters, hasNoControlExceptNewline, isAtMostLength
 ├── production/
-│   ├── Production.ts                      # id, nome e descrição: só se lê do servidor
+│   ├── Production.ts                      # id, nome, descrição e as etapas (`Steps`): só se lê do servidor
 │   ├── id/                                # ProductionId, parseProductionId
 │   └── selection/                         # Selection (none | selected) — a ausência da seleção é um estado
 ├── errors/                                # hierarquia por categoria de falha — ver qualidade/ERROS.md
@@ -359,7 +363,8 @@ infrastructure/                            # implementa as portas de `domain`; c
 │   ├── httpSceneCounter.ts, sceneTotalQueryToParams.ts, sceneTotalFrom.ts   # a contagem das cenas de uma produção: o adaptador, os parâmetros do pedido e o total lido do cabeçalho
 │   ├── scenePlacementToJson.ts            # Scene → corpo do PATCH de lugar (a borda de saída)
 │   └── ScenePlacementPayload.ts
-├── production/                            # httpProductionFetcher, productionFromJson, productionsFromJson, productionIdFrom, productionNameFrom, httpProductionGateway
+├── production/                            # httpProductionFetcher, productionFromJson (lê também as etapas), productionsFromJson, productionIdFrom, productionNameFrom, httpProductionGateway
+├── step/                                  # stepFromJson, stepsFromJson: uma etapa e a lista (não vazia, ids únicos)
 ├── log/                                   # uma subpasta por motivo de mudança — runtime/OBSERVABILIDADE.md
 │   ├── contract/
 │   │   └── LogSink.ts                     # para onde o log vai (interno a esta camada): write(level, line)
@@ -406,7 +411,7 @@ presentation/                              # React, estilos e eventos do navegad
 │   ├── App.tsx                            # o componente raiz da interface: o roteador do navegador e as rotas
 │   ├── AppRoutes.tsx                      # as rotas: a moldura, e dentro dela a lista de produções na raiz, o quadro em `/producoes/:id` e a página de "não encontrada"
 │   ├── ProductionsPage.tsx                # a lista de produções, com o `<h1>`
-│   ├── ProductionPage.tsx, ProductionBoard.tsx, studioHeadingOf.ts   # o quadro de uma produção: o identificador do endereço, o `<h1>` com o nome dela e o caminho de volta
+│   ├── ProductionPage.tsx, ProductionBoard.tsx   # o quadro de uma produção: o identificador do endereço, o `<h1>` com o nome dela e o caminho de volta
 │   ├── NotFoundPage.tsx                   # o endereço que não leva a lugar nenhum (e o identificador de produção recusado)
 │   ├── AppErrorBoundary.tsx               # ÚNICA classe do projeto: a última rede da renderização (+ Props, State)
 │   ├── RecoveryScreen.tsx, reloadPage.ts  # a tela que ocupa o lugar de uma árvore quebrada, e o botão de recarregar
@@ -661,7 +666,7 @@ presentation/scene/card/SceneCardProps.ts → export interface SceneCardProps
 
 // ERRADO — várias peças empilhadas no mesmo arquivo
 domain/step/steps.ts                    → export const nextStepsOf …
-                                          export const stepLabels …
+                                          export const firstStepOf …
                                           export const canMove …
 ```
 
@@ -860,7 +865,7 @@ Nomes de pasta: **camelCase, sem acento, sem hífen, sem sublinhado**
 | props de um componente | `NomeProps.ts` | `SceneCardProps.ts` |
 | hook | `useNome.ts` | `useBoard.ts` |
 | constante | `UPPER_SNAKE.ts` | `FINAL_STEP.ts`, `DRAG_ACTIVATION_DELAY_MS.ts` |
-| tabela de dados | `camelCase.ts` | `nextStepsOf.ts`, `stepLabels.ts` |
+| tabela de dados | `camelCase.ts` | `nextStepsOf.ts`, `firstStepOf.ts` |
 | teste | espelha o arquivo + `.test` | `canMove.test.ts` |
 
 **Dois nomes que só diferem na caixa não podem existir na mesma pasta.** Em macOS e Windows
